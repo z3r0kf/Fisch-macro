@@ -1,45 +1,49 @@
 # Zero Client
 
-**Zero Client** is a Windows desktop screen-monitoring companion for Roblox Fisch. The interface uses a seated monkey mascot in a purple-to-black visual theme.
+**Zero Client** is a Windows desktop screen-monitoring companion for Roblox Fisch, branded with a seated monkey mascot and a purple-to-black visual identity.
 
-## Included
-- Dark **Zero Client** interface and monkey branding with a purple-to-black gradient background.
-- Select a monitor and capture region by desktop X/Y/width/height.
-- Full-monitor shortcut, live preview, and a pixel-change meter.
-- Save the current preview to PNG.
-- Start/stop control and global F6 emergency stop (when Windows permits the keyboard hook).
-- Remembers the last capture region in `%USERPROFILE%\.zero-client-fisch.json`.
-- `run.bat` installs/checks dependencies and launches the app.
-- `build_exe.bat` builds a standalone Windows executable.
+## Current features
+- Live screen capture preview with selectable monitor and capture region.
+- Pixel-change meter (visual movement indicator, not game-state recognition).
+- Save preview frames as PNG.
+- Start/stop monitoring and configurable global emergency-stop hotkey.
+- Named capture profiles: save and reload monitor/X/Y/width/height settings.
+- Theme selector: Midnight Purple, Deep Ocean, Forest and Mono.
+- Persistent statistics: sessions, total monitor time and captured frames.
+- Rotating diagnostic log with an **OPEN LOG** shortcut.
+- Local extension discovery through the extensions folder.
+- Game registry foundation, currently with Fisch registered.
+- GitHub latest-release checker; it only reports release metadata and never silently installs updates.
+- Windows launch and executable-build scripts.
 
 ## Install and run
 1. Install Python 3.10 or newer.
 2. Download/clone this repository.
-3. Double-click `run.bat`, or run these commands in PowerShell:
+3. Double-click run.bat, or run:
    ```powershell
    py -m pip install -r requirements.txt
    py main.py
    ```
 
 ## Optional executable
-Double-click `build_exe.bat`. The output is `dist\FischScreenAssistant.exe` (the executable filename is retained for compatibility; the app window is branded Zero Client).
+Double-click build_exe.bat. The output is dist\FischScreenAssistant.exe (the legacy filename is retained; the app itself is branded Zero Client).
 
-## Monitor setup
-1. Open Fisch and keep the relevant game area visible.
-2. Choose a monitor number (1 is the primary monitor).
-3. Enter desktop X/Y coordinates and width/height, or click **FULL MONITOR**.
-4. Click **START MONITOR**. Click **STOP MONITOR** or press F6 to stop.
-5. **SAVE FRAME** exports the latest preview as a PNG for inspection.
+## Profiles and settings
+Settings and statistics are stored in %USERPROFILE%\.zero-client. Capture profiles are stored in its profiles subfolder. The original capture-region compatibility file remains at %USERPROFILE%\.zero-client-fisch.json.
 
-Negative X/Y coordinates are supported for monitors positioned left of or above the primary display. The capture region must fit entirely within the selected monitor.
+## Extensions
+See extensions/README.md. Extensions are opt-in local Python files exposing register(context). Only install extensions you trust: they run with your Windows user permissions. The extension context intentionally provides no gameplay-input API.
+
+## Modular architecture
+See docs/ROADMAP.md for the module structure and future expansion plan. The game registry is ready to grow, but Fisch is currently the only implemented game module.
 
 ## Accuracy and limitations
-The pixel-change meter measures visual differences between successive frames. It does **not** identify a fish, detect a shake prompt, interpret the reeling bar, or determine whether a catch succeeded. Pixel movement is not the same as understanding the game. This release is a working screen-monitoring client, not a finished fishing automation bot: it does not click, cast, reel, or send gameplay key presses.
+The pixel-change meter measures visual differences between successive frames. It does not identify a fish, detect a shake prompt, interpret the reeling bar, or determine whether a catch succeeded. This is a screen-monitoring client, not a finished fishing automation bot: it does not click, cast, reel, or send gameplay key presses.
 
 Fisch-specific recognition must be built and validated against real captures from the current game UI before it can be described as accurate. No anti-cheat evasion, stealth automation, or techniques intended to disguise automation are included. Follow Roblox and Fisch rules.
 
 ## Troubleshooting
-- **Blank/incorrect preview:** click FULL MONITOR, check monitor number, and confirm the game is visible.
-- **Missing packages:** run `py -m pip install -r requirements.txt` or double-click `run.bat`.
-- **F6 does not work:** use the on-screen STOP button; Windows may restrict global keyboard hooks.
-- **Executable build:** run `build_exe.bat` from the repository folder.
+- Blank/incorrect preview: click FULL MONITOR, check monitor number, and confirm the game is visible.
+- Missing packages: run py -m pip install -r requirements.txt or double-click run.bat.
+- Emergency hotkey unavailable: use the on-screen STOP button; Windows may restrict global keyboard hooks.
+- Executable build: run build_exe.bat from the repository folder.
