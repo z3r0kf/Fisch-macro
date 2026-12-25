@@ -1,38 +1,27 @@
-# Fisch Macro
+# Fisch Screen Assistant
 
-A small Windows desktop control panel for a Fisch fishing assistant.
+A Windows desktop companion for Roblox Fisch with a dark control panel, live preview of a selected screen region, visual-activity meter, PNG frame capture, and F6 emergency stop.
 
-## Current milestone
+## Install
+1. Install Python 3.10+.
+2. Download or clone this repository and open PowerShell in the folder.
+3. Install packages: `py -m pip install -r requirements.txt`
+4. Launch: `py main.py`
 
-- Dark desktop interface.
-- ON/OFF control.
-- F6 emergency stop hotkey (global, when the keyboard hook is available).
-- Closing the window always stops the app.
+## Use
+1. Open Fisch and make the game area visible.
+2. Enter the screen's X/Y coordinates and width/height, or press **FULL MONITOR**.
+3. Press **START MONITOR**. The preview updates continuously.
+4. **SCREEN ACTIVE** means pixels in the selected region are changing; it does not mean a fish or minigame state has been recognized.
+5. Use **SAVE FRAME** to save the current preview as a PNG.
+6. Press **STOP MONITOR** or F6 to stop.
 
-**Important:** This initial version is only the control panel. It does not cast, reel, or control the fishing minigame yet.
+Coordinates are desktop screen coordinates. The monitor number starts at 1. On multi-monitor systems, screen coordinate origins can vary.
 
-## Run on Windows
+## Scope and limitations
+This is a working screen-monitoring companion, not an unattended fishing bot. It does not cast, reel, click, press gameplay keys, identify fish, or claim to understand Fisch's minigame. Reliable Fisch-specific recognition requires representative game captures and validation. It contains no anti-cheat evasion, stealth automation, or techniques intended to disguise automation. Follow Roblox and Fisch rules.
 
-1. Install Python 3.10 or newer.
-2. Open a terminal in this folder.
-3. Install dependencies:
-
-   ```powershell
-   py -m pip install -r requirements.txt
-   ```
-
-4. Start the app:
-
-   ```powershell
-   py main.py
-   ```
-
-If Windows blocks the global F6 keyboard hook, run the app with the permissions required by your system or use the on-screen STOP button.
-
-## Next development steps
-
-1. Add a screen-reading module for the visible fishing UI.
-2. Validate detection against user-provided screenshots or recordings.
-3. Add clearly visible, user-controlled input actions and reliable cancellation.
-
-The project will not include anti-cheat evasion, stealth behaviour, or techniques intended to disguise automation.
+## Troubleshooting
+- Blank preview: check monitor number and region bounds, then try **FULL MONITOR**.
+- Missing packages: rerun the install command.
+- F6 blocked by Windows: use the on-screen STOP button.
