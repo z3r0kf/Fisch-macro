@@ -5,7 +5,7 @@
 - Theme palette registry (Midnight Purple, Deep Ocean, Forest and Mono).
 - Persistent session, monitor-time and captured-frame statistics.
 - Rotating diagnostic log.
-- Opt-in local extension discovery and registration.
+- Local extension discovery (extensions are not executed automatically; explicit opt-in loading is still to be built).
 - Game registry, with Fisch as the first registered game.
 - GitHub latest-release metadata checker. It never silently downloads or installs updates.
 - Configurable emergency-stop hotkey.
