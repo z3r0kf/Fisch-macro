@@ -3,7 +3,7 @@
 **Zero Client** is a Windows desktop screen-monitoring companion for Roblox Fisch. The interface uses a panda mark inspired by the logo supplied for this project.
 
 ## Included
-- Dark **Zero Client** interface and panda branding.
+- Dark **Zero Client** interface and panda branding with a purple-to-black gradient background.
 - Select a monitor and capture region by desktop X/Y/width/height.
 - Full-monitor shortcut, live preview, and a pixel-change meter.
 - Save the current preview to PNG.
