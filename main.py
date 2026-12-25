@@ -54,7 +54,10 @@ class ZeroClient:
         self.logger = create_logger()
         self.games = GameRegistry()
         self.extensions = ExtensionManager(self.logger)
-        self.loaded_extensions = self.extensions.load_all({'app_name': APP_NAME})
+        # Discover extensions without importing or executing them. Loading arbitrary
+        # local Python code requires a future explicit user confirmation flow.
+        self.available_extensions = self.extensions.discover()
+        self.loaded_extensions = []
         self.running = False
         self.closing = False
         self.stop_event = threading.Event()
