@@ -194,12 +194,28 @@ class ZeroClient:
         self.motion_label = tk.Label(footer, text="Pixel change: —",
                                      bg=BG, fg=MUTED)
         self.motion_label.pack(side="left", padx=14)
-        tk.Label(footer, text="F6  EMERGENCY STOP", bg=BG, fg=PURPLE,
+        ttk.Button(footer, text="STATISTICS", command=self._show_stats).pack(side="left", padx=(0, 6))
+        ttk.Button(footer, text="OPEN LOG", command=self._open_log).pack(side="left")
+        tk.Label(footer, text=f"{self.settings.emergency_hotkey}  EMERGENCY STOP", bg=BG, fg=PURPLE,
                  font=("Segoe UI", 9, "bold")).pack(side="right")
         self.status = tk.Label(self.root, text="Ready · visual monitoring only · no game inputs",
                                bg=BG, fg=MUTED, font=("Segoe UI", 8))
         self.status.pack(anchor="w", padx=24, pady=(0, 12))
 
+
+
+    def _show_stats(self):
+        messagebox.showinfo("Zero Client statistics", self.stats.summary())
+
+    def _open_log(self):
+        from zero_client_core import LOG_FILE
+        import os
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        LOG_FILE.touch(exist_ok=True)
+        try:
+            os.startfile(str(LOG_FILE))
+        except Exception as exc:
+            messagebox.showerror("Log file", str(exc))
 
     def _profile_names(self):
         from zero_client_core import PROFILE_DIR
@@ -218,7 +234,35 @@ class ZeroClient:
     def _apply_theme(self, name):
         theme = THEMES.get(name, THEMES["Midnight Purple"])
         self.root.configure(bg=theme["bg"])
+        for widget in self.root.winfo_children():
+            self._theme_widget(widget, theme)
+        try:
+            style = ttk.Style()
+            style.configure("TButton", background=theme["panel2"], foreground=theme["text"])
+            style.configure("TEntry", fieldbackground=theme["panel2"], foreground=theme["text"])
+            style.configure("TCombobox", fieldbackground=theme["panel2"], foreground=theme["text"])
+        except Exception:
+            pass
         self.logger.info("Theme selected: %s", name)
+
+    def _theme_widget(self, widget, theme):
+        try:
+            bg = widget.cget("bg")
+            fg = widget.cget("fg")
+            mapping = {BG:theme["bg"], PANEL:theme["panel"], PANEL2:theme["panel2"],
+                       "#0b0e13":theme["bg"], "#7f35e8":theme["accent"]}
+            if bg in mapping:
+                widget.configure(bg=mapping[bg])
+            if fg == TEXT:
+                widget.configure(fg=theme["text"])
+            elif fg == MUTED:
+                widget.configure(fg=theme["muted"])
+            elif fg == PURPLE:
+                widget.configure(fg=theme["accent"])
+        except Exception:
+            pass
+        for child in widget.winfo_children():
+            self._theme_widget(child, theme)
 
     def _save_profile(self):
         name = simpledialog.askstring("Save profile", "Name this capture profile:")
