@@ -50,5 +50,43 @@ class CoreTests(unittest.TestCase):
                 self.assertIsNone(saved.started)
 
 
+    def test_profile_name_cannot_escape_profile_directory(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder)
+            with patch.object(core, "APP_DIR", app), patch.object(core, "PROFILE_DIR", app / "profiles"), patch.object(core, "CONFIG_FILE", app / "settings.json"):
+                store = core.SettingsStore()
+                store.save_profile("../../outside", {"width": "800"})
+                self.assertTrue((app / "profiles" / "outside.json").is_file())
+                self.assertFalse((app.parent / "outside.json").exists())
+
+    def test_session_stats_start_is_idempotent_and_frames_are_thread_safe(self):
+        import threading
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder)
+            with patch.object(core, "APP_DIR", app), patch.object(core, "STATS_FILE", app / "stats.json"):
+                stats = core.SessionStats()
+                stats.start()
+                stats.start()
+                workers = [threading.Thread(target=lambda: [stats.add_frame() for _ in range(250)]) for _ in range(4)]
+                for worker in workers:
+                    worker.start()
+                for worker in workers:
+                    worker.join()
+                stats.stop()
+                stats.stop()
+                self.assertEqual(stats.data["sessions"], 1)
+                self.assertEqual(stats.data["frames"], 1000)
+                self.assertIsNone(stats.started)
+
+    def test_corrupt_settings_recover_to_defaults(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder)
+            app.mkdir(exist_ok=True)
+            config = app / "settings.json"
+            config.write_text("{not valid json", encoding="utf-8")
+            with patch.object(core, "APP_DIR", app), patch.object(core, "PROFILE_DIR", app / "profiles"), patch.object(core, "CONFIG_FILE", config):
+                self.assertEqual(core.SettingsStore().get_settings().theme, "Midnight Purple")
+
+
 if __name__ == "__main__":
     unittest.main()
