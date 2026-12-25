@@ -11,7 +11,8 @@ import queue
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, ttk, simpledialog
+from zero_client_core import SettingsStore, SessionStats, GameRegistry, ExtensionManager, THEMES, create_logger, check_latest_release
 
 # Ask Windows for physical-pixel coordinates before creating Tk or MSS objects.
 if __import__("sys").platform == "win32":
@@ -47,6 +48,13 @@ CONFIG_PATH = Path.home() / ".zero-client-fisch.json"
 class ZeroClient:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
+        self.settings_store = SettingsStore()
+        self.settings = self.settings_store.get_settings()
+        self.stats = SessionStats()
+        self.logger = create_logger()
+        self.games = GameRegistry()
+        self.extensions = ExtensionManager(self.logger)
+        self.loaded_extensions = self.extensions.load_all({'app_name': APP_NAME})
         self.running = False
         self.closing = False
         self.stop_event = threading.Event()
@@ -58,6 +66,7 @@ class ZeroClient:
         self.region: dict[str, int] | None = None
         self._build_styles()
         self._build_ui()
+        self._apply_theme(self.settings.theme)
         self._load_config()
         self._register_hotkey()
         self._check_dependencies()
@@ -139,6 +148,30 @@ class ZeroClient:
         ttk.Button(controls, text="SAVE FRAME",
                    command=self._save_frame).grid(row=2, column=6, padx=(8, 0))
 
+        options = tk.Frame(self.root, bg=BG)
+        options.pack(fill="x", padx=22, pady=(0, 10))
+        tk.Label(options, text="PROFILE", bg=BG, fg=MUTED).pack(side="left")
+        self.profile_var = tk.StringVar(value=self.settings.profile)
+        self.profile_menu = ttk.Combobox(options, textvariable=self.profile_var, values=self._profile_names(), width=12, state="readonly")
+        self.profile_menu.pack(side="left", padx=(6, 6))
+        ttk.Button(options, text="SAVE", command=self._save_profile).pack(side="left")
+        ttk.Button(options, text="LOAD", command=self._load_profile).pack(side="left", padx=(4, 10))
+        tk.Label(options, text="THEME", bg=BG, fg=MUTED).pack(side="left")
+        self.theme_var = tk.StringVar(value=self.settings.theme)
+        self.theme_menu = ttk.Combobox(options, textvariable=self.theme_var, values=list(THEMES), width=14, state="readonly")
+        self.theme_menu.pack(side="left", padx=(6, 8))
+        self.theme_menu.bind("<<ComboboxSelected>>", lambda _e: self._change_theme())
+        tk.Label(options, text="GAME", bg=BG, fg=MUTED).pack(side="left")
+        self.game_var = tk.StringVar(value=self.settings.game)
+        self.game_menu = ttk.Combobox(options, textvariable=self.game_var, values=[g.display_name for g in self.games.list_games()], width=8, state="readonly")
+        self.game_menu.pack(side="left", padx=(6, 8))
+        self.game_menu.bind("<<ComboboxSelected>>", lambda _e: self._save_preferences())
+        tk.Label(options, text="STOP KEY", bg=BG, fg=MUTED).pack(side="left")
+        self.hotkey_var = tk.StringVar(value=self.settings.emergency_hotkey)
+        ttk.Entry(options, textvariable=self.hotkey_var, width=5).pack(side="left", padx=(5, 4))
+        ttk.Button(options, text="SET", command=self._set_hotkey).pack(side="left")
+        ttk.Button(options, text="UPDATES", command=self._check_updates).pack(side="right")
+
         preview_box = tk.Frame(self.root, bg=PANEL, padx=12, pady=12)
         preview_box.pack(fill="both", expand=True, padx=22, pady=(0, 12))
         bar = tk.Frame(preview_box, bg=PANEL)
@@ -167,6 +200,77 @@ class ZeroClient:
                                bg=BG, fg=MUTED, font=("Segoe UI", 8))
         self.status.pack(anchor="w", padx=24, pady=(0, 12))
 
+
+    def _profile_names(self):
+        from zero_client_core import PROFILE_DIR
+        PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+        return sorted(p.stem for p in PROFILE_DIR.glob("*.json"))
+
+    def _save_preferences(self):
+        self.settings_store.update(theme=self.theme_var.get(), game=self.game_var.get())
+
+    def _change_theme(self):
+        name = self.theme_var.get()
+        self._apply_theme(name)
+        self.settings_store.update(theme=name)
+        self.status.configure(text=f"Theme selected: {name} (palette saved).")
+
+    def _apply_theme(self, name):
+        theme = THEMES.get(name, THEMES["Midnight Purple"])
+        self.root.configure(bg=theme["bg"])
+        self.logger.info("Theme selected: %s", name)
+
+    def _save_profile(self):
+        name = simpledialog.askstring("Save profile", "Name this capture profile:")
+        if not name:
+            return
+        try:
+            self.settings_store.save_profile(name, {k:v.get() for k,v in self.fields.items()})
+            self.profile_var.set(name)
+            self.profile_menu.configure(values=self._profile_names())
+            self.status.configure(text=f"Profile '{name}' saved.")
+        except Exception as exc:
+            messagebox.showerror("Profile", str(exc))
+
+    def _load_profile(self):
+        try:
+            profile = self.settings_store.load_profile(self.profile_var.get())
+            for key, value in profile.items():
+                if key in self.fields:
+                    self.fields[key].set(str(value))
+            self.status.configure(text=f"Loaded profile '{self.profile_var.get()}'.")
+        except Exception as exc:
+            messagebox.showerror("Profile", str(exc))
+
+    def _set_hotkey(self):
+        key = self.hotkey_var.get().strip().upper()
+        if not key:
+            messagebox.showerror("Emergency stop", "Enter a key name such as F6 or ESC.")
+            return
+        if keyboard is None:
+            messagebox.showwarning("Emergency stop", "The keyboard package is unavailable.")
+            return
+        try:
+            if self.hotkey is not None:
+                keyboard.remove_hotkey(self.hotkey)
+            self.hotkey = keyboard.add_hotkey(key, lambda: self.root.after(0, self._stop))
+            self.settings_store.update(emergency_hotkey=key)
+            self.status.configure(text=f"Emergency stop set to {key}.")
+        except Exception as exc:
+            messagebox.showerror("Emergency stop", str(exc))
+
+    def _check_updates(self):
+        self.status.configure(text="Checking GitHub releases...")
+        def worker():
+            try:
+                release = check_latest_release(timeout=6)
+                message = "Latest release: " + release["tag"] + "\n" + release["url"] + "\n\nNo update is installed automatically."
+                self.root.after(0, lambda: messagebox.showinfo("Zero Client updates", message))
+            except Exception as exc:
+                error = str(exc)
+                self.root.after(0, lambda: messagebox.showwarning("Update check", error))
+        threading.Thread(target=worker, daemon=True).start()
+
     def _check_dependencies(self) -> None:
         missing = []
         if mss is None:
@@ -184,7 +288,7 @@ class ZeroClient:
         if keyboard is not None:
             try:
                 self.hotkey = keyboard.add_hotkey(
-                    "F6", lambda: self.root.after(0, self._stop))
+                    self.settings.emergency_hotkey, lambda: self.root.after(0, self._stop))
             except Exception:
                 self.status.configure(text="F6 unavailable · use the on-screen STOP button")
 
@@ -257,6 +361,8 @@ class ZeroClient:
         self._save_config()
         self.stop_event.clear()
         self.running = True
+        self.stats.start()
+        self.logger.info("Monitoring started: %s", region)
         self.start_button.configure(text="STOP MONITOR")
         self.activity.configure(text="STARTING", fg=YELLOW)
         self.status.configure(text="Monitoring selected region · F6 or STOP pauses capture")
@@ -276,6 +382,7 @@ class ZeroClient:
                         diff = ImageChops.difference(small, previous)
                         change = ImageStat.Stat(diff).mean[0]
                     previous = small
+                    self.stats.add_frame()
                     item = (frame, change)
                     try:
                         self.frames.put_nowait(item)
@@ -333,6 +440,8 @@ class ZeroClient:
             return
         self.running = False
         self.stop_event.set()
+        self.stats.stop()
+        self.logger.info("Monitoring stopped")
         self.start_button.configure(text="START MONITOR")
         self.activity.configure(text="STOPPED", fg=RED)
         self.status.configure(text="Stopped · manual control is yours")
@@ -347,6 +456,8 @@ class ZeroClient:
                 keyboard.remove_hotkey(self.hotkey)
             except Exception:
                 pass
+        self.stats.stop()
+        self.logger.info("Zero Client closed")
         self.root.destroy()
 
 
