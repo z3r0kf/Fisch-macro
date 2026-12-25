@@ -64,16 +64,16 @@ class ZeroClient:
         self.last_frame = None
         self.photo = None
         self.region: dict[str, int] | None = None
+        root.title("Zero Client — Fisch")
+        root.geometry("790x660")
+        root.minsize(680, 570)
+        root.configure(bg=BG)
         self._build_styles()
         self._build_ui()
         self._apply_theme(self.settings.theme)
         self._load_config()
         self._register_hotkey()
         self._check_dependencies()
-        root.title("Zero Client — Fisch")
-        root.geometry("790x660")
-        root.minsize(680, 570)
-        root.configure(bg=BG)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(80, self._poll_frames)
 
@@ -409,7 +409,7 @@ class ZeroClient:
         self.logger.info("Monitoring started: %s", region)
         self.start_button.configure(text="STOP MONITOR")
         self.activity.configure(text="STARTING", fg=YELLOW)
-        self.status.configure(text="Monitoring selected region · F6 or STOP pauses capture")
+        self.status.configure(text="Monitoring selected region · emergency hotkey or STOP pauses capture")
         self.worker = threading.Thread(target=self._capture_loop, daemon=True)
         self.worker.start()
 
