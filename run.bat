@@ -7,13 +7,13 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-echo Installing or checking required packages...
+echo Checking Zero Client dependencies...
 py -m pip install -r requirements.txt
 if errorlevel 1 (
   echo Dependency installation failed.
   pause
   exit /b 1
 )
-echo Starting Fisch Screen Assistant...
+echo Launching Zero Client...
 py main.py
 if errorlevel 1 pause
