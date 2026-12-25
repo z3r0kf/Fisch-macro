@@ -7,12 +7,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-py -m PyInstaller --noconfirm --clean --onefile --windowed --name FischScreenAssistant --collect-all mss --collect-all PIL main.py
+py -m PyInstaller --noconfirm --clean --onefile --windowed --name ZeroClient --collect-all mss --collect-all PIL main.py
 if errorlevel 1 (
   echo Build failed.
   pause
   exit /b 1
 )
 echo.
-echo Build complete: dist\FischScreenAssistant.exe
+echo Build complete: dist\ZeroClient.exe
 pause
