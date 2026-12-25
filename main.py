@@ -32,14 +32,14 @@ except ImportError:
     mss = Image = ImageChops = ImageStat = ImageTk = None
 
 APP_NAME = "Zero Client"
-BG = "#101319"
-PANEL = "#191f29"
-PANEL2 = "#222b38"
+BG = "#0b0a12"
+PANEL = "#171321"
+PANEL2 = "#282035"
 TEXT = "#edf2f7"
 MUTED = "#9ba8b8"
 GREEN = "#50d890"
 RED = "#ff667d"
-PURPLE = "#9a86ff"
+PURPLE = "#b58cff"
 YELLOW = "#f2c66d"
 CONFIG_PATH = Path.home() / ".zero-client-fisch.json"
 
@@ -81,27 +81,32 @@ class ZeroClient:
                         font=("Segoe UI", 9))
 
     def _panda_mark(self, parent: tk.Widget, size: int = 76) -> tk.Canvas:
+        """Draw a panda badge over a purple-to-black gradient."""
         c = tk.Canvas(parent, width=size, height=size, bg=BG,
                       highlightthickness=0)
-        # A simple, original panda mark inspired by the supplied black panda.
-        scale = size / 100
-        def oval(x1, y1, x2, y2, fill="#050608"):
-            c.create_oval(*(v * scale for v in (x1, y1, x2, y2)),
+        steps = size
+        top = (111, 45, 210)       # vivid purple
+        bottom = (8, 9, 14)        # near-black
+        for y in range(steps):
+            t = y / max(1, steps - 1)
+            rgb = tuple(round(a + (b - a) * t) for a, b in zip(top, bottom))
+            colour = "#%02x%02x%02x" % rgb
+            c.create_line(0, y, size, y, fill=colour)
+        s = size / 100
+        def oval(x1, y1, x2, y2, fill):
+            c.create_oval(x1*s, y1*s, x2*s, y2*s,
                           fill=fill, outline=fill)
-        oval(13, 8, 42, 37)       # left ear
-        oval(58, 8, 87, 37)       # right ear
-        oval(15, 25, 85, 88)      # head/body silhouette
-        oval(27, 39, 48, 62, BG)   # left eye patch
-        oval(52, 39, 73, 62, BG)   # right eye patch
-        oval(34, 44, 41, 53)       # left eye
-        oval(59, 44, 66, 53)       # right eye
-        c.create_oval(43*scale, 61*scale, 57*scale, 72*scale,
-                      fill=BG, outline=BG)
-        c.create_polygon(50*scale, 64*scale, 45*scale, 61*scale,
-                         55*scale, 61*scale, fill="#050608", outline="#050608")
-        c.create_arc(42*scale, 65*scale, 58*scale, 78*scale,
-                     start=205, extent=130, style="arc",
-                     outline="#050608", width=max(2, int(2*scale)))
+        # Clean, high-contrast panda face mark.
+        oval(12, 5, 43, 36, "#08090e")
+        oval(57, 5, 88, 36, "#08090e")
+        oval(13, 20, 87, 94, "#f4f1fa")
+        oval(25, 39, 49, 67, "#08090e")
+        oval(51, 39, 75, 67, "#08090e")
+        oval(34, 48, 41, 57, "#ffffff")
+        oval(59, 48, 66, 57, "#ffffff")
+        oval(43, 68, 57, 78, "#08090e")
+        c.create_arc(40*s, 70*s, 60*s, 86*s, start=205, extent=130,
+                     style="arc", outline="#08090e", width=max(2, int(3*s)))
         return c
 
     def _build_ui(self) -> None:
