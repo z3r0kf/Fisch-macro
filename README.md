@@ -6,7 +6,11 @@ A Windows desktop companion for Roblox Fisch with a dark control panel, live pre
 1. Install Python 3.10+.
 2. Download or clone this repository and open PowerShell in the folder.
 3. Install packages: `py -m pip install -r requirements.txt`
-4. Launch: `py main.py`
+4. Launch with `py main.py`, or double-click **run.bat** to install/check dependencies and start the app.
+
+## Optional: build a standalone Windows app
+
+Double-click `build_exe.bat`. The executable is created at `dist\\FischScreenAssistant.exe`. Windows may show a warning for an unsigned locally built executable; only run software you built or trust.
 
 ## Use
 1. Open Fisch and make the game area visible.
