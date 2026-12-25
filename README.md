@@ -1,31 +1,45 @@
-# Fisch Screen Assistant
+# Zero Client
 
-A Windows desktop companion for Roblox Fisch with a dark control panel, live preview of a selected screen region, visual-activity meter, PNG frame capture, and F6 emergency stop.
+**Zero Client** is a Windows desktop screen-monitoring companion for Roblox Fisch. The interface uses a panda mark inspired by the logo supplied for this project.
 
-## Install
-1. Install Python 3.10+.
-2. Download or clone this repository and open PowerShell in the folder.
-3. Install packages: `py -m pip install -r requirements.txt`
-4. Launch with `py main.py`, or double-click **run.bat** to install/check dependencies and start the app.
+## Included
+- Dark **Zero Client** interface and panda branding.
+- Select a monitor and capture region by desktop X/Y/width/height.
+- Full-monitor shortcut, live preview, and a pixel-change meter.
+- Save the current preview to PNG.
+- Start/stop control and global F6 emergency stop (when Windows permits the keyboard hook).
+- Remembers the last capture region in `%USERPROFILE%\.zero-client-fisch.json`.
+- `run.bat` installs/checks dependencies and launches the app.
+- `build_exe.bat` builds a standalone Windows executable.
 
-## Optional: build a standalone Windows app
+## Install and run
+1. Install Python 3.10 or newer.
+2. Download/clone this repository.
+3. Double-click `run.bat`, or run these commands in PowerShell:
+   ```powershell
+   py -m pip install -r requirements.txt
+   py main.py
+   ```
 
-Double-click `build_exe.bat`. The executable is created at `dist\\FischScreenAssistant.exe`. Windows may show a warning for an unsigned locally built executable; only run software you built or trust.
+## Optional executable
+Double-click `build_exe.bat`. The output is `dist\FischScreenAssistant.exe` (the executable filename is retained for compatibility; the app window is branded Zero Client).
 
-## Use
-1. Open Fisch and make the game area visible.
-2. Enter the screen's X/Y coordinates and width/height, or press **FULL MONITOR**.
-3. Press **START MONITOR**. The preview updates continuously.
-4. **SCREEN ACTIVE** means pixels in the selected region are changing; it does not mean a fish or minigame state has been recognized.
-5. Use **SAVE FRAME** to save the current preview as a PNG.
-6. Press **STOP MONITOR** or F6 to stop.
+## Monitor setup
+1. Open Fisch and keep the relevant game area visible.
+2. Choose a monitor number (1 is the primary monitor).
+3. Enter desktop X/Y coordinates and width/height, or click **FULL MONITOR**.
+4. Click **START MONITOR**. Click **STOP MONITOR** or press F6 to stop.
+5. **SAVE FRAME** exports the latest preview as a PNG for inspection.
 
-Coordinates are desktop screen coordinates. The monitor number starts at 1. On multi-monitor systems, screen coordinate origins can vary.
+Negative X/Y coordinates are supported for monitors positioned left of or above the primary display. The capture region must fit entirely within the selected monitor.
 
-## Scope and limitations
-This is a working screen-monitoring companion, not an unattended fishing bot. It does not cast, reel, click, press gameplay keys, identify fish, or claim to understand Fisch's minigame. Reliable Fisch-specific recognition requires representative game captures and validation. It contains no anti-cheat evasion, stealth automation, or techniques intended to disguise automation. Follow Roblox and Fisch rules.
+## Accuracy and limitations
+The pixel-change meter measures visual differences between successive frames. It does **not** identify a fish, detect a shake prompt, interpret the reeling bar, or determine whether a catch succeeded. Pixel movement is not the same as understanding the game. This release is a working screen-monitoring client, not a finished fishing automation bot: it does not click, cast, reel, or send gameplay key presses.
+
+Fisch-specific recognition must be built and validated against real captures from the current game UI before it can be described as accurate. No anti-cheat evasion, stealth automation, or techniques intended to disguise automation are included. Follow Roblox and Fisch rules.
 
 ## Troubleshooting
-- Blank preview: check monitor number and region bounds, then try **FULL MONITOR**.
-- Missing packages: rerun the install command.
-- F6 blocked by Windows: use the on-screen STOP button.
+- **Blank/incorrect preview:** click FULL MONITOR, check monitor number, and confirm the game is visible.
+- **Missing packages:** run `py -m pip install -r requirements.txt` or double-click `run.bat`.
+- **F6 does not work:** use the on-screen STOP button; Windows may restrict global keyboard hooks.
+- **Executable build:** run `build_exe.bat` from the repository folder.
