@@ -80,39 +80,35 @@ class ZeroClient:
         style.configure("TLabel", background=BG, foreground=TEXT,
                         font=("Segoe UI", 9))
 
-    def _panda_mark(self, parent: tk.Widget, size: int = 76) -> tk.Canvas:
-        """Draw a panda badge over a purple-to-black gradient."""
-        c = tk.Canvas(parent, width=size, height=size, bg=BG,
-                      highlightthickness=0)
-        steps = size
-        top = (111, 45, 210)       # vivid purple
-        bottom = (8, 9, 14)        # near-black
-        for y in range(steps):
-            t = y / max(1, steps - 1)
-            rgb = tuple(round(a + (b - a) * t) for a, b in zip(top, bottom))
-            colour = "#%02x%02x%02x" % rgb
-            c.create_line(0, y, size, y, fill=colour)
-        s = size / 100
-        def oval(x1, y1, x2, y2, fill):
-            c.create_oval(x1*s, y1*s, x2*s, y2*s,
-                          fill=fill, outline=fill)
-        # Clean, high-contrast panda face mark.
-        oval(12, 5, 43, 36, "#08090e")
-        oval(57, 5, 88, 36, "#08090e")
-        oval(13, 20, 87, 94, "#f4f1fa")
-        oval(25, 39, 49, 67, "#08090e")
-        oval(51, 39, 75, 67, "#08090e")
-        oval(34, 48, 41, 57, "#ffffff")
-        oval(59, 48, 66, 57, "#ffffff")
-        oval(43, 68, 57, 78, "#08090e")
-        c.create_arc(40*s, 70*s, 60*s, 86*s, start=205, extent=130,
-                     style="arc", outline="#08090e", width=max(2, int(3*s)))
+    def _monkey_mark(self, parent: tk.Widget, size: int = 76) -> tk.Canvas:
+        """Draw the Zero Client seated-monkey mark over a purple/black gradient."""
+        c = tk.Canvas(parent, width=size, height=size, bg=BG, highlightthickness=0)
+        for y in range(size):
+            t = y / max(1, size - 1)
+            a, b = (111, 35, 220), (5, 5, 12)
+            rgb = tuple(round(x + (z - x) * t) for x, z in zip(a, b))
+            c.create_line(0, y, size, y, fill="#%02x%02x%02x" % rgb)
+        k = size / 100
+        def line(points, colour="#f7f1ff", width=5, smooth=True):
+            coords = [v * k for p in points for v in p]
+            c.create_line(*coords, fill=colour, width=max(1, int(width*k)),
+                          smooth=smooth, splinesteps=24,
+                          capstyle=tk.ROUND, joinstyle=tk.ROUND)
+        # Curled tail, seated body, head, ear and muzzle: crisp white neon strokes.
+        line([(42,72),(30,79),(17,75),(13,65),(17,56),(25,55),(30,61),(28,67),(23,67)], width=5)
+        line([(43,72),(37,61),(39,48),(47,39),(61,37),(72,42),(77,51),(74,58)], width=5)
+        line([(45,72),(58,72),(69,76),(76,84),(43,84),(36,80)], width=5)
+        line([(45,39),(39,30),(43,19),(54,13),(68,15),(78,24),(81,36)], width=5)
+        line([(43,30),(34,25),(29,31),(31,42),(40,45)], width=5)
+        line([(70,43),(80,43),(87,48),(83,55),(75,57)], width=5)
+        c.create_oval(63*k, 29*k, 68*k, 38*k, fill="#7f35e8", outline="")
+        line([(52,17),(58,12),(67,12)], colour="#d8baff", width=3)
         return c
 
     def _build_ui(self) -> None:
         header = tk.Frame(self.root, bg=BG)
         header.pack(fill="x", padx=22, pady=(17, 13))
-        self._panda_mark(header, 72).pack(side="left", padx=(0, 13))
+        self._monkey_mark(header, 72).pack(side="left", padx=(0, 13))
         title_box = tk.Frame(header, bg=BG)
         title_box.pack(side="left", fill="y", pady=8)
         tk.Label(title_box, text="ZERO CLIENT", bg=BG, fg=TEXT,
@@ -167,7 +163,7 @@ class ZeroClient:
         self.motion_label.pack(side="left", padx=14)
         tk.Label(footer, text="F6  EMERGENCY STOP", bg=BG, fg=PURPLE,
                  font=("Segoe UI", 9, "bold")).pack(side="right")
-        self.status = tk.Label(self.root, text="Ready · observation only · no game inputs",
+        self.status = tk.Label(self.root, text="Ready · visual monitoring only · no game inputs",
                                bg=BG, fg=MUTED, font=("Segoe UI", 8))
         self.status.pack(anchor="w", padx=24, pady=(0, 12))
 
