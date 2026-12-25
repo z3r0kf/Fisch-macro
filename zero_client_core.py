@@ -1,6 +1,6 @@
 """Modular services for Zero Client."""
 from __future__ import annotations
-import importlib.util, json, logging, logging.handlers, urllib.request
+import importlib.util, json, logging, logging.handlers, threading, urllib.request
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -63,20 +63,28 @@ def create_logger():
 
 class SessionStats:
  def __init__(self):
-  self.data=SettingsStore._read(STATS_FILE,{"sessions":0,"monitor_seconds":0,"frames":0,"last_session":None}); self.started=None
+  self.data=SettingsStore._read(STATS_FILE,{"sessions":0,"monitor_seconds":0,"frames":0,"last_session":None}); self.started=None; self._lock=threading.RLock()
  def start(self):
-  self.started=datetime.now(timezone.utc); self.data["sessions"]=int(self.data.get("sessions",0))+1
-  self.data["last_session"]=self.started.isoformat(); self.save()
- def add_frame(self): self.data["frames"]=int(self.data.get("frames",0))+1
+  with self._lock:
+   if self.started is not None: return
+   self.started=datetime.now(timezone.utc); self.data["sessions"]=int(self.data.get("sessions",0))+1
+   self.data["last_session"]=self.started.isoformat(); self._save_unlocked()
+ def add_frame(self):
+  with self._lock:
+   self.data["frames"]=int(self.data.get("frames",0))+1
  def stop(self):
-  if self.started:
-   self.data["monitor_seconds"]=int(self.data.get("monitor_seconds",0))+int((datetime.now(timezone.utc)-self.started).total_seconds()); self.started=None
-  self.save()
- def save(self):
+  with self._lock:
+   if self.started:
+    self.data["monitor_seconds"]=int(self.data.get("monitor_seconds",0))+int((datetime.now(timezone.utc)-self.started).total_seconds()); self.started=None
+   self._save_unlocked()
+ def _save_unlocked(self):
   APP_DIR.mkdir(parents=True,exist_ok=True); STATS_FILE.write_text(json.dumps(self.data,indent=2),encoding="utf-8")
+ def save(self):
+  with self._lock: self._save_unlocked()
  def summary(self):
-  seconds=int(self.data.get("monitor_seconds",0))
-  return f"Sessions: {self.data.get('sessions',0)}  |  Monitor time: {seconds//3600}h {(seconds%3600)//60}m  |  Frames: {self.data.get('frames',0)}"
+  with self._lock:
+   seconds=int(self.data.get("monitor_seconds",0))
+   return f"Sessions: {self.data.get('sessions',0)}  |  Monitor time: {seconds//3600}h {(seconds%3600)//60}m  |  Frames: {self.data.get('frames',0)}"
 
 @dataclass(frozen=True)
 class GameModule:
