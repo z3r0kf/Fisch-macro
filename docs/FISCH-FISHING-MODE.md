@@ -1,6 +1,6 @@
 # Fisch Fishing Mode — engineering specification
 
-Status: **planned; not implemented**. This document defines the acceptance criteria before any fishing automation is presented as usable.
+Status: **foundations implemented; live Fishing Mode not implemented**. The state machine, rod-specific sequence guards, calibration storage, screen-detection primitives, cast/reel controllers and fail-safe input adapter exist as independently testable components. They are not yet connected into a live game loop.
 
 ## Goal
 
@@ -61,7 +61,7 @@ The core now models explicit states: IDLE, CHECK_READY, CAST_CHARGE, CAST_VERIFY
 - WAITING_FOR_MINIGAME must lead to REELING.
 - REELING must lead to CATCH_CONFIRMATION before another cast.
 
-A RodProfile stores the shake rule and whether the minigame is standard or custom. Custom minigames receive their own named profile entry for independent future calibration/handlers. This profile configuration and the state-machine guard are implemented and unit-tested; screen recognition, rod identification, and live minigame handlers are not yet connected.
+A RodProfile stores the shake rule and whether the minigame is standard or custom. Custom minigames receive their own named profile entry for independent future calibration/handlers. This profile configuration and the state-machine guard are implemented and unit-tested; screen recognition, rod identification, custom minigame handlers, and live orchestration are not yet connected.
 
 All transitions must be logged with timestamp, state, detection result, and reason. Inputs must be bounded, released in cleanup paths, and cancelled on Stop or window close. The controller must never leave left-click or Space held after stopping or encountering an error.
 
