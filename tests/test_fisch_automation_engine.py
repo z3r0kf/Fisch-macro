@@ -363,6 +363,37 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(result.state, FishingState.ERROR)
         self.assertFalse(self.inputs.armed)
 
+    def test_emergency_stop_during_reel_releases_the_active_control(self):
+        cast = BarReading(.3, .2, .4, .99)
+        shake = ShakePromptDetection(True, (10, 20, 30, 40), .99, "shake")
+        bite = td(True, (40, 20, 50, 30))
+        minigame = td(True, (10, 10, 90, 70))
+        reel = ReelDetection(RectangleReading(.2, .3, .6, .7, .99), .99, "reel")
+        progress = ProgressDetection(.10, .99, "progress")
+        sequence = [
+            empty_signals(),
+            with_signals(cast=BarDetection(cast, .99, "cast")),
+            with_signals(cast_ui=td(True, (20, 10, 30, 20))),
+            empty_signals(), empty_signals(),
+            with_signals(shake=shake), with_signals(shake=shake),
+            with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
+            with_signals(minigame=minigame), with_signals(minigame=minigame),
+            with_signals(reel=reel, progress=progress),
+        ]
+        engine = self.make_engine(sequence)
+        engine.start()
+        for _ in range(len(sequence) - 1):
+            engine.process_frame(self.frame)
+        self.assertEqual(engine.state, FishingState.REELING)
+        self.clock.advance(1.2)
+        engine.process_frame(self.frame)
+        self.assertIn("left", self.inputs.held_inputs)
+        result = engine.stop()
+        self.assertEqual(result.state, FishingState.STOPPED)
+        self.assertFalse(self.inputs.held_inputs)
+        self.assertFalse(self.inputs.armed)
+        self.assertEqual(self.backend.events[-1], "release_left")
+
     def test_emergency_stop_releases_held_input_and_disarms(self):
         engine = self.make_engine([empty_signals()])
         engine.start()
