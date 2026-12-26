@@ -134,6 +134,46 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             wraplength=650, justify="left")
         self.aquarium_reminder_status.pack(anchor="w", pady=(7, 0))
 
+        # Grouped feature catalogue. Unfinished controls remain visibly locked so
+        # saved preferences cannot be mistaken for working game automation.
+        optional_groups = (
+            ("GAME AUTOMATIONS", (
+                ("auto_aquarium", "Auto Aquarium", "Hourly food feed/replenishment; reward claiming stays manual."),
+                ("auto_totems", "Auto Totems", "User-selected totem rotation with weather/day-night and usage limits."),
+                ("auto_potions", "Auto Potions", "Explicit potion allowlist, inventory-only use and duration checks."),
+                ("auto_appraiser", "Auto Appraisal", "Selected fish identity, weight/mutation/attribute goals and hard spend/attempt limits."),
+                ("auto_treasure_appraiser", "Treasure Appraisal", "Target multiplier with attempt and currency caps."),
+            )),
+            ("WEATHER & SESSION", (
+                ("weather_assist", "Weather Assistance", "Stable screen recognition before any weather-triggered action."),
+                ("disconnect_alerts", "Disconnect Alerts", "Alert only after a stable, high-confidence disconnect signal."),
+                ("auto_reconnect", "Auto Reconnect", "Opt-in reconnect with bounded retries and exponential backoff."),
+            )),
+        )
+        for group_title, entries in optional_groups:
+            group = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=12)
+            group.pack(fill="x", pady=(0, 9))
+            tk.Label(group, text=group_title, bg="#171321", fg="#b58cff",
+                     font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(0, 5))
+            for key, label, detail in entries:
+                variable = self.automation_vars.get(key)
+                if variable is None:
+                    variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
+                    self.automation_vars[key] = variable
+                control = ttk.Checkbutton(
+                    group, text=label + " · LOCKED", variable=variable,
+                    command=lambda feature=key: self._save_automation_preference(feature),
+                    state="disabled",
+                )
+                control.pack(anchor="w", pady=(3, 0))
+                tk.Label(group, text=detail, bg="#171321", fg="#9ba8b8",
+                         font=("Segoe UI", 8), wraplength=650,
+                         justify="left").pack(anchor="w", padx=(22, 0))
+            tk.Label(group,
+                     text="Planning rules and safety limits are being built. Game controls stay locked until screen interaction and live validation are complete.",
+                     bg="#171321", fg="#f2c66d", font=("Segoe UI", 8),
+                     wraplength=650, justify="left").pack(anchor="w", pady=(7, 0))
+
         automation_status = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=12)
         automation_status.pack(fill="x", pady=(6, 0))
         tk.Label(automation_status, text="LIVE ENGINE STATUS", bg="#171321",
