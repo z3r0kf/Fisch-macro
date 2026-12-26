@@ -15,7 +15,7 @@
 
 ### Verified
 - Windows Python compilation passed.
-- 166 unit tests passed.
+- 171 unit tests passed.
 - PyInstaller produced and verified the Windows executable.
 - GitHub Actions uploaded the ZeroClient-Windows artifact.
 
