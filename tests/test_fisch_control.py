@@ -63,10 +63,11 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(self.backend.events, [])
 
     def test_shake_prompt_rearms_after_prompt_disappears(self):
-        shake = ShakePromptController(self.inputs, stable_frames=1)
+        shake = ShakePromptController(self.inputs, stable_frames=2)
         first = ShakePromptDetection(True, (10, 20, 30, 40), .99, "match")
         second = ShakePromptDetection(True, (50, 60, 70, 80), .99, "match")
         absent = ShakePromptDetection(False, None, .1, "missing")
+        self.assertFalse(shake.update(first))
         self.assertTrue(shake.update(first))
         self.assertFalse(shake.update(second))
         self.assertTrue(shake.update(second))
