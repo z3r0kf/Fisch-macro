@@ -61,11 +61,11 @@ The core now models explicit states: IDLE, CHECK_READY, CAST_CHARGE, CAST_VERIFY
 - WAITING_FOR_MINIGAME must lead to REELING.
 - REELING must lead to CATCH_CONFIRMATION before another cast.
 
-A RodProfile stores the shake rule and whether the minigame is standard or custom. Custom minigames receive their own named profile entry for independent future calibration/handlers. This profile configuration and the state-machine guard are implemented and unit-tested; screen recognition, rod identification, custom minigame handlers, and live orchestration are not yet connected.
+A RodProfile stores the shake rule and whether the minigame is standard or custom. Custom minigames receive their own named profile entry for independent future calibration/handlers. Profile configuration, state-machine guards, screen recognition primitives and standard-rod orchestration are implemented and unit-tested. Automatic rod identification and custom minigame handlers are not implemented; real-game recognition accuracy remains unverified.
 
-All transitions must be logged with timestamp, state, detection result, and reason. Inputs must be bounded, released in cleanup paths, and cancelled on Stop or window close. The controller must never leave left-click or Space held after stopping or encountering an error.
+Every transition is retained in a bounded state-history buffer with timestamp, previous/current state and reason, and state changes are written to the application log. Inputs are bounded, released in cleanup paths, and cancelled on Stop, focus loss, watchdog timeout or window close. The controller must not intentionally leave left-click or Space held after stopping or encountering an error.
 
-Every transition must be logged with timestamp, state, detection result, and reason. Inputs must be bounded, released in cleanup paths, and cancelled on Stop or window close. The controller must never leave left-click or Space held after stopping or encountering an error.
+Auto Shake, Auto Reel and Perfect Cast can be independently enabled or disabled while the standard-rod engine is running. With Auto Reel disabled, the minigame remains available for manual play while catch detection continues.
 
 ## Catch-preservation rules
 
