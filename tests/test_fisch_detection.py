@@ -3,7 +3,8 @@ import unittest
 from PIL import Image, ImageDraw
 
 from fisch_detection import (
-    NormalizedRegion, detect_cast_bar, detect_reel_controls,
+    NormalizedRegion, TemplateDetection, TemplateStabilityGate,
+    detect_cast_bar, detect_reel_controls,
     detect_vertical_progress, detect_visual_template, detect_shake_prompt,
 )
 from fisch_vision import HSVRange
