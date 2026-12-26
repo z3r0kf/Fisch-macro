@@ -19,6 +19,26 @@ class FeaturePreferenceTests(unittest.TestCase):
         self.assertFalse(prefs.is_active("auto_fishing"))
         self.assertTrue(prefs.release_required("auto_fishing", True))
 
+    def test_full_feature_menu_defaults_off_and_round_trips(self):
+        prefs = AutomationPreferences()
+        feature_names = (
+            "auto_fishing", "perfect_cast", "auto_shake", "auto_reel",
+            "auto_aquarium", "auto_totems", "auto_potions", "auto_appraiser",
+            "auto_treasure_appraiser", "weather_assist", "discord_catch_alerts",
+            "rare_catch_alerts", "hourly_reports", "disconnect_alerts", "auto_reconnect",
+        )
+        for name in feature_names:
+            self.assertFalse(getattr(prefs, name), name)
+        prefs.set_enabled("auto_shake", True)
+        prefs.set_enabled("auto_aquarium", True)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "features.json"
+            FeatureSettingsStore(path).save(prefs, Keybinds())
+            loaded, _ = FeatureSettingsStore(path).load()
+            self.assertTrue(loaded.auto_shake)
+            self.assertTrue(loaded.auto_aquarium)
+            self.assertFalse(loaded.auto_reconnect)
+
     def test_keybinds_defaults_and_conflicts(self):
         keys = Keybinds()
         self.assertEqual(keys.start_stop, "F6")
