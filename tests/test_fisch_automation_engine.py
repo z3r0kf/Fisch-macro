@@ -125,7 +125,6 @@ class AutomationEngineTests(unittest.TestCase):
             clock=self.clock,
             timeouts=timeouts or FishingTimeouts(),
             auto_shake_enabled=auto_shake_enabled,
-            auto_shake_enabled=auto_shake_enabled,
             auto_reel_enabled=auto_reel_enabled,
             perfect_cast_enabled=perfect_cast_enabled,
         )
