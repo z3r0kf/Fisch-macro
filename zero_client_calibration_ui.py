@@ -9,6 +9,7 @@ from PIL import ImageTk
 
 from fisch_calibration import FischCalibration, FischCalibrationStore, NormalizedRegion
 from fisch_templates import FischTemplateStore
+from fisch_frame_analyzer import FischFrameAnalyzer
 
 
 class CalibrationToolsMixin:
@@ -33,6 +34,8 @@ class CalibrationToolsMixin:
                    command=self._open_calibration_selector).pack(side="left", padx=(8, 0))
         ttk.Button(row, text="CAPTURE VISUAL TEMPLATE",
                    command=self._open_template_selector).pack(side="left", padx=(8, 0))
+        ttk.Button(row, text="TEST CURRENT FRAME",
+                   command=self._test_current_frame).pack(side="left", padx=(8, 0))
         ttk.Button(row, text="CLEAR SELECTED REGION",
                    command=self._clear_calibration_region).pack(side="left", padx=(8, 0))
         ttk.Button(row, text="REFRESH STATUS",
@@ -96,6 +99,41 @@ class CalibrationToolsMixin:
         except Exception as exc:
             self.calibration_status_label.configure(
                 text="Calibration unavailable: " + str(exc), fg="#ff667d")
+
+    def _test_current_frame(self):
+        if self.last_frame is None:
+            messagebox.showinfo("Live frame required",
+                "Start screen monitoring and show the Fisch interface first.",
+                parent=self.root)
+            return
+        try:
+            profile = self._get_or_create_calibration()
+            profile, detectors = self.calibration_store.load(profile.rod_name)
+            analyzer = FischFrameAnalyzer(profile, detectors, self.template_store)
+            frame = self.last_frame.copy()
+            signals = analyzer.detect(frame)
+            checks = (
+                ("Cast", signals.cast.reading is not None, signals.cast.confidence, signals.cast.reason),
+                ("Shake", signals.shake.detected, signals.shake.confidence, signals.shake.reason),
+                ("Bite", signals.bite.detected, signals.bite.confidence, signals.bite.reason),
+                ("Minigame", signals.minigame.detected, signals.minigame.confidence, signals.minigame.reason),
+                ("Reel geometry", signals.reel.reading is not None, signals.reel.confidence, signals.reel.reason),
+                ("Progress", signals.progress.progress is not None, signals.progress.confidence, signals.progress.reason),
+                ("Catch", signals.catch.detected, signals.catch.confidence, signals.catch.reason),
+            )
+            lines = [f"Rod: {profile.rod_name}",
+                     f"Frame: {frame.width} × {frame.height}", ""]
+            for name, detected, confidence, reason in checks:
+                state = "DETECTED" if detected else "NO DETECTION"
+                lines.append(f"{name}: {state} · confidence {confidence:.2f}")
+                if not detected:
+                    lines.append(f"  {reason}")
+            if signals.shake.bounds:
+                lines.append(f"Shake bounds (frame-local): {signals.shake.bounds}")
+            lines.extend(["", "Read-only test: no game inputs were sent."])
+            messagebox.showinfo("Fisch frame analysis", "\n".join(lines), parent=self.root)
+        except Exception as exc:
+            messagebox.showerror("Frame analysis failed", str(exc), parent=self.root)
 
     def _open_template_selector(self):
         if self.last_frame is None:
