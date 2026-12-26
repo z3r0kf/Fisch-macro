@@ -100,28 +100,46 @@ class ZeroClient(ZeroClientEnhancements):
                         font=("Segoe UI", 9))
 
     def _monkey_mark(self, parent: tk.Widget, size: int = 76) -> tk.Canvas:
-        """Draw the Zero Client seated-monkey mark over a purple/black gradient."""
+        """Draw Zero's cheerful sunglasses monkey in the black/purple brand palette."""
         c = tk.Canvas(parent, width=size, height=size, bg=BG, highlightthickness=0)
         for y in range(size):
             t = y / max(1, size - 1)
-            a, b = (111, 35, 220), (5, 5, 12)
+            a, b = (91, 35, 166), (7, 6, 14)
             rgb = tuple(round(x + (z - x) * t) for x, z in zip(a, b))
             c.create_line(0, y, size, y, fill="#%02x%02x%02x" % rgb)
         k = size / 100
-        def line(points, colour="#f7f1ff", width=5, smooth=True):
-            coords = [v * k for p in points for v in p]
+        def oval(box, fill, outline="", width=1):
+            x1, y1, x2, y2 = (v * k for v in box)
+            c.create_oval(x1, y1, x2, y2, fill=fill, outline=outline,
+                          width=max(1, int(width * k)))
+        def line(points, colour, width=3, smooth=True):
+            coords = [v * k for point in points for v in point]
             c.create_line(*coords, fill=colour, width=max(1, int(width*k)),
-                          smooth=smooth, splinesteps=24,
+                          smooth=smooth, splinesteps=20,
                           capstyle=tk.ROUND, joinstyle=tk.ROUND)
-        # Curled tail, seated body, head, ear and muzzle: crisp white neon strokes.
-        line([(42,72),(30,79),(17,75),(13,65),(17,56),(25,55),(30,61),(28,67),(23,67)], width=5)
-        line([(43,72),(37,61),(39,48),(47,39),(61,37),(72,42),(77,51),(74,58)], width=5)
-        line([(45,72),(58,72),(69,76),(76,84),(43,84),(36,80)], width=5)
-        line([(45,39),(39,30),(43,19),(54,13),(68,15),(78,24),(81,36)], width=5)
-        line([(43,30),(34,25),(29,31),(31,42),(40,45)], width=5)
-        line([(70,43),(80,43),(87,48),(83,55),(75,57)], width=5)
-        c.create_oval(63*k, 29*k, 68*k, 38*k, fill="#7f35e8", outline="")
-        line([(52,17),(58,12),(67,12)], colour="#d8baff", width=3)
+        # Ears behind the head.
+        oval((10, 32, 35, 61), "#8b512f", "#402319", 3)
+        oval((15, 38, 30, 56), "#d99469")
+        oval((65, 32, 90, 61), "#8b512f", "#402319", 3)
+        oval((70, 38, 85, 56), "#d99469")
+        # Head, warm face patch and little hair tuft.
+        oval((22, 13, 78, 83), "#a9663d", "#402319", 3)
+        line([(43, 18), (48, 9), (53, 17)], "#c88758", 4)
+        oval((29, 43, 71, 76), "#f0c18e")
+        # Sunglasses: dark frames, violet lenses, bright tiny reflections.
+        oval((29, 34, 49, 51), "#171321", "#08070d", 3)
+        oval((51, 34, 71, 51), "#171321", "#08070d", 3)
+        oval((32, 37, 46, 48), "#8c58d6")
+        oval((54, 37, 68, 48), "#8c58d6")
+        line([(46, 41), (50, 40), (54, 41)], "#171321", 3)
+        line([(35, 38), (40, 37)], "#e4d2ff", 2)
+        line([(57, 38), (62, 37)], "#e4d2ff", 2)
+        # Friendly muzzle, nose and unmistakable smile.
+        oval((46, 54, 54, 60), "#55301f")
+        line([(50, 59), (50, 64), (46, 66)], "#70402a", 2)
+        line([(46, 67), (50, 70), (55, 69), (58, 66)], "#63331f", 2)
+        oval((34, 60, 40, 64), "#e9a07c")
+        oval((60, 60, 66, 64), "#e9a07c")
         return c
 
     def _build_ui(self) -> None:
