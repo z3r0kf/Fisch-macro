@@ -68,6 +68,21 @@ class CostProtectionTests(unittest.TestCase):
         self.assertEqual(settings.authorize("auto_aquarium", currency_cost=-1).status, TransactionStatus.INVALID_COST)
         self.assertEqual(settings.authorize("auto_aquarium", item_count=True).status, TransactionStatus.INVALID_COST)
 
+    def test_confirmed_usage_persists_across_restarts_until_manual_reset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = CostProtectionStore(Path(tmp) / "costs.json")
+            settings = CostProtectionSettings()
+            settings.record_confirmed_transaction("auto_aquarium", currency_spent=120, items_used=2)
+            store.save(settings)
+            loaded = store.load()
+            self.assertEqual(loaded.budgets["auto_aquarium"].currency_spent_session, 120)
+            self.assertEqual(loaded.budgets["auto_aquarium"].items_used_session, 2)
+            loaded.reset_session_usage()
+            store.save(loaded)
+            reset = store.load()
+            self.assertEqual(reset.budgets["auto_aquarium"].currency_spent_session, 0)
+            self.assertEqual(reset.budgets["auto_aquarium"].items_used_session, 0)
+
     def test_store_round_trip_and_corrupt_file_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "costs.json"
