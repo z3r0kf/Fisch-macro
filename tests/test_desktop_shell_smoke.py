@@ -49,13 +49,8 @@ class DesktopShellSmokeTests(unittest.TestCase):
             app._open_rod_setup_wizard()
             wizard = app._rod_wizard_window
             root.update_idletasks()
-            body = wizard.winfo_children()[1]
-            stage_selector = next(
-                child for child in body.winfo_children()
-                if isinstance(child, ttk.Combobox)
-            )
-            self.assertNotIn("shake", tuple(stage_selector.cget("values")))
-            for _ in range(4):
+
+            def advance_wizard():
                 footer = wizard.winfo_children()[-1]
                 next_button = next(
                     child for child in footer.winfo_children()
@@ -63,6 +58,16 @@ class DesktopShellSmokeTests(unittest.TestCase):
                 )
                 next_button.invoke()
                 root.update_idletasks()
+
+            advance_wizard()  # Profile step -> calibration stage step.
+            body = wizard.winfo_children()[1]
+            stage_selector = next(
+                child for child in body.winfo_children()
+                if isinstance(child, ttk.Combobox)
+            )
+            self.assertNotIn("shake", tuple(stage_selector.cget("values")))
+            for _ in range(3):
+                advance_wizard()
             self.assertEqual(app.calibration_stage_var.get(), "rod_identity")
             self.assertTrue(any(
                 isinstance(child, ttk.Button) and child.cget("text") == "FINISH"
