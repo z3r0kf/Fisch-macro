@@ -145,6 +145,7 @@ class ZeroClient(ZeroClientEnhancements):
         shell = tk.Frame(self.root, bg=BG)
         shell.pack(fill="both", expand=True)
         sidebar = tk.Frame(shell, bg="#100d19", width=206)
+        self.sidebar = sidebar
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
         content = tk.Frame(shell, bg=BG)
