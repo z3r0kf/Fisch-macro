@@ -241,6 +241,9 @@ class FischAutomationEngine:
     def process_frame(self, frame: Image.Image) -> EngineUpdate:
         if not self.is_running:
             return EngineUpdate(self.state, self.last_reason)
+        if self.inputs.watchdog_tripped:
+            self._enter_error("input watchdog tripped; automation stopped rather than retrying a stale hold")
+            return EngineUpdate(self.state, self.last_reason)
         if not self.inputs.armed:
             self._enter_error("input controller unexpectedly disarmed")
             return EngineUpdate(self.state, self.last_reason)
