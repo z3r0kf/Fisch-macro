@@ -67,7 +67,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.pages.insert(1, self.automations_page)
 
         self._page_heading(self.automations_page, "Automations",
-            "Start the experimental standard-rod engine only after calibration. Auto Shake, Auto Reel and Perfect Cast can be changed while fishing.")
+            "Set Auto Shake, Auto Reel and Perfect Cast before starting. F10 and F11 can toggle Auto Reel and Perfect Cast while Roblox stays focused.")
         pause_row = tk.Frame(self.automations_page, bg="#282035", padx=14, pady=11)
         pause_row.pack(fill="x", pady=(0, 10))
         self.pause_all_var = tk.BooleanVar(value=self.automation_prefs.pause_all)
@@ -593,7 +593,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 "For best coordinate accuracy, use 100% Windows display scaling on the Roblox monitor. "
                 "After clicking Yes, switch back to Roblox. Zero waits up to 5 seconds for Roblox to be "
                 "the foreground window before arming any input. F6/F7 or Stop Monitor releases owned inputs. "
-                "Auto Shake, F10 Auto Reel and F11 Perfect Cast can be changed while running.\n\n"
+                "Set Auto Shake before starting; F10 Auto Reel and F11 Perfect Cast can be toggled while Roblox remains focused.\n\n"
                 "Start Auto Fishing now?",
                 parent=self.root,
             )
