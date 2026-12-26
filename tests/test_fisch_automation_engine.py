@@ -112,7 +112,8 @@ class AutomationEngineTests(unittest.TestCase):
         self.inputs.close()
         self.temp.cleanup()
 
-    def make_engine(self, sequence, *, profile=None, calibration=None, timeouts=None):
+    def make_engine(self, sequence, *, profile=None, calibration=None, timeouts=None,
+                    auto_reel_enabled=True):
         return FischAutomationEngine(
             profile or self.profile,
             calibration or self.calibration,
@@ -122,6 +123,7 @@ class AutomationEngineTests(unittest.TestCase):
             analyzer=FakeAnalyzer(sequence),
             clock=self.clock,
             timeouts=timeouts or FishingTimeouts(),
+            auto_reel_enabled=auto_reel_enabled,
         )
 
     def test_standard_rod_runs_shake_bite_minigame_reel_and_catch_sequence(self):
@@ -189,6 +191,32 @@ class AutomationEngineTests(unittest.TestCase):
         self.clock.advance(3.1)
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
         self.assertFalse(self.inputs.held_inputs)
+
+    def test_auto_reel_off_leaves_reel_minigame_to_the_player(self):
+        cast = BarReading(.3, .2, .4, .99)
+        shake = ShakePromptDetection(True, (10, 20, 30, 40), .99, "shake")
+        bite = td(True, (40, 20, 50, 30))
+        minigame = td(True, (10, 10, 90, 70))
+        reel = ReelDetection(RectangleReading(.2, .3, .6, .7, .99), .99, "reel")
+        sequence = [
+            empty_signals(),
+            with_signals(cast=BarDetection(cast, .99, "cast")),
+            empty_signals(), empty_signals(),
+            with_signals(shake=shake), with_signals(shake=shake),
+            with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
+            with_signals(minigame=minigame), with_signals(minigame=minigame),
+            with_signals(reel=reel, progress=ProgressDetection(.1, .99, "progress")),
+        ]
+        engine = self.make_engine(sequence, auto_reel_enabled=False)
+        engine.start()
+        for _ in range(len(sequence) - 1):
+            engine.process_frame(self.frame)
+        self.assertEqual(engine.state, FishingState.REELING)
+        before = list(self.backend.events)
+        engine.process_frame(self.frame)
+        new_events = self.backend.events[len(before):]
+        self.assertNotIn("press_left", new_events)
+        self.assertNotIn("press_space", new_events)
 
     def test_no_shake_profile_skips_shaking_state(self):
         profile = RodProfile("Test Rod", shake_required=False)
