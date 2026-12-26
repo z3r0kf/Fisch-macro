@@ -159,6 +159,11 @@ class FischAutomationEngine:
     def state(self) -> FishingState:
         return self.machine.state
 
+    def set_auto_reel_enabled(self, enabled: bool) -> None:
+        self.auto_reel_enabled = bool(enabled)
+        if not self.auto_reel_enabled:
+            self.reel_controller.pause()
+
     @property
     def is_running(self) -> bool:
         return self.state not in {FishingState.IDLE, FishingState.STOPPED, FishingState.ERROR}
@@ -345,6 +350,8 @@ class FischAutomationEngine:
                     self.catch_gate.reset()
                     self._catch_absent_frames = 0
                     self._transition(FishingState.CATCH_CONFIRMATION, "catch result detected")
+                elif not self.auto_reel_enabled:
+                    self.reel_controller.pause()
                 elif signals.reel.reading is None:
                     self.reel_controller.pause()
                 else:
