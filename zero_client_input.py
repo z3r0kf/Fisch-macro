@@ -96,8 +96,10 @@ class SafeInputController:
         if not self._armed:
             raise RuntimeError("input controller is disarmed")
         if not self.focus_check():
-            self.release_all()
-            self._armed = False
+            try:
+                self.release_all()
+            finally:
+                self._armed = False
             raise RuntimeError("Roblox lost foreground focus; inputs released and controller disarmed")
 
     def _press(self, name: str) -> None:
