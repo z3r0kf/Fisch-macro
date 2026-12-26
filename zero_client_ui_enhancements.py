@@ -46,6 +46,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.automation_engine = None
         self.automation_inputs = None
         self.automation_status_label = None
+        self.last_fishing_metrics_summary = "No fishing session yet."
+        self.fishing_stats_summary = None
         self._last_engine_state = None
         self._assistant_windows = []
         self._drawer_animation_id = None
@@ -110,6 +112,13 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.stats_summary = tk.Label(stats_card, text=self.stats.summary(),
             bg="#171321", fg="#edf2f7", font=("Segoe UI", 10))
         self.stats_summary.pack(anchor="w")
+        tk.Label(stats_card, text="FISCH SESSION", bg="#171321", fg="#b58cff",
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(16, 5))
+        self.fishing_stats_summary = tk.Label(
+            stats_card, text=self.last_fishing_metrics_summary,
+            bg="#171321", fg="#edf2f7", font=("Segoe UI", 9),
+            justify="left", wraplength=650)
+        self.fishing_stats_summary.pack(anchor="w")
         ttk.Button(stats_card, text="REFRESH", command=self._refresh_stats).pack(anchor="w", pady=(12, 0))
 
         self._page_heading(self.logs_page, "Logs",
@@ -580,6 +589,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
 
     def _stop_fisch_automation(self, *, persist=True):
         engine, inputs = self.automation_engine, self.automation_inputs
+        if engine is not None:
+            self.last_fishing_metrics_summary = engine.metrics.summary()
+            if self.fishing_stats_summary is not None:
+                self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
         self.automation_engine = None
         self.automation_inputs = None
         self._last_engine_state = None
@@ -608,6 +621,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if engine is None:
             return
         update = engine.process_frame(frame)
+        self.last_fishing_metrics_summary = engine.metrics.summary()
+        if self.fishing_stats_summary is not None:
+            self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
         if update.state != self._last_engine_state:
             if hasattr(self, "logger"):
                 self.logger.info("Auto Fishing state: %s — %s",
@@ -647,6 +663,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
 
     def _refresh_stats(self):
         self.stats_summary.configure(text=self.stats.summary())
+        if self.fishing_stats_summary is not None:
+            if self.automation_engine is not None:
+                self.last_fishing_metrics_summary = self.automation_engine.metrics.summary()
+            self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
 
     def _toggle_drawer(self):
         if self.drawer_open:
