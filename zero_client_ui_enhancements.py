@@ -8,12 +8,16 @@ from tkinter import messagebox, simpledialog, ttk
 
 from zero_client_ai import AIKeyStore, OpenAIAssistant, AIConfigurationError, AIRequestError
 from zero_client_core import THEMES
+from zero_client_features import AutomationPreferences, FeatureSettingsStore, Keybinds
 
 
 class ZeroClientEnhancements:
     def _build_enhancements(self):
         self.ai_key_store = AIKeyStore()
         self.ai_assistant = OpenAIAssistant(self.ai_key_store)
+        self.feature_store = FeatureSettingsStore(Path.home() / ".zero-client" / "feature-settings.json")
+        self.automation_prefs, self.keybinds = self.feature_store.load()
+        self.automation_vars = {}
         self._assistant_windows = []
         self._drawer_animation_id = None
         self.ai_setup_marker = Path.home() / ".zero-client" / "ai_setup_seen"
@@ -31,18 +35,26 @@ class ZeroClientEnhancements:
 
         self._page_heading(self.automations_page, "Automations",
             "The controls are reserved for the Fisch automation engine. Nothing starts automatically.")
-        for name, detail in (
-            ("Auto Fishing", "Not implemented: live fishing-state detection and input control."),
-            ("Auto Reel", "Not implemented: reel-bar recognition and calibrated input control."),
-            ("Perfect Cast", "Not implemented: cast timing recognition and release control."),
+        pause_row = tk.Frame(self.automations_page, bg="#282035", padx=14, pady=11)
+        pause_row.pack(fill="x", pady=(0, 10))
+        self.pause_all_var = tk.BooleanVar(value=self.automation_prefs.pause_all)
+        ttk.Checkbutton(pause_row, text="PAUSE ALL (preference only — no game inputs are connected)",
+            variable=self.pause_all_var, command=self._save_pause_preference).pack(anchor="w")
+        for key, name, detail in (
+            ("auto_fishing", "Auto Fishing", "Not implemented: live fishing-state detection and input control."),
+            ("auto_reel", "Auto Reel", "Not implemented: reel-bar recognition and calibrated input control."),
+            ("perfect_cast", "Perfect Cast", "Not implemented: cast timing recognition and release control."),
         ):
             card = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=13)
             card.pack(fill="x", pady=(0, 9))
-            tk.Label(card, text=name, bg="#171321", fg="#edf2f7",
-                     font=("Segoe UI", 10, "bold")).pack(anchor="w")
+            variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
+            self.automation_vars[key] = variable
+            ttk.Checkbutton(card, text=name, variable=variable,
+                command=lambda feature=key: self._save_automation_preference(feature)).pack(anchor="w")
             tk.Label(card, text=detail, bg="#171321", fg="#9ba8b8",
                      font=("Segoe UI", 9), wraplength=650, justify="left").pack(anchor="w", pady=(5, 0))
-            tk.Label(card, text="NOT IMPLEMENTED", bg="#171321", fg="#f2c66d",
+            tk.Label(card, text="SAVED PREFERENCE ONLY · ENGINE NOT IMPLEMENTED",
+                     bg="#171321", fg="#f2c66d",
                      font=("Segoe UI", 8, "bold")).pack(anchor="e")
 
         self._page_heading(self.statistics_page, "Statistics",
@@ -98,6 +110,24 @@ class ZeroClientEnhancements:
             font=("Segoe UI", 12, "bold"), cursor="hand2")
         self.menu_button.place(relx=1.0, x=-14, y=12, anchor="ne")
         self.root.bind("<Escape>", lambda _event: self._hide_drawer())
+
+    def _save_automation_preference(self, feature):
+        self.automation_prefs.set_enabled(feature, self.automation_vars[feature].get())
+        self.feature_store.save(self.automation_prefs, self.keybinds)
+
+    def _save_pause_preference(self):
+        self.automation_prefs.set_pause_all(self.pause_all_var.get())
+        self.feature_store.save(self.automation_prefs, self.keybinds)
+
+    def _toggle_automation_from_hotkey(self, feature):
+        variable = self.automation_vars.get(feature)
+        if variable is not None:
+            variable.set(not variable.get())
+            self._save_automation_preference(feature)
+
+    def _toggle_pause_from_hotkey(self):
+        self.pause_all_var.set(not self.pause_all_var.get())
+        self._save_pause_preference()
 
     def _refresh_stats(self):
         self.stats_summary.configure(text=self.stats.summary())
