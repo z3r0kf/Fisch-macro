@@ -18,13 +18,6 @@ from zero_client_ui_enhancements import ZeroClientEnhancements
 from zero_client_features import Keybinds
 from zero_client_capture import CaptureDataset, SAMPLE_LABELS
 
-# Ask Windows for physical-pixel coordinates before creating Tk or MSS objects.
-if __import__("sys").platform == "win32":
-    try:
-        ctypes.windll.user32.SetProcessDPIAware()
-    except Exception:
-        pass
-
 try:
     import keyboard
 except ImportError:
