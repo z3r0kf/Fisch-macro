@@ -145,6 +145,10 @@ class AutomationEngineTests(unittest.TestCase):
             with_signals(reel=reel, progress=progress),
             with_signals(catch=caught), with_signals(catch=caught),
             with_signals(catch=caught), empty_signals(), empty_signals(),
+            # The next cycle must not reuse the previous cast's UI evidence.
+            empty_signals(),
+            with_signals(cast=BarDetection(cast_reading, .99, "cast")),
+            empty_signals(), empty_signals(),
         ]
         engine = self.make_engine(sequence)
         self.assertEqual(engine.start().state, FishingState.CHECK_READY)
@@ -163,7 +167,10 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertLess(states.index(FishingState.DETECTING_BITE), states.index(FishingState.WAITING_FOR_MINIGAME))
         self.assertLess(states.index(FishingState.WAITING_FOR_MINIGAME), states.index(FishingState.REELING))
         self.assertLess(states.index(FishingState.REELING), states.index(FishingState.CATCH_CONFIRMATION))
-        self.assertEqual(states[-1], FishingState.CHECK_READY)
+        self.assertEqual(states[-4], FishingState.CHECK_READY)
+        self.assertEqual(states[-3], FishingState.CAST_CHARGE)
+        self.assertEqual(states[-2], FishingState.CAST_VERIFY)
+        self.assertEqual(states[-1], FishingState.CAST_VERIFY)
         self.assertIn(("click_at", 20, 30), self.backend.events)
 
     def test_cast_is_not_verified_when_cast_ui_never_appears(self):
