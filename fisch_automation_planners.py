@@ -216,6 +216,40 @@ def evaluate_appraisal_goal(goal: AppraisalGoal, result: AppraisalResult, *, sel
     return PlanDecision(PlanStatus.GOAL_MET, "All selected appraisal goals are satisfied.")
 
 
+def appraisal_reroll_decision(
+    *,
+    enabled: bool,
+    selected_identity: str,
+    observed_identity: str | None,
+    goal_status: PlanStatus,
+    fee: int | None,
+    attempts: int,
+    max_attempts: int,
+    currency_spent: int,
+    max_currency: int,
+) -> PlanDecision:
+    """Approve eligibility for one more appraisal only; transaction guard still required."""
+    if not enabled:
+        return PlanDecision(PlanStatus.BLOCKED, "Auto Appraisal is disabled.")
+    if not selected_identity or observed_identity != selected_identity:
+        return PlanDecision(PlanStatus.BLOCKED, "Fish slot identity changed or cannot be verified.")
+    if goal_status is PlanStatus.GOAL_MET:
+        return PlanDecision(PlanStatus.GOAL_MET, "Appraisal goal is met; no further reroll.")
+    if goal_status is not PlanStatus.WAIT:
+        return PlanDecision(PlanStatus.BLOCKED, "Appraisal result is not safe to reroll.")
+    if fee is None or type(fee) is not int or fee <= 0:
+        return PlanDecision(PlanStatus.UNKNOWN, "Appraisal fee is unknown; do not spend.")
+    if (type(attempts) is not int or type(max_attempts) is not int
+            or type(currency_spent) is not int or type(max_currency) is not int
+            or attempts < 0 or max_attempts <= 0 or currency_spent < 0 or max_currency < 0):
+        return PlanDecision(PlanStatus.BLOCKED, "Appraisal limits are invalid.")
+    if attempts >= max_attempts:
+        return PlanDecision(PlanStatus.BLOCKED, "Maximum appraisal attempts reached.")
+    if currency_spent + fee > max_currency:
+        return PlanDecision(PlanStatus.BLOCKED, "Next appraisal would exceed the currency budget.")
+    return PlanDecision(PlanStatus.READY, "One reroll is within configured limits; obtain transaction confirmation before acting.")
+
+
 def treasure_appraisal_decision(
     *,
     enabled: bool,
@@ -275,6 +309,30 @@ class ReconnectBackoff:
 
     def reset_after_connection(self) -> None:
         self.attempts = 0
+
+
+def stable_disconnect_match(
+    readings: Iterable[tuple[bool, float]],
+    *,
+    minimum_confidence: float = 0.95,
+    required_frames: int = 3,
+) -> PlanDecision:
+    """Require a stable visible disconnect signal before reconnect policy can run."""
+    if (isinstance(minimum_confidence, bool) or not isinstance(minimum_confidence, (int, float))
+            or not math.isfinite(minimum_confidence) or not 0 <= minimum_confidence <= 1
+            or type(required_frames) is not int or required_frames < 1):
+        return PlanDecision(PlanStatus.BLOCKED, "Disconnect detection configuration is invalid.")
+    count = 0
+    for detected, confidence in readings:
+        if (type(detected) is not bool or not detected
+                or isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+                or not math.isfinite(confidence) or confidence < minimum_confidence):
+            count = 0
+        else:
+            count += 1
+            if count >= required_frames:
+                return PlanDecision(PlanStatus.READY, "Disconnect state was stable across confident frames.")
+    return PlanDecision(PlanStatus.WAIT, f"Waiting for {required_frames} stable disconnect readings.")
 
 
 def stable_weather_match(
