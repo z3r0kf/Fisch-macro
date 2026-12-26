@@ -1,6 +1,6 @@
 # Zero Client implementation status — 2026-12-26
 
-- Auto Fishing now processes captured frames on a dedicated worker thread rather than the Tk UI thread. A one-frame latest-only queue prevents stale-frame backlogs; engine setting changes are serialized, and shutdown disarms inputs before joining the worker. Four runtime tests cover worker processing, stale-frame dropping, serialized settings and stop behaviour.
+- Auto Fishing now processes captured frames on a dedicated worker thread rather than the Tk UI thread. A one-frame latest-only queue prevents stale-frame backlogs; engine setting changes are serialized, and shutdown disarms inputs before joining the worker. Five runtime tests cover worker processing, stale-frame dropping, serialized settings, late-frame rejection and input-first shutdown.
 
 This report separates code that has been added from features that are genuinely complete and tested.
 
