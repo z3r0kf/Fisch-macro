@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 
-_STAGES = {"cast", "shake", "bite", "reel", "progress", "catch"}
+_STAGES = {"cast", "shake", "bite", "reel", "progress", "catch", "rod_identity"}
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _'()+.-]{0,63}$")
 
 
