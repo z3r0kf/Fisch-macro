@@ -14,6 +14,7 @@ from zero_client_input import SafeInputController
 
 
 class MinigameHandler(Protocol):
+    def start(self) -> None: ...
     def update(self, reading): ...
     def stop(self) -> None: ...
 
@@ -57,4 +58,13 @@ class FischMinigameRegistry:
         if entry is None:
             raise UnsupportedMinigameError(
                 f"no handler registered for custom minigame '{profile.minigame_name}'")
-        return entry[1](inputs)
+        handler = entry[1](inputs)
+        missing = [
+            method for method in ("start", "update", "stop")
+            if not callable(getattr(handler, method, None))
+        ]
+        if missing:
+            raise UnsupportedMinigameError(
+                f"custom minigame '{profile.minigame_name}' handler is missing lifecycle methods: "
+                + ", ".join(missing))
+        return handler
