@@ -29,6 +29,8 @@ class CalibrationToolsMixin:
                      width=14).pack(side="left")
         ttk.Button(row, text="SELECT REGION FROM LIVE FRAME",
                    command=self._open_calibration_selector).pack(side="left", padx=(8, 0))
+        ttk.Button(row, text="CLEAR SELECTED REGION",
+                   command=self._clear_calibration_region).pack(side="left", padx=(8, 0))
         ttk.Button(row, text="REFRESH STATUS",
                    command=self._refresh_calibration_status).pack(side="left", padx=(8, 0))
         self.calibration_status_label = tk.Label(
@@ -71,17 +73,35 @@ class CalibrationToolsMixin:
             if profile.shake_required:
                 required.append("shake")
             missing = [name for name in required if getattr(profile.regions, name) is None]
-            if missing:
+            if profile.minigame_type == "custom":
+                detail = (f"Custom handler '{profile.minigame_name}' is not implemented yet. "
+                          "Calibration does not enable automation.")
+                if missing:
+                    detail += f" Missing regions: {', '.join(missing)}."
+                self.calibration_status_label.configure(
+                    text=f"{profile.rod_name}: CUSTOM PROFILE ONLY · {detail}",
+                    fg="#f2c66d")
+            elif missing:
                 self.calibration_status_label.configure(
                     text=f"{profile.rod_name}: NOT CALIBRATED · Mark: {', '.join(missing)}",
                     fg="#f2c66d")
             else:
                 self.calibration_status_label.configure(
-                    text=f"{profile.rod_name}: REGIONS COMPLETE · Detector thresholds still need validation.",
+                    text=f"{profile.rod_name}: REGIONS COMPLETE · Detector thresholds and live accuracy still need validation.",
                     fg="#50d890")
         except Exception as exc:
             self.calibration_status_label.configure(
                 text="Calibration unavailable: " + str(exc), fg="#ff667d")
+
+    def _clear_calibration_region(self):
+        try:
+            profile = self._get_or_create_calibration()
+            stage = self.calibration_stage_var.get()
+            updated = replace(profile, regions=replace(profile.regions, **{stage: None}))
+            self.calibration_store.save(updated)
+            self._refresh_calibration_status()
+        except Exception as exc:
+            messagebox.showerror("Calibration", str(exc), parent=self.root)
 
     def _open_calibration_selector(self):
         if self.last_frame is None:
