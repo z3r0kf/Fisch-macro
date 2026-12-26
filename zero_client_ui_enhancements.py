@@ -328,7 +328,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             "auto_appraiser": "Auto Appraisal",
             "auto_treasure_appraiser": "Auto Treasure Appraisal",
         }
-        headers = ("Feature", "Enabled", "Confirm", "Max coins/action", "Max coins/session", "Max items/action", "Max items/session")
+        headers = ("Feature", "Enabled", "Confirm", "Max coins/action", "Max coins/period", "Max items/action", "Max items/period")
         for col, header in enumerate(headers):
             tk.Label(body, text=header, bg="#171321", fg="#b58cff",
                      font=("Segoe UI", 8, "bold"), padx=5, pady=7).grid(row=0, column=col, sticky="w")
