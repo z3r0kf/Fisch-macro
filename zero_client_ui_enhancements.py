@@ -325,8 +325,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             "auto_aquarium": "Auto Aquarium",
             "auto_totems": "Auto Totems",
             "auto_potions": "Auto Potions",
-            "auto_appraisal": "Auto Appraisal",
-            "auto_treasure_appraisal": "Auto Treasure Appraisal",
+            "auto_appraiser": "Auto Appraisal",
+            "auto_treasure_appraiser": "Auto Treasure Appraisal",
         }
         headers = ("Feature", "Enabled", "Confirm", "Max coins/action", "Max coins/session", "Max items/action", "Max items/session")
         for col, header in enumerate(headers):
