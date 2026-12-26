@@ -29,6 +29,7 @@ class HandlerKind(str, Enum):
     MIGU_SLASHES = "migu_slashes"
     REQUIEM_RHYTHM = "requiem_rhythm"
     OPPRESSOR_PARRY = "oppressor_parry"
+    CUSTOM_UNVERIFIED = "custom_unverified"
 
 
 @dataclass(frozen=True)
