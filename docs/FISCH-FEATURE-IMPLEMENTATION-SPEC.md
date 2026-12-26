@@ -6,6 +6,19 @@ This is an independently written implementation plan based on public ExoPanda Fi
 
 Target the publicly documented Fisch feature set where it can be implemented with external screen recognition and normal user-level input. Exclude Roblox process memory reading, injection, hooks, patching, exploit interfaces, credential/key-system copying, anti-cheat bypass, stealth, and any other unsafe or invasive technique.
 
+## Global automation toggle rules
+
+- Every automation must have its own clearly visible on/off toggle. This includes auto-fishing, perfect cast, shake handling, auto-reel, Auto Aquarium, Auto Totems, Auto Appraisal, Auto Potions, reconnect, weather-triggered actions, and each notification category.
+- All automation toggles default to OFF on a fresh install. Enabling one feature must never silently enable another.
+- Provide a master **Pause All Automations** control that immediately prevents new automated actions and releases any held mouse/keyboard input. It must not erase the user's individual toggle preferences.
+- The master control is an additional safety override, not a replacement for individual toggles. A feature runs only when its own toggle is ON and the master pause is OFF.
+- Show each toggle's current state in the dashboard and persist the user's choices across restarts. Clearly distinguish a saved preference from an automation that is currently active or temporarily paused.
+- Turning a feature OFF must stop it promptly, cancel queued actions, and release any input it owns. For spending/consumable actions, do not begin another transaction after OFF is requested.
+- Provide per-feature Start/Stop controls where a one-shot or session action makes more sense than a persistent toggle. Never auto-start a session just because the application opens.
+- Notifications are independently switchable by category (ordinary catches, rare catches, hourly summaries, disconnect alerts); a configured webhook alone must not mean notifications are enabled.
+- Dependencies must be explicit. If a feature requires another subsystem, explain that dependency and ask before enabling it; never turn the dependency on silently.
+- Keep the emergency stop always available and higher priority than every toggle or hotkey.
+
 ## Feature-by-feature requirements
 
 ### Fishing engine
