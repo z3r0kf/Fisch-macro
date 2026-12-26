@@ -1,0 +1,238 @@
+"""Optional assistant and navigation UI mixin for Zero Client."""
+from __future__ import annotations
+
+import threading
+import tkinter as tk
+from tkinter import messagebox, simpledialog, ttk
+
+from zero_client_ai import AIKeyStore, OpenAIAssistant, AIConfigurationError, AIRequestError
+from zero_client_core import THEMES
+
+
+class ZeroClientEnhancements:
+    def _build_enhancements(self):
+        self.ai_key_store = AIKeyStore()
+        self.ai_assistant = OpenAIAssistant(self.ai_key_store)
+        self._assistant_windows = []
+
+        self.automations_page = tk.Frame(self.pages, bg="#0b0a12")
+        self.statistics_page = tk.Frame(self.pages, bg="#0b0a12")
+        self.logs_page = tk.Frame(self.pages, bg="#0b0a12")
+        self.rod_profiles_page = tk.Frame(self.pages, bg="#0b0a12")
+        self.pages.add(self.automations_page, text="Automations")
+        self.pages.add(self.statistics_page, text="Statistics")
+        self.pages.add(self.logs_page, text="Logs")
+        self.pages.add(self.rod_profiles_page, text="Rod profiles")
+
+        self._page_heading(self.automations_page, "Automations",
+            "The controls are reserved for the Fisch automation engine. Nothing starts automatically.")
+        for name, detail in (
+            ("Auto Fishing", "Not implemented: live fishing-state detection and input control."),
+            ("Auto Reel", "Not implemented: reel-bar recognition and calibrated input control."),
+            ("Perfect Cast", "Not implemented: cast timing recognition and release control."),
+        ):
+            card = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=13)
+            card.pack(fill="x", pady=(0, 9))
+            tk.Label(card, text=name, bg="#171321", fg="#edf2f7",
+                     font=("Segoe UI", 10, "bold")).pack(anchor="w")
+            tk.Label(card, text=detail, bg="#171321", fg="#9ba8b8",
+                     font=("Segoe UI", 9), wraplength=650, justify="left").pack(anchor="w", pady=(5, 0))
+            tk.Label(card, text="NOT IMPLEMENTED", bg="#171321", fg="#f2c66d",
+                     font=("Segoe UI", 8, "bold")).pack(anchor="e")
+
+        self._page_heading(self.statistics_page, "Statistics",
+            "Saved session totals from the current screen-monitoring engine.")
+        stats_card = tk.Frame(self.statistics_page, bg="#171321", padx=16, pady=16)
+        stats_card.pack(fill="x")
+        self.stats_summary = tk.Label(stats_card, text=self.stats.summary(),
+            bg="#171321", fg="#edf2f7", font=("Segoe UI", 10))
+        self.stats_summary.pack(anchor="w")
+        ttk.Button(stats_card, text="REFRESH", command=self._refresh_stats).pack(anchor="w", pady=(12, 0))
+
+        self._page_heading(self.logs_page, "Logs",
+            "Local diagnostic logs. API credentials are never written to this log.")
+        ttk.Button(self.logs_page, text="OPEN LOG FILE", command=self._open_log).pack(anchor="w")
+
+        self._page_heading(self.rod_profiles_page, "Rod profiles",
+            "Rod-specific calibration is planned. Current saved profiles only contain screen-capture regions.")
+        tk.Label(self.rod_profiles_page,
+            text="Not implemented yet — no rod detection or rod-specific behaviour is claimed.",
+            bg="#0b0a12", fg="#9ba8b8", font=("Segoe UI", 9)).pack(anchor="w")
+
+        self.drawer_open = False
+        self.drawer = tk.Frame(self.root, bg="#171321", highlightthickness=1,
+                               highlightbackground="#49336a", padx=18, pady=16)
+        self.drawer.place(x=2000, y=0, relheight=1, width=310)
+        head = tk.Frame(self.drawer, bg="#171321")
+        head.pack(fill="x", pady=(0, 15))
+        tk.Label(head, text="SETTINGS & ACCOUNT", bg="#171321", fg="#edf2f7",
+                 font=("Segoe UI", 11, "bold")).pack(side="left")
+        ttk.Button(head, text="×", width=3, command=self._hide_drawer).pack(side="right")
+        tk.Label(self.drawer, text="KEYBINDS", bg="#171321", fg="#b58cff",
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(4, 8))
+        for line in ("F6  Start / Stop monitor", "F7  Emergency stop", "F8  Pause all",
+                     "F9  Toggle Auto Fishing", "F10  Toggle Auto Reel",
+                     "F11  Toggle Perfect Cast"):
+            tk.Label(self.drawer, text=line, bg="#171321", fg="#edf2f7",
+                     font=("Segoe UI", 9)).pack(anchor="w", pady=3)
+        tk.Label(self.drawer, text="ACCOUNT", bg="#171321", fg="#b58cff",
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(20, 8))
+        for label, callback in (
+            ("AI ASSISTANT SETUP", self._configure_ai),
+            ("DISCORD CONNECTION", lambda: messagebox.showinfo("Discord", "Discord connection is not implemented yet.")),
+            ("ACCOUNT INFORMATION", lambda: messagebox.showinfo("Account", "A Zero Client account system is not implemented.")),
+            ("CHECK FOR UPDATES", self._check_updates),
+            ("COMMUNITY SERVER", lambda: messagebox.showinfo("Community", "The official community link has not been configured yet.")),
+            ("SUPPORT", lambda: messagebox.showinfo("Support", "Support details will be published with the first public release.")),
+        ):
+            ttk.Button(self.drawer, text=label, command=callback).pack(fill="x", pady=3)
+
+        self.menu_button = tk.Button(self.root, text="☰", command=self._toggle_drawer,
+            bg="#282035", fg="#edf2f7", activebackground="#49336a",
+            activeforeground="#ffffff", relief="flat", bd=0,
+            font=("Segoe UI", 12, "bold"), cursor="hand2")
+        self.menu_button.place(relx=1.0, x=-14, y=12, anchor="ne")
+        self.root.bind("<Escape>", lambda _event: self._hide_drawer())
+
+    def _refresh_stats(self):
+        self.stats_summary.configure(text=self.stats.summary())
+
+    def _toggle_drawer(self):
+        if self.drawer_open:
+            self._hide_drawer()
+        else:
+            self.drawer_open = True
+            self.root.update_idletasks()
+            self.drawer.place_configure(x=max(0, self.root.winfo_width() - 310))
+            self.drawer.lift()
+            self.menu_button.lift()
+
+    def _hide_drawer(self):
+        if getattr(self, "drawer", None) is not None:
+            self.drawer.place_configure(x=self.root.winfo_width() + 5)
+        self.drawer_open = False
+
+    def _configure_ai(self):
+        try:
+            configured = bool(self.ai_key_store.get())
+        except AIConfigurationError as exc:
+            messagebox.showerror("AI setup", str(exc))
+            return
+        choice = messagebox.askyesnocancel(
+            "Optional AI assistant",
+            "Would you like to connect your own OpenAI API key?\n\n"
+            "Yes: enter a key and enable the research assistant.\n"
+            "No: remove any saved key and keep AI disabled.\n"
+            "Cancel: leave the current setting unchanged.\n\n"
+            "API usage may incur separate charges. A ChatGPT subscription does not include API credits."
+            + ("\n\nA key is currently saved." if configured else ""),
+            parent=self.root)
+        if choice is None:
+            return
+        if choice is False:
+            try:
+                self.ai_key_store.delete()
+            except AIConfigurationError as exc:
+                messagebox.showerror("AI setup", str(exc))
+                return
+            messagebox.showinfo("AI disabled", "AI is disabled. All non-AI client features remain available.")
+            return
+        secret = simpledialog.askstring(
+            "OpenAI API key",
+            "Paste your OpenAI API key. It is stored in the operating-system credential store, not in the project or logs.",
+            show="•", parent=self.root)
+        if not secret:
+            return
+        try:
+            self.ai_key_store.save(secret)
+        except AIConfigurationError as exc:
+            messagebox.showerror("AI setup", str(exc))
+            return
+        secret = None
+        messagebox.showinfo("AI configured",
+            "Your key was saved in secure credential storage. AI requests use OpenAI web search and may incur usage charges.")
+
+    def _open_assistant(self):
+        window = tk.Toplevel(self.root)
+        self._assistant_windows.append(window)
+        window.title("Zero Client · Assistant")
+        window.geometry("640x620")
+        window.minsize(460, 420)
+        window.configure(bg="#0b0a12")
+        header = tk.Frame(window, bg="#171321", padx=16, pady=13)
+        header.pack(fill="x")
+        tk.Label(header, text="ZERO ASSISTANT", bg="#171321", fg="#edf2f7",
+                 font=("Segoe UI", 12, "bold")).pack(side="left")
+        ttk.Button(header, text="AI SETUP", command=self._configure_ai).pack(side="right")
+        transcript = tk.Text(window, bg="#0d0b14", fg="#edf2f7",
+            insertbackground="#edf2f7", wrap="word", relief="flat",
+            padx=14, pady=14, font=("Segoe UI", 10), state="disabled")
+        transcript.pack(fill="both", expand=True, padx=12, pady=12)
+        try:
+            enabled = bool(self.ai_key_store.get())
+            message = ("Ask me anything. I'll use web research for current or factual questions."
+                       if enabled else
+                       "AI is disabled until you add your own API key. Select AI SETUP to enable it, or keep using Zero Client without AI.")
+        except AIConfigurationError as exc:
+            enabled, message = False, str(exc)
+        transcript.configure(state="normal")
+        transcript.insert("end", "ZERO ASSISTANT\n" + message + "\n\n")
+        transcript.configure(state="disabled")
+        history = []
+        composer = tk.Frame(window, bg="#0b0a12", padx=12, pady=(0, 12))
+        composer.pack(fill="x")
+        entry = ttk.Entry(composer)
+        entry.pack(side="left", fill="x", expand=True, ipady=7)
+        send = ttk.Button(composer, text="SEND")
+        send.pack(side="left", padx=(8, 0))
+
+        def append(value):
+            transcript.configure(state="normal")
+            transcript.insert("end", value + "\n\n")
+            transcript.see("end")
+            transcript.configure(state="disabled")
+
+        def submit():
+            question = entry.get().strip()
+            if not question:
+                return
+            try:
+                if not self.ai_key_store.get():
+                    append("SYSTEM: AI is disabled. Use AI SETUP to add your own API key.")
+                    return
+            except AIConfigurationError as exc:
+                append("SYSTEM: " + str(exc))
+                return
+            entry.delete(0, "end")
+            append("YOU: " + question)
+            send.configure(state="disabled")
+            append("ZERO: Researching…")
+            previous = list(history)
+            history.append({"role": "user", "content": question})
+
+            def work():
+                try:
+                    result = self.ai_assistant.ask(previous, question)
+                    answer = result["answer"]
+                    history.append({"role": "assistant", "content": answer})
+                    refs = result["sources"]
+                    links = "".join("\n• " + item["title"] + " — " + item["url"] for item in refs)
+                    output = "ZERO: " + answer + (("\n\nSOURCES" + links) if refs else "")
+                except (AIConfigurationError, AIRequestError) as exc:
+                    output = "ZERO: " + str(exc)
+                except Exception:
+                    output = "ZERO: Something went wrong. Please try again."
+
+                def finish():
+                    try:
+                        append(output)
+                        send.configure(state="normal")
+                    except tk.TclError:
+                        pass
+                self.root.after(0, finish)
+
+            threading.Thread(target=work, daemon=True).start()
+
+        send.configure(command=submit)
+        entry.bind("<Return>", lambda _event: submit())
+        entry.focus_set()
