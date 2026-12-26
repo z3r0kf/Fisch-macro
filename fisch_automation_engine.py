@@ -337,6 +337,8 @@ class FischAutomationEngine:
             elif self.state == FishingState.REELING:
                 if self.catch_gate.update(signals.catch):
                     self.reel_controller.stop()
+                    self.catch_gate.reset()
+                    self._catch_absent_frames = 0
                     self._transition(FishingState.CATCH_CONFIRMATION, "catch result detected")
                 elif signals.reel.reading is None:
                     self.reel_controller.pause()
@@ -344,9 +346,16 @@ class FischAutomationEngine:
                     self.reel_controller.update(
                         signals.reel.reading, progress=signals.progress)
             elif self.state == FishingState.CATCH_CONFIRMATION:
-                if self.catch_gate.update(signals.catch):
-                    self.recovery_count = 0
-                    self._transition(FishingState.CHECK_READY, "catch confirmed; starting next cycle")
+                if (signals.catch.detected or signals.minigame.detected
+                        or signals.cast_ui.detected):
+                    self._catch_absent_frames = 0
+                else:
+                    self._catch_absent_frames += 1
+                    if self._catch_absent_frames >= 2:
+                        self.recovery_count = 0
+                        self._transition(
+                            FishingState.CHECK_READY,
+                            "catch, minigame and cast UI cleared; next cast is safe")
             elif self.state == FishingState.RECOVERY:
                 ui_still_visible = (
                     signals.cast_ui.detected
