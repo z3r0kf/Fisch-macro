@@ -19,6 +19,49 @@ Target the publicly documented Fisch feature set where it can be implemented wit
 - Dependencies must be explicit. If a feature requires another subsystem, explain that dependency and ask before enabling it; never turn the dependency on silently.
 - Keep the emergency stop always available and higher priority than every toggle or hotkey.
 
+## Expanded ExoPanda Fischer parity checklist (research refreshed 2026-12-26)
+
+The public product documentation is broader than the first-pass list. Track the following as distinct deliverables rather than treating them as one generic automation:
+
+### Core fishing and rod compatibility
+- Auto Cast, Perfect Cast, Auto Shake, Auto Reel.
+- Normal Rods mode and Custom Rods mode with a selectable rod catalogue and per-rod minigame handlers.
+- Explicit support tracking for the documented custom-rod roster, including special-symbol/beam mechanics such as Noise Form. The roster must be verified against current public documentation and actual game behaviour before claiming support; do not assume all rods are supported.
+- Detection backends as separate selectable capabilities: color/pixel detection, image/template matching, and optional local AI vision. Report which features each backend actually supports. Never add Roblox memory reading as a backend.
+- Capture calibration, window/resolution handling, troubleshooting diagnostics, and replayable setup guidance.
+
+### Additional game automations
+- Auto Aquarium: hourly feeding and fish-food replenishment, with public/private-server layout option. Reward claiming remains manual unless a safe, independently validated screen workflow is later implemented.
+- Auto Totems: configurable totem sequence and day/night or weather conditions.
+- Auto Potions: explicit potion allowlist, duration/active-state awareness, usage caps and no purchases unless separately opted in.
+- Auto Appraiser: selected hotbar slot and goal filters for weight, mutation, Shiny, Sparkling and Alpha; stop on goal success, item/slot change, refusal, budget or attempt limit.
+- Auto Treasure Appraise: separate opt-in workflow with a user-set target multiplier, explicit maximum attempts and spending cap.
+- Weather awareness and weather-triggered actions.
+- Harpoon farming: track as a separate research/implementation item; do not mark supported until its exact current workflow, requirements and safe screen-driven interaction have been confirmed.
+- Private Server mode/layout option for features whose UI differs in owned private servers.
+
+### Notifications and session support
+- Discord webhook integration with independently switchable ordinary catch alerts, rare-catch spotlight, hourly catch/session report, and disconnect alert.
+- Catch parsing from visible in-game chat may be used as an additional signal, but must be matched to the local player's identity and cross-checked where possible; never report another player's catch as the user's.
+- Configurable webhook display name/avatar and optional user-entered display name/potion context; keep all optional and privacy-conscious.
+- Background Mode is a separate capability to investigate for Windows. Do not claim it works until screen capture and input behaviour are proven while another window is foreground; if reliable background input is not possible using normal OS-level APIs, clearly mark it unsupported rather than use injection or hidden game manipulation.
+
+### Application experience and settings
+- Dashboard, Automation, Miscellaneous and Settings areas (Zero Client may use its own original layout).
+- Quick Info/status overview showing every enabled subsystem.
+- Global start/stop hotkey plus per-feature toggles and one-shot Start controls where appropriate.
+- Configurable Roblox window size/preset and private-server layout setting.
+- Fine-tuning controls and diagnostic logs/export.
+- Setup walkthrough that can be replayed.
+- Hub-style install/update/launch experience may be considered, but do not reproduce ExoPanda's branding, assets, proprietary key system, or account infrastructure.
+
+### Parity and safety policy
+- Maintain a parity matrix with columns: ExoPanda feature, Zero Client status (Not started / In progress / Experimental / Implemented / Unsupported), detection backend, test evidence, and user toggle.
+- Every listed automation is independently switchable, defaults OFF, and can be stopped without affecting unrelated features. The master Pause All control overrides all features and releases held input.
+- Some third-party implementations mutually exclude certain automations. Zero Client must make compatibility/dependency rules explicit and explain conflicts; never silently switch a user's toggles on or off.
+- Exclude memory reading, injection, hooks, patching, exploit interfaces, anti-cheat bypass, stealth, and copying proprietary code/assets/UI. A feature requiring those techniques is marked Unsupported rather than implemented through them.
+- Feature parity means independently implemented equivalent user-facing functionality where technically and safely possible, not a promise to reproduce private internals or unsupported behaviours.
+
 ## Feature-by-feature requirements
 
 ### Fishing engine
