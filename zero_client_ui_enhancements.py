@@ -46,6 +46,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.automation_engine = None
         self.automation_inputs = None
         self.automation_status_label = None
+        self._aquarium_reminder_after_id = None
+        self.aquarium_reminder_status = None
         self.last_fishing_metrics_summary = "No fishing session yet."
         self.fishing_stats_summary = None
         self._last_engine_state = None
@@ -113,6 +115,11 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             bg="#171321", fg="#9ba8b8", font=("Segoe UI", 9),
             wraplength=650, justify="left",
         ).pack(anchor="w", pady=(5, 0))
+        self.aquarium_reminder_status = tk.Label(
+            reminder_card, text="Reminder off.",
+            bg="#171321", fg="#9ba8b8", font=("Segoe UI", 8),
+            wraplength=650, justify="left")
+        self.aquarium_reminder_status.pack(anchor="w", pady=(7, 0))
 
         automation_status = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=12)
         automation_status.pack(fill="x", pady=(6, 0))
@@ -731,8 +738,13 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 pass
             self._aquarium_reminder_after_id = None
         if enabled:
+            if self.aquarium_reminder_status is not None:
+                self.aquarium_reminder_status.configure(
+                    text="ON · Next reminder in about 60 minutes.", fg="#50d890")
             self._aquarium_reminder_after_id = self.root.after(
                 60 * 60 * 1000, self._show_aquarium_reminder)
+        elif self.aquarium_reminder_status is not None:
+            self.aquarium_reminder_status.configure(text="Reminder off.", fg="#9ba8b8")
 
     def _show_aquarium_reminder(self) -> None:
         self._aquarium_reminder_after_id = None
@@ -740,13 +752,25 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             return
         if not self.root.winfo_exists():
             return
-        messagebox.showinfo(
-            "Personal Aquarium reminder",
+        reminder_text = (
             "It's time to check your Fisch Personal Aquarium and its fish food. "
             "This is a reminder only; Zero Client has not changed your aquarium "
-            "or claimed any rewards.",
-            parent=self.root,
+            "or claimed any rewards."
         )
+        if self.automation_engine is not None:
+            # Never steal foreground focus from Roblox during an active macro run.
+            if self.aquarium_reminder_status is not None:
+                self.aquarium_reminder_status.configure(
+                    text="DUE · Check your Personal Aquarium after stopping Auto Fishing. "
+                         "No game inputs were sent.",
+                    fg="#f2c66d")
+        else:
+            messagebox.showinfo(
+                "Personal Aquarium reminder", reminder_text, parent=self.root)
+            if self.aquarium_reminder_status is not None:
+                self.aquarium_reminder_status.configure(
+                    text="Reminder shown · Next reminder in about 60 minutes.",
+                    fg="#50d890")
         self._set_aquarium_reminder(True)
 
     def _save_pause_preference(self):
