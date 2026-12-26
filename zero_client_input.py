@@ -83,6 +83,7 @@ class SafeInputController:
         self.clock = clock
         self._lock = threading.RLock()
         self._armed = False
+        self._watchdog_tripped = False
         self._held: set[str] = set()
         self._last_heartbeat: dict[str, float] = {}
         self._watchdog_stop = threading.Event()
@@ -94,6 +95,11 @@ class SafeInputController:
     @property
     def armed(self) -> bool:
         return self._armed
+
+    @property
+    def watchdog_tripped(self) -> bool:
+        with self._lock:
+            return self._watchdog_tripped
 
     @property
     def held_inputs(self) -> frozenset[str]:
@@ -183,6 +189,7 @@ class SafeInputController:
                 self.release_all()
                 return
             if self._held and not self.focus_check():
+                self._watchdog_tripped = True
                 try:
                     self.release_all()
                 finally:
@@ -191,6 +198,7 @@ class SafeInputController:
             now = self.clock()
             for name, heartbeat in tuple(self._last_heartbeat.items()):
                 if now - heartbeat >= self.max_hold_seconds:
+                    self._watchdog_tripped = True
                     self._release(name)
 
     def _watchdog_loop(self) -> None:
@@ -202,6 +210,7 @@ class SafeInputController:
                 # If release fails, disarm immediately and make one best-effort
                 # attempt to release every input owned by this controller.
                 with self._lock:
+                    self._watchdog_tripped = True
                     self._armed = False
                     try:
                         self.release_all()
