@@ -1,0 +1,85 @@
+import unittest
+
+from zero_client_input import SafeInputController
+
+
+class FakeBackend:
+    def __init__(self):
+        self.events = []
+    def press_left(self): self.events.append("press_left")
+    def release_left(self): self.events.append("release_left")
+    def press_space(self): self.events.append("press_space")
+    def release_space(self): self.events.append("release_space")
+
+
+class FakeClock:
+    def __init__(self): self.value = 0.0
+    def __call__(self): return self.value
+    def advance(self, seconds): self.value += seconds
+
+
+class SafeInputTests(unittest.TestCase):
+    def setUp(self):
+        self.backend = FakeBackend()
+        self.focus = [True]
+        self.clock = FakeClock()
+        self.controller = SafeInputController(
+            self.backend, focus_check=lambda: self.focus[0],
+            max_hold_seconds=.2, clock=self.clock)
+
+    def test_disarmed_by_default(self):
+        with self.assertRaises(RuntimeError):
+            self.controller.hold_left()
+        self.assertEqual(self.backend.events, [])
+
+    def test_arming_requires_foreground(self):
+        self.focus[0] = False
+        with self.assertRaises(RuntimeError):
+            self.controller.arm()
+        self.assertFalse(self.controller.armed)
+
+    def test_press_release_and_stop(self):
+        self.controller.arm()
+        self.controller.hold_left()
+        self.assertEqual(self.controller.held_inputs, frozenset({"left"}))
+        self.controller.disarm()
+        self.assertEqual(self.backend.events, ["press_left", "release_left"])
+        self.assertFalse(self.controller.armed)
+
+    def test_focus_loss_releases_and_disarms(self):
+        self.controller.arm()
+        self.controller.hold_space()
+        self.focus[0] = False
+        with self.assertRaises(RuntimeError):
+            self.controller.hold_left()
+        self.assertEqual(self.backend.events, ["press_space", "release_space"])
+        self.assertFalse(self.controller.armed)
+
+    def test_tick_bounds_hold_duration(self):
+        self.controller.arm()
+        self.controller.hold_left()
+        self.clock.advance(.21)
+        self.controller.tick()
+        self.assertEqual(self.backend.events, ["press_left", "release_left"])
+        self.assertFalse(self.controller.held_inputs)
+
+    def test_repeated_hold_does_not_extend_maximum_duration(self):
+        self.controller.arm()
+        self.controller.hold_left()
+        self.clock.advance(.15)
+        self.controller.hold_left()
+        self.clock.advance(.06)
+        with self.assertRaises(RuntimeError):
+            self.controller.hold_left()
+        self.assertEqual(self.backend.events, ["press_left", "release_left"])
+
+    def test_close_always_disarms(self):
+        self.controller.arm()
+        self.controller.hold_space()
+        self.controller.close()
+        self.assertFalse(self.controller.armed)
+        self.assertFalse(self.controller.held_inputs)
+
+
+if __name__ == "__main__":
+    unittest.main()
