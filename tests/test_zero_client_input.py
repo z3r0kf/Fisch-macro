@@ -32,6 +32,32 @@ class SafeInputTests(unittest.TestCase):
     def tearDown(self):
         self.controller.close()
 
+    def test_watchdog_retries_failed_release_until_input_is_cleared(self):
+        class FlakyBackend(FakeBackend):
+            def __init__(self):
+                super().__init__()
+                self.release_attempts = 0
+            def release_left(self):
+                self.release_attempts += 1
+                if self.release_attempts == 1:
+                    raise RuntimeError("temporary release failure")
+                self.events.append("release_left")
+
+        backend = FlakyBackend()
+        controller = SafeInputController(
+            backend, focus_check=lambda: True, max_hold_seconds=.5)
+        try:
+            controller.arm()
+            controller.hold_left()
+            with self.assertRaises(RuntimeError):
+                controller.disarm()
+            self.assertIn("left", controller.held_inputs)
+            time.sleep(.08)
+            self.assertFalse(controller.held_inputs)
+            self.assertEqual(backend.events, ["press_left", "release_left"])
+        finally:
+            controller.close()
+
     def test_independent_watchdog_releases_when_control_loop_stalls(self):
         controller = SafeInputController(
             self.backend, focus_check=lambda: True, max_hold_seconds=.05)
