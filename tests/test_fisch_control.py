@@ -38,6 +38,14 @@ class ControlTests(unittest.TestCase):
         self.assertFalse(shake.update(detection))
         self.assertEqual(self.backend.events, [("click_at", 120, 220)])
 
+    def test_shake_prompt_rejects_malformed_bounds_and_nan_confidence(self):
+        shake = ShakePromptController(self.inputs, stable_frames=1)
+        malformed = ShakePromptDetection(True, (10, 20), .99, "bad bounds")
+        nan_confidence = ShakePromptDetection(True, (10, 20, 30, 40), float("nan"), "nan")
+        self.assertFalse(shake.update(malformed))
+        self.assertFalse(shake.update(nan_confidence))
+        self.assertEqual(self.backend.events, [])
+
     def test_shake_prompt_applies_capture_region_screen_origin(self):
         shake = ShakePromptController(
             self.inputs, stable_frames=1, screen_origin=(-100, 50))
