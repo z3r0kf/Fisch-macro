@@ -44,6 +44,19 @@ class SafeInputTests(unittest.TestCase):
         finally:
             controller.close()
 
+    def test_independent_watchdog_releases_immediately_on_focus_loss(self):
+        controller = SafeInputController(
+            self.backend, focus_check=lambda: self.focus[0], max_hold_seconds=.5)
+        try:
+            controller.arm()
+            controller.hold_left()
+            self.focus[0] = False
+            time.sleep(.08)
+            self.assertEqual(self.backend.events, ["press_left", "release_left"])
+            self.assertFalse(controller.armed)
+        finally:
+            controller.close()
+
     def test_click_requires_armed_roblox_foreground(self):
         with self.assertRaises(RuntimeError):
             self.controller.click_at(120, 240)
