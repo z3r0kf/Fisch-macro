@@ -178,6 +178,12 @@ class SafeInputController:
     def tick(self) -> None:
         """Call from the control loop; releases a key if its bounded hold elapsed."""
         with self._lock:
+            if self._held and not self.focus_check():
+                try:
+                    self.release_all()
+                finally:
+                    self._armed = False
+                return
             now = self.clock()
             for name, heartbeat in tuple(self._last_heartbeat.items()):
                 if now - heartbeat >= self.max_hold_seconds:
