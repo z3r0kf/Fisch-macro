@@ -474,5 +474,44 @@ class AutomationEngineTests(unittest.TestCase):
                 self.inputs, analyzer=FakeAnalyzer([]), clock=self.clock)
 
 
+    def test_miku_passive_timer_is_started_by_detected_reel_minigame(self):
+        profile = RodProfile("Miku's Melody")
+        calibration = FischCalibration(
+            "Miku's Melody", shake_required=True, regions=self.calibration.regions,
+            thresholds=DetectorThresholds(), capture_size=(100, 80))
+        for stage in ("cast", "shake", "bite", "reel", "progress", "catch"):
+            template = Image.new("RGB", (8, 8), "#e0e0e0")
+            ImageDraw.Draw(template).rectangle((1, 1, 3, 6), fill="#252525")
+            self.store.save("Miku's Melody", stage, template)
+        cast = BarReading(.3, .2, .4, .99)
+        shake = ShakePromptDetection(True, (10, 20, 30, 40), .99, "shake")
+        bite = td(True, (40, 20, 50, 30))
+        minigame = td(True, (10, 10, 90, 70))
+        sequence = [
+            empty_signals(),
+            with_signals(cast=BarDetection(cast, .99, "cast")),
+            with_signals(cast_ui=td(True, (20, 10, 30, 20))),
+            empty_signals(), empty_signals(),
+            with_signals(shake=shake), with_signals(shake=shake),
+            with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
+            with_signals(minigame=minigame), with_signals(minigame=minigame),
+            with_signals(reel=ReelDetection(
+                RectangleReading(.2, .3, .6, .7, .99), .99, "reel"),
+                progress=ProgressDetection(.1, .99, "progress")),
+        ]
+        engine = self.make_engine(sequence, profile=profile, calibration=calibration)
+        engine.start()
+        for _ in range(len(sequence) - 1):
+            engine.process_frame(self.frame)
+        self.assertEqual(engine.state, FishingState.REELING)
+        self.assertEqual(engine.passive_snapshot.progress_multiplier, 1.0)
+        self.clock.advance(4.6)
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.passive.progress_multiplier, 1.4)
+        self.assertEqual(result.passive.event.value, "boost_started")
+        engine.stop()
+        self.assertEqual(engine.passive_snapshot.progress_multiplier, 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
