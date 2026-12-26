@@ -112,7 +112,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.stats_summary = tk.Label(stats_card, text=self.stats.summary(),
             bg="#171321", fg="#edf2f7", font=("Segoe UI", 10))
         self.stats_summary.pack(anchor="w")
-        tk.Label(stats_card, text="FISCH SESSION", bg="#171321", fg="#b58cff",
+        tk.Label(stats_card, text="FISHING SESSION", bg="#171321", fg="#b58cff",
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(16, 5))
         self.fishing_stats_summary = tk.Label(
             stats_card, text=self.last_fishing_metrics_summary,
