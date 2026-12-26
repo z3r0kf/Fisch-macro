@@ -53,6 +53,19 @@ class CalibrationTests(unittest.TestCase):
             self.assertEqual(loaded_detectors, detectors)
             self.assertEqual(store.list_names(), ["Example Rod"])
 
+    def test_rejects_string_boolean_for_shake_requirement(self):
+        with self.assertRaises(ValueError):
+            FischCalibration("Rod", shake_required="false")
+
+    def test_rejects_non_finite_detector_threshold(self):
+        with self.assertRaises(ValueError):
+            DetectorThresholds(catch_confidence=float("nan"))
+
+    def test_distinct_rod_names_cannot_collide_on_disk(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = FischCalibrationStore(Path(directory))
+            self.assertNotEqual(store._path("Rod+A"), store._path("Rod A"))
+
     def test_rejects_unknown_schema(self):
         with self.assertRaises(ValueError):
             calibration_from_dict({"schema_version": 999})
