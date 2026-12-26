@@ -60,6 +60,10 @@ The additional ideas above are grounded in current wiki pages, with important gu
 - **Appraiser:** the Moosewood Appraiser charges a variable fee and can increase or decrease weight or change a fish's mutation. The wiki says Shiny and Sparkling persist, while other mutations can be lost. An appraiser helper must require a selected fish, show the estimated/cost risk where known, and stop on uncertain UI; never reroll automatically without explicit confirmation. Sources: https://fisch.wiki/wiki/appraiser/ and https://fisch.wiki/wiki/mutations/
 - **Newer Appraiser variant:** the Drowned Appraiser in Tidefall has different fees and mutation/weight behaviour, so it must be treated as a separate NPC/workflow rather than reusing Moosewood settings. Source: https://fisch.wiki/wiki/tidefall/
 
+## Display scaling and coordinate accuracy
+
+The ExoPanda setup guide explicitly recommends 100% Windows display scaling for its screen-coordinate macro. Zero Client now requests per-monitor DPI awareness before creating its UI so MSS capture pixels and Pynput screen coordinates are less likely to be virtualized differently; the Auto Fishing preflight still recommends 100% scaling on the Roblox monitor until real multi-monitor/high-DPI testing is complete. Source: https://exopanda.com/guides/fisch/setup
+
 ## Safety and implementation boundaries
 
 ExoPanda's own public FAQ describes screen-based image/color/AI recognition and ordinary OS input. It also describes a memory-reading mode. Zero Client will stay on the visible-screen + normal OS input route: no Roblox process memory reading/writing, DLL injection, hooks, file modification, stealth, anti-cheat evasion or concealment. No macro can promise zero ban risk; users must check Fisch/Roblox rules.
