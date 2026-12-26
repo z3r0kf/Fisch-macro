@@ -15,6 +15,7 @@ from rod_profiles import RodProfile, RodProfileStore
 from zero_client_calibration_ui import CalibrationToolsMixin
 from fisch_automation_engine import FischAutomationEngine
 from zero_client_input import SafeInputController, PynputBackend, roblox_is_foreground
+from fisch_automation_safety import CostProtectionSettings, CostProtectionStore, PROTECTED_FEATURES
 
 
 class ZeroClientEnhancements(CalibrationToolsMixin):
@@ -22,6 +23,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.ai_key_store = AIKeyStore()
         self.ai_assistant = OpenAIAssistant(self.ai_key_store)
         self.feature_store = FeatureSettingsStore(Path.home() / ".zero-client" / "feature-settings.json")
+        self.cost_protection_store = CostProtectionStore(Path.home() / ".zero-client" / "cost-protection.json")
+        self.cost_protection = self.cost_protection_store.load()
         self.automation_prefs, self.keybinds = self.feature_store.load()
         # Never restore a live input session after a crash or application restart.
         if self.automation_prefs.auto_fishing:
@@ -70,6 +73,16 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
 
         self._page_heading(self.automations_page, "Automations",
             "Set Auto Shake, Auto Reel and Perfect Cast before starting. F10 and F11 can toggle Auto Reel and Perfect Cast while Roblox stays focused.")
+        protection_card = tk.Frame(self.automations_page, bg="#211a2d", padx=16, pady=12)
+        protection_card.pack(fill="x", pady=(0, 10))
+        tk.Label(protection_card, text="ITEM & SPENDING PROTECTION", bg="#211a2d",
+                 fg="#b58cff", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        tk.Label(protection_card,
+                 text="Aquarium, Totems, Potions and both Appraisal automations must have separate budgets and confirmation. Unknown costs are blocked. These are safety settings; unfinished game actions remain unavailable.",
+                 bg="#211a2d", fg="#edf2f7", wraplength=650, justify="left",
+                 font=("Segoe UI", 9)).pack(anchor="w", pady=(5, 8))
+        ttk.Button(protection_card, text="CONFIGURE ITEM & SPENDING LIMITS",
+                   command=self._open_cost_protection).pack(anchor="w")
         pause_row = tk.Frame(self.automations_page, bg="#282035", padx=14, pady=11)
         pause_row.pack(fill="x", pady=(0, 10))
         self.pause_all_var = tk.BooleanVar(value=self.automation_prefs.pause_all)
@@ -219,6 +232,81 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.menu_button.place(relx=1.0, x=-14, y=12, anchor="ne")
         self.root.bind("<Escape>", lambda _event: self._hide_drawer())
 
+
+
+    def _open_cost_protection(self):
+        """Edit per-feature transaction caps; this does not enable unfinished game actions."""
+        existing = getattr(self, "_cost_protection_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            return
+        window = tk.Toplevel(self.root)
+        self._cost_protection_window = window
+        window.title("Zero Client · Item & Spending Protection")
+        window.geometry("760x510")
+        window.minsize(700, 450)
+        window.configure(bg="#0b0a12")
+        tk.Label(window, text="ITEM & SPENDING PROTECTION", bg="#0b0a12",
+                 fg="#edf2f7", font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=18, pady=(16, 4))
+        tk.Label(window,
+                 text="All features start OFF. Zero limits mean no spending/consumption is permitted. Confirmation is ON by default. Session usage is reset when a new Zero Client session starts.",
+                 bg="#0b0a12", fg="#f2c66d", wraplength=710, justify="left",
+                 font=("Segoe UI", 9)).pack(anchor="w", padx=18, pady=(0, 12))
+        canvas = tk.Canvas(window, bg="#0b0a12", highlightthickness=0)
+        scrollbar = ttk.Scrollbar(window, orient="vertical", command=canvas.yview)
+        body = tk.Frame(canvas, bg="#0b0a12")
+        body.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=body, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side="left", fill="both", expand=True, padx=(18, 0), pady=(0, 12))
+        scrollbar.pack(side="right", fill="y", padx=(0, 12), pady=(0, 12))
+        fields = {}
+        labels = {
+            "auto_aquarium": "Auto Aquarium",
+            "auto_totems": "Auto Totems",
+            "auto_potions": "Auto Potions",
+            "auto_appraisal": "Auto Appraisal",
+            "auto_treasure_appraisal": "Auto Treasure Appraisal",
+        }
+        headers = ("Feature", "Enabled", "Confirm", "Max coins/action", "Max coins/session", "Max items/action", "Max items/session")
+        for col, header in enumerate(headers):
+            tk.Label(body, text=header, bg="#171321", fg="#b58cff",
+                     font=("Segoe UI", 8, "bold"), padx=5, pady=7).grid(row=0, column=col, sticky="w")
+        for row, feature in enumerate(PROTECTED_FEATURES, start=1):
+            budget = self.cost_protection.budgets[feature]
+            tk.Label(body, text=labels[feature], bg="#0b0a12", fg="#edf2f7",
+                     font=("Segoe UI", 8), padx=5).grid(row=row, column=0, sticky="w", pady=5)
+            enabled = tk.BooleanVar(value=budget.enabled)
+            confirm = tk.BooleanVar(value=budget.require_confirmation)
+            ttk.Checkbutton(body, variable=enabled).grid(row=row, column=1, padx=5)
+            ttk.Checkbutton(body, variable=confirm).grid(row=row, column=2, padx=5)
+            row_fields = {"enabled": enabled, "require_confirmation": confirm}
+            for col, key in enumerate(("max_currency_per_action", "max_currency_per_session", "max_items_per_action", "max_items_per_session"), start=3):
+                value = tk.StringVar(value=str(getattr(budget, key)))
+                ttk.Entry(body, textvariable=value, width=9).grid(row=row, column=col, padx=4, pady=4)
+                row_fields[key] = value
+            fields[feature] = row_fields
+        def save():
+            try:
+                for feature, row_fields in fields.items():
+                    budget = self.cost_protection.budgets[feature]
+                    budget.enabled = bool(row_fields["enabled"].get())
+                    budget.require_confirmation = bool(row_fields["require_confirmation"].get())
+                    for key in ("max_currency_per_action", "max_currency_per_session", "max_items_per_action", "max_items_per_session"):
+                        raw = row_fields[key].get().strip()
+                        if not raw.isdigit():
+                            raise ValueError(f"{labels[feature]}: {key.replace('_', ' ')} must be a whole number.")
+                        setattr(budget, key, int(raw))
+                    budget.validate()
+                self.cost_protection_store.save(self.cost_protection)
+            except (ValueError, OSError) as exc:
+                messagebox.showerror("Invalid protection settings", str(exc), parent=window)
+                return
+            messagebox.showinfo("Protection saved",
+                "Your separate budgets and confirmation requirements have been saved. Game actions that are not implemented remain unavailable.",
+                parent=window)
+            window.destroy()
+        ttk.Button(window, text="SAVE PROTECTION SETTINGS", command=save).pack(anchor="e", padx=18, pady=(0, 14))
 
     def _build_drawer_automation_controls(self):
         """Expose connected controls and visibly disable unfinished feature switches."""
