@@ -456,6 +456,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         enabled = self.automation_vars[feature].get()
         self.automation_prefs.set_enabled(feature, enabled)
         self.feature_store.save(self.automation_prefs, self.keybinds)
+        if feature == "auto_reel" and self.automation_engine is not None:
+            self.automation_engine.set_auto_reel_enabled(enabled)
         if feature == "auto_fishing":
             if enabled:
                 try:
