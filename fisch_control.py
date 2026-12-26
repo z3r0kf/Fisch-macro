@@ -7,6 +7,7 @@ from typing import Literal
 from fisch_fishing_core import (
     BarReading, RectangleController, RectangleReading, choose_cast_release,
 )
+from fisch_detection import PromptStabilityGate, ShakePromptDetection
 from zero_client_input import SafeInputController
 
 
@@ -94,3 +95,32 @@ class ReelController:
     def stop(self) -> None:
         self.controller.reset()
         self.inputs.release_all()
+
+
+
+class ShakePromptController:
+    """Click each confidently stable shake prompt once, using its detected bounds."""
+    def __init__(self, inputs: SafeInputController, *, stable_frames: int = 2):
+        self.inputs = inputs
+        self.gate = PromptStabilityGate(stable_frames)
+        self._last_clicked_bounds: tuple[int, int, int, int] | None = None
+
+    def update(self, detection: ShakePromptDetection) -> bool:
+        if not detection.detected or detection.bounds is None:
+            self.gate.reset()
+            self._last_clicked_bounds = None
+            return False
+        if not self.gate.update(detection):
+            return False
+        if detection.bounds == self._last_clicked_bounds:
+            return False
+        left, top, right, bottom = detection.bounds
+        if right <= left or bottom <= top:
+            return False
+        self.inputs.click_at((left + right) // 2, (top + bottom) // 2)
+        self._last_clicked_bounds = detection.bounds
+        return True
+
+    def reset(self) -> None:
+        self.gate.reset()
+        self._last_clicked_bounds = None
