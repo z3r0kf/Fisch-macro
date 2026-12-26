@@ -69,6 +69,18 @@ class CalibratedDetectorTests(unittest.TestCase):
         self.assertIsNotNone(result.progress, result.reason)
         self.assertAlmostEqual(result.progress, .5)
 
+    def test_template_stability_gate_requires_same_high_confidence_bounds(self):
+        gate = TemplateStabilityGate(required_frames=2, minimum_confidence=.95)
+        first = TemplateDetection(True, (10, 20, 30, 40), .99, "match")
+        moved = TemplateDetection(True, (40, 20, 60, 40), .99, "match")
+        weak = TemplateDetection(True, (40, 20, 60, 40), .7, "weak")
+        self.assertFalse(gate.update(first))
+        self.assertFalse(gate.update(moved))
+        self.assertTrue(gate.update(moved))
+        self.assertFalse(gate.update(weak))
+        self.assertFalse(gate.update(moved))
+        self.assertTrue(gate.update(moved))
+
     def test_template_detector_refines_off_grid_match_to_exact_pixel(self):
         frame = Image.new("RGB", (40, 30), "#101010")
         template = Image.new("RGB", (5, 4), "#ffffff")
