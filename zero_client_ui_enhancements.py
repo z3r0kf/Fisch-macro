@@ -588,17 +588,18 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             confirmed = messagebox.askyesno(
                 "Start Auto Fishing?",
                 "Before starting, equip the rod matching the active profile and aim at open water.\n\n"
-                "Zero Client will send mouse/keyboard inputs while Roblox is focused. "
+                "Zero Client uses visible-screen detection and ordinary mouse/keyboard input. "
                 "Use automation only if allowed by Fisch/Roblox rules; macros can carry account risk. "
                 "For best coordinate accuracy, use 100% Windows display scaling on the Roblox monitor. "
-                "F6/F7 or Stop Monitor releases owned inputs immediately. F10 toggles automatic reeling; F11 toggles Perfect Cast.\n\n"
+                "After clicking Yes, switch back to Roblox. Zero waits up to 5 seconds for Roblox to be "
+                "the foreground window before arming any input. F6/F7 or Stop Monitor releases owned inputs. "
+                "Auto Shake, F10 Auto Reel and F11 Perfect Cast can be changed while running.\n\n"
                 "Start Auto Fishing now?",
                 parent=self.root,
             )
             if not confirmed:
                 inputs.close()
                 return False
-            engine.start()
         except Exception:
             inputs.close()
             raise
@@ -610,12 +611,53 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self._last_engine_state = engine.state
         self._last_engine_catch_count = engine.metrics.catches_confirmed
         if hasattr(self, "logger"):
-            self.logger.info("Auto Fishing started for rod profile %s", profile.name)
+            self.logger.info("Auto Fishing prepared for rod profile %s; waiting for Roblox foreground focus", profile.name)
+        if self.automation_status_label is not None:
+            self.automation_status_label.configure(
+                text="WAITING FOR ROBLOX FOCUS · Switch to the game within 5 seconds. No inputs are armed yet.",
+                fg="#f2c66d")
+        self.root.after(250, lambda: self._arm_fisch_engine_after_focus(engine, inputs, 0))
+        return True
+
+    def _arm_fisch_engine_after_focus(self, engine, inputs, attempts):
+        if self.automation_engine is not engine or self.automation_inputs is not inputs:
+            return
+        if not self.running:
+            self._fail_pending_fisch_start(engine, "Screen monitoring stopped before Roblox focus was acquired.")
+            return
+        if not roblox_is_foreground():
+            if attempts < 20:
+                self.root.after(250, lambda: self._arm_fisch_engine_after_focus(
+                    engine, inputs, attempts + 1))
+                return
+            self._fail_pending_fisch_start(
+                engine, "Roblox did not become the foreground window within 5 seconds. "
+                        "No gameplay inputs were sent.")
+            return
+        try:
+            engine.start()
+        except Exception as exc:
+            if not roblox_is_foreground() and attempts < 20:
+                self.root.after(250, lambda: self._arm_fisch_engine_after_focus(
+                    engine, inputs, attempts + 1))
+                return
+            self._fail_pending_fisch_start(engine, str(exc))
+            return
+        self._last_engine_state = engine.state
+        if hasattr(self, "logger"):
+            self.logger.info("Auto Fishing armed for rod profile %s", engine.profile.name)
         if self.automation_status_label is not None:
             self.automation_status_label.configure(
                 text="RUNNING · CHECK_READY · visible-screen automation armed.",
                 fg="#50d890")
-        return True
+
+    def _fail_pending_fisch_start(self, engine, reason):
+        if self.automation_engine is not engine:
+            return
+        self._stop_fisch_automation(persist=True)
+        if self.automation_status_label is not None:
+            self.automation_status_label.configure(text="STOPPED · " + reason, fg="#ff667d")
+        messagebox.showerror("Auto Fishing did not start", reason, parent=self.root)
 
     def _stop_fisch_automation(self, *, persist=True):
         engine, inputs = self.automation_engine, self.automation_inputs
