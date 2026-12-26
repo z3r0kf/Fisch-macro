@@ -311,7 +311,7 @@ class ZeroClientEnhancements:
         def append(value):
             transcript.configure(state="normal")
             for line in value.splitlines():
-                match = re.match(r"(• .* — )(https?://\\S+)$", line)
+                match = re.match(r"(• .* — )(https?://[^ ]+)$", line)
                 if match:
                     transcript.insert("end", match.group(1))
                     tag = "source_" + str(source_counter[0])
