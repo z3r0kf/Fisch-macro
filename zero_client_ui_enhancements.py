@@ -64,16 +64,17 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.pages.insert(1, self.automations_page)
 
         self._page_heading(self.automations_page, "Automations",
-            "The controls are reserved for the Fisch automation engine. Nothing starts automatically.")
+            "Start the experimental standard-rod engine only after calibration. Auto Shake, Auto Reel and Perfect Cast can be changed while fishing.")
         pause_row = tk.Frame(self.automations_page, bg="#282035", padx=14, pady=11)
         pause_row.pack(fill="x", pady=(0, 10))
         self.pause_all_var = tk.BooleanVar(value=self.automation_prefs.pause_all)
         ttk.Checkbutton(pause_row, text="PAUSE ALL (stops active automation and releases owned inputs)",
             variable=self.pause_all_var, command=self._save_pause_preference).pack(anchor="w")
         for key, name, detail in (
-            ("auto_fishing", "Auto Fishing", "Runs the calibrated standard-rod engine. Equip the selected rod and aim at water first; requires screen monitoring, Roblox foreground focus and complete active-rod calibration."),
-            ("auto_reel", "Auto Reel", "When enabled, Auto Fishing controls the reel. When disabled, you can play the reel minigame manually while the client watches for the catch."),
-            ("perfect_cast", "Perfect Cast", "When enabled, waits for the indicator inside the green zone. When disabled, it releases slightly before the zone for a normal cast."),
+            ("auto_fishing", "Auto Fishing", "Runs the experimental standard-rod engine. Requires screen monitoring, Roblox foreground focus and complete active-rod calibration."),
+            ("auto_shake", "Auto Shake", "When enabled, clicks each confidently detected shake prompt. When disabled, you can click prompts manually."),
+            ("auto_reel", "Auto Reel", "When enabled, controls the reel minigame. When disabled, you can reel manually while Zero watches for the catch."),
+            ("perfect_cast", "Perfect Cast", "When enabled, releases inside the calibrated green zone. When disabled, releases slightly before it for a normal cast."),
         ):
             card = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=13)
             card.pack(fill="x", pady=(0, 9))
@@ -87,8 +88,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                      font=("Segoe UI", 9), wraplength=650, justify="left").pack(anchor="w", pady=(5, 0))
             status_text = (
                 "EXPERIMENTAL · REAL-GAME VALIDATION REQUIRED" if key == "auto_fishing"
-                else "CONNECTED LIVE ENGINE OPTION" if key in {"auto_shake", "auto_reel"}
-                else "BUILT INTO AUTO CAST · NO SEPARATE SWITCH"
+                else "CONNECTED LIVE ENGINE OPTION"
             )
             tk.Label(card, text=status_text, bg="#171321", fg="#f2c66d",
                      font=("Segoe UI", 8, "bold")).pack(anchor="e")
@@ -218,7 +218,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             if variable is None:
                 variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
                 self.automation_vars[key] = variable
-            available = key in {"auto_fishing", "auto_shake", "auto_reel"}
+            available = key in {"auto_fishing", "auto_shake", "auto_reel", "perfect_cast"}
             shown_label = label if available else label + " · soon"
             control = ttk.Checkbutton(
                 grid, text=shown_label, variable=variable,
@@ -227,7 +227,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 control.configure(state="disabled")
             control.grid(row=index // 2, column=index % 2, sticky="w", padx=(0, 5), pady=1)
         tk.Label(section,
-                 text="Auto Fishing, Auto Shake and Auto Reel are connected. Other feature switches stay disabled until their implementations and tests are complete.",
+                 text="Auto Fishing, Auto Shake, Auto Reel and Perfect Cast are connected. Other feature switches stay disabled until their implementations and tests are complete.",
                  bg="#171321", fg="#f2c66d", wraplength=300, justify="left",
                  font=("Segoe UI", 7)).pack(anchor="w", pady=(5, 0))
 
@@ -460,18 +460,19 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         enabled = self.automation_vars[feature].get()
         self.automation_prefs.set_enabled(feature, enabled)
         self.feature_store.save(self.automation_prefs, self.keybinds)
-        if feature == "auto_reel" and self.automation_engine is not None:
-            self.automation_engine.set_auto_reel_enabled(enabled)
-            if hasattr(self, "logger"):
-                self.logger.info("Auto Reel %s", "enabled" if enabled else "disabled (manual reel mode)")
-        if feature == "perfect_cast" and self.automation_engine is not None:
-            self.automation_engine.set_perfect_cast_enabled(enabled)
-            if hasattr(self, "logger"):
-                self.logger.info("Perfect Cast %s", "enabled" if enabled else "disabled (standard cast timing)")
-        if feature == "auto_shake" and self.automation_engine is not None:
-            self.automation_engine.set_auto_shake_enabled(enabled)
-        elif feature == "auto_reel" and self.automation_engine is not None:
-            self.automation_engine.set_auto_reel_enabled(enabled)
+        if self.automation_engine is not None:
+            if feature == "auto_shake":
+                self.automation_engine.set_auto_shake_enabled(enabled)
+                if hasattr(self, "logger"):
+                    self.logger.info("Auto Shake %s", "enabled" if enabled else "disabled (manual shake)")
+            elif feature == "auto_reel":
+                self.automation_engine.set_auto_reel_enabled(enabled)
+                if hasattr(self, "logger"):
+                    self.logger.info("Auto Reel %s", "enabled" if enabled else "disabled (manual reel mode)")
+            elif feature == "perfect_cast":
+                self.automation_engine.set_perfect_cast_enabled(enabled)
+                if hasattr(self, "logger"):
+                    self.logger.info("Perfect Cast %s", "enabled" if enabled else "disabled (standard cast timing)")
         if feature == "auto_fishing":
             if enabled:
                 try:
