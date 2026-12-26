@@ -76,7 +76,7 @@ class SafeInputController:
         self._lock = threading.RLock()
         self._armed = False
         self._held: set[str] = set()
-        self._pressed_at: dict[str, float] = {}
+        self._last_heartbeat: dict[str, float] = {}
 
     @property
     def armed(self) -> bool:
@@ -107,13 +107,13 @@ class SafeInputController:
             self._check_ready()
             now = self.clock()
             if name in self._held:
-                if now - self._pressed_at[name] >= self.max_hold_seconds:
-                    self._release(name)
-                    raise RuntimeError("maximum input hold exceeded; input released")
+                # A fresh control-loop command is a heartbeat. If the loop stalls,
+                # tick() releases the key after max_hold_seconds.
+                self._last_heartbeat[name] = now
                 return
             getattr(self.backend, "press_" + name)()
             self._held.add(name)
-            self._pressed_at[name] = now
+            self._last_heartbeat[name] = now
 
     def _release(self, name: str) -> None:
         if name not in self._held:
@@ -122,7 +122,7 @@ class SafeInputController:
             getattr(self.backend, "release_" + name)()
         finally:
             self._held.discard(name)
-            self._pressed_at.pop(name, None)
+            self._last_heartbeat.pop(name, None)
 
     def hold_left(self) -> None:
         self._press("left")
@@ -142,8 +142,8 @@ class SafeInputController:
         """Call from the control loop; releases a key if its bounded hold elapsed."""
         with self._lock:
             now = self.clock()
-            for name, started in tuple(self._pressed_at.items()):
-                if now - started >= self.max_hold_seconds:
+            for name, heartbeat in tuple(self._last_heartbeat.items()):
+                if now - heartbeat >= self.max_hold_seconds:
                     self._release(name)
 
     def release_all(self) -> None:
