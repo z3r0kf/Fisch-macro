@@ -109,7 +109,9 @@ class ReelController:
             self.controller.reset()
             self.inputs.tick()
             return ControlDecision(
-                None, "Fisch minigame startup lock; waiting for 1.2 seconds or 20% progress",
+                None, (f"Fisch minigame startup lock; waiting for "
+                       f"{self.startup_lock_seconds:.1f}s or "
+                       f"{self.unlock_progress_threshold:.0%} progress"),
                 reading.overlap_ratio,
             )
         decision = self.controller.decide(reading)
