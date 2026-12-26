@@ -98,6 +98,7 @@ class SafeInputTests(unittest.TestCase):
             time.sleep(.14)
             self.assertEqual(self.backend.events, ["press_left", "release_left"])
             self.assertFalse(controller.held_inputs)
+            self.assertTrue(controller.watchdog_tripped)
         finally:
             controller.close()
 
@@ -111,6 +112,7 @@ class SafeInputTests(unittest.TestCase):
             time.sleep(.08)
             self.assertEqual(self.backend.events, ["press_left", "release_left"])
             self.assertFalse(controller.armed)
+            self.assertTrue(controller.watchdog_tripped)
         finally:
             controller.close()
 
@@ -176,6 +178,7 @@ class SafeInputTests(unittest.TestCase):
         self.clock.advance(.21)
         self.controller.tick()
         self.assertEqual(self.backend.events, ["press_left", "release_left"])
+        self.assertTrue(self.controller.watchdog_tripped)
         self.assertFalse(self.controller.held_inputs)
 
     def test_heartbeat_keeps_control_held_but_stall_releases_it(self):
