@@ -458,6 +458,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.feature_store.save(self.automation_prefs, self.keybinds)
         if feature == "auto_reel" and self.automation_engine is not None:
             self.automation_engine.set_auto_reel_enabled(enabled)
+            if hasattr(self, "logger"):
+                self.logger.info("Auto Reel %s", "enabled" if enabled else "disabled (manual reel mode)")
         if feature == "auto_fishing":
             if enabled:
                 try:
@@ -604,8 +606,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             messagebox.showerror("Auto Fishing stopped safely", reason, parent=self.root)
             return
         if self.automation_status_label is not None:
+            reel_mode = ("AUTO REEL" if engine.auto_reel_enabled else "MANUAL REEL")
             self.automation_status_label.configure(
-                text=f"RUNNING · {update.state.value} · {update.reason}",
+                text=f"RUNNING · {update.state.value} · {reel_mode} · {update.reason}",
                 fg="#50d890")
 
     def _save_pause_preference(self):
