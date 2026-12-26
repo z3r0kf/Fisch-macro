@@ -456,9 +456,30 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             else:
                 self._stop_fisch_automation(persist=False)
 
+    def _toggle_automation_master(self):
+        """F6: start the monitor then Auto Fishing, or stop both."""
+        if self.automation_engine is not None:
+            self._stop()
+            return
+        if not self.running:
+            self._start()
+            if self.running:
+                self.root.after(500, self._start_fisch_automation_after_monitor)
+            return
+        self._toggle_automation_from_hotkey("auto_fishing")
+
+    def _start_fisch_automation_after_monitor(self):
+        if self.running and self.automation_engine is None:
+            variable = self.automation_vars.get("auto_fishing")
+            if variable is not None and not variable.get():
+                variable.set(True)
+                self._save_automation_preference("auto_fishing")
+
     def _start_fisch_automation(self):
         if self.automation_engine is not None:
-            return
+            return True
+        if self.pause_all_var.get():
+            raise RuntimeError("Pause All is active. Disable it before starting Auto Fishing.")
         if not self.running or self.last_frame is None or self.region is None:
             raise RuntimeError("Start the screen monitor first (F6) and wait for a live frame.")
         profile = next(
