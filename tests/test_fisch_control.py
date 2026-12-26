@@ -1,7 +1,8 @@
 import unittest
 
-from fisch_control import CastChargeController, ReelController
+from fisch_control import CastChargeController, ReelController, ShakePromptController
 from fisch_fishing_core import BarReading, RectangleReading
+from fisch_detection import ShakePromptDetection
 from zero_client_input import SafeInputController
 
 
@@ -11,6 +12,7 @@ class Backend:
     def release_left(self): self.events.append("release_left")
     def press_space(self): self.events.append("press_space")
     def release_space(self): self.events.append("release_space")
+    def click_at(self, x, y): self.events.append(("click_at", x, y))
 
 
 class Clock:
@@ -27,6 +29,27 @@ class ControlTests(unittest.TestCase):
             self.backend, focus_check=lambda: True,
             max_hold_seconds=.2, clock=self.clock)
         self.inputs.arm()
+
+    def test_shake_prompt_clicks_once_after_stable_detection(self):
+        shake = ShakePromptController(self.inputs, stable_frames=2)
+        detection = ShakePromptDetection(True, (100, 200, 140, 240), .99, "match")
+        self.assertFalse(shake.update(detection))
+        self.assertTrue(shake.update(detection))
+        self.assertFalse(shake.update(detection))
+        self.assertEqual(self.backend.events, [("click_at", 120, 220)])
+
+    def test_shake_prompt_rearms_after_prompt_disappears(self):
+        shake = ShakePromptController(self.inputs, stable_frames=1)
+        first = ShakePromptDetection(True, (10, 20, 30, 40), .99, "match")
+        second = ShakePromptDetection(True, (50, 60, 70, 80), .99, "match")
+        absent = ShakePromptDetection(False, None, .1, "missing")
+        self.assertTrue(shake.update(first))
+        self.assertTrue(shake.update(second))
+        self.assertFalse(shake.update(absent))
+        self.assertTrue(shake.update(first))
+        self.assertEqual(self.backend.events, [
+            ("click_at", 20, 30), ("click_at", 60, 70), ("click_at", 20, 30)
+        ])
 
     def test_cast_releases_only_when_indicator_is_in_green_zone(self):
         cast=CastChargeController(self.inputs, clock=self.clock)
