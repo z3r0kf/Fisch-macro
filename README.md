@@ -27,7 +27,6 @@
 - Reusable coarse-to-fine template matching for user-provided visual samples, including shake prompts.
 - Combined per-frame Fisch analyzer for calibrated cast, shake, bite, minigame, reel, progress and catch signals; stale capture dimensions disable all detections.
 - Explicit custom minigame registry: unsupported custom rods fail closed instead of silently using the standard reel handler.
-- Local per-rod visual template capture and storage for cast, shake, bite, reel, progress and catch UI elements.
 - Game registry foundation, currently with Fisch registered.
 - GitHub latest-release checker; it only reports release metadata and never silently installs updates.
 - Windows launch and executable-build scripts.
