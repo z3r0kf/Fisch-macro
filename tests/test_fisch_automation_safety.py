@@ -29,8 +29,16 @@ class CostProtectionTests(unittest.TestCase):
         settings = CostProtectionSettings()
         budget = settings.budgets["auto_totems"]
         budget.enabled = True
-        result = settings.authorize("auto_totems", currency_cost=100, confirmed=True)
+        result = settings.authorize("auto_totems", currency_cost=100, item_count=0, confirmed=True)
         self.assertEqual(result.status, TransactionStatus.LIMIT_REACHED)
+
+    def test_enabled_action_requires_explicit_cost_and_item_estimates(self):
+        settings = CostProtectionSettings()
+        budget = settings.budgets["auto_aquarium"]
+        budget.enabled = True
+        budget.require_confirmation = False
+        self.assertEqual(settings.authorize("auto_aquarium", item_count=0).status, TransactionStatus.INVALID_COST)
+        self.assertEqual(settings.authorize("auto_aquarium", currency_cost=0).status, TransactionStatus.INVALID_COST)
 
     def test_confirmation_required_even_when_within_budget(self):
         settings = CostProtectionSettings()
@@ -51,10 +59,10 @@ class CostProtectionTests(unittest.TestCase):
         budget.require_confirmation = False
         budget.max_currency_per_action = 60
         budget.max_currency_per_session = 100
-        settings.authorize("auto_appraiser", currency_cost=60)
+        settings.authorize("auto_appraiser", currency_cost=60, item_count=0)
         self.assertEqual(budget.currency_spent_session, 0)
         settings.record_confirmed_transaction("auto_appraiser", currency_spent=60)
-        result = settings.authorize("auto_appraiser", currency_cost=50)
+        result = settings.authorize("auto_appraiser", currency_cost=50, item_count=0)
         self.assertEqual(result.status, TransactionStatus.LIMIT_REACHED)
 
     def test_turning_off_blocks_next_transaction(self):
@@ -69,8 +77,8 @@ class CostProtectionTests(unittest.TestCase):
 
     def test_invalid_costs_fail_closed(self):
         settings = CostProtectionSettings()
-        self.assertEqual(settings.authorize("auto_aquarium", currency_cost=-1).status, TransactionStatus.INVALID_COST)
-        self.assertEqual(settings.authorize("auto_aquarium", item_count=True).status, TransactionStatus.INVALID_COST)
+        self.assertEqual(settings.authorize("auto_aquarium", currency_cost=-1, item_count=0).status, TransactionStatus.INVALID_COST)
+        self.assertEqual(settings.authorize("auto_aquarium", currency_cost=0, item_count=True).status, TransactionStatus.INVALID_COST)
 
     def test_confirmed_usage_persists_across_restarts_until_manual_reset(self):
         with tempfile.TemporaryDirectory() as tmp:
