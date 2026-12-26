@@ -170,12 +170,12 @@ class CalibrationToolsMixin:
             return
         if result.status != "identified":
             messagebox.showwarning("Rod not identified",
-                result.reason + "\\n\\nManual profile selection remains available; no profile was changed.",
+                result.reason + "\n\nManual profile selection remains available; no profile was changed.",
                 parent=self.root)
             return
         use_profile = messagebox.askyesno(
             "Rod identified",
-            f"{result.profile.name} matched with confidence {result.confidence:.2f}.\\n\\nUse this as the active profile?",
+            f"{result.profile.name} matched with confidence {result.confidence:.2f}.\n\nUse this as the active profile?",
             parent=self.root)
         if use_profile:
             self.active_rod_profile_name = result.profile.name
