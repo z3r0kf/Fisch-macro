@@ -763,7 +763,20 @@ class ZeroClient(ZeroClientEnhancements):
         self.root.destroy()
 
 
+def enable_windows_dpi_awareness() -> None:
+    """Keep MSS capture pixels and Pynput screen coordinates in the same space."""
+    try:
+        # Per-monitor awareness is preferred on Windows 10/11.
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+
 def main() -> None:
+    enable_windows_dpi_awareness()
     root = tk.Tk()
     ZeroClient(root)
     root.mainloop()
