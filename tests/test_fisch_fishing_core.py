@@ -12,17 +12,41 @@ class FishingCoreTests(unittest.TestCase):
         machine = FishingStateMachine()
         for state in (
             FishingState.CHECK_READY, FishingState.CAST_CHARGE,
-            FishingState.CAST_VERIFY, FishingState.WAIT_FOR_BITE,
-            FishingState.BITE_CONFIRMED, FishingState.REELING,
-            FishingState.CATCH_CONFIRMATION, FishingState.CHECK_READY,
+            FishingState.CAST_VERIFY, FishingState.SHAKING,
+            FishingState.DETECTING_BITE, FishingState.WAITING_FOR_MINIGAME,
+            FishingState.REELING, FishingState.CATCH_CONFIRMATION,
+            FishingState.CHECK_READY,
         ):
             self.assertEqual(machine.transition(state), state)
 
-    def test_state_machine_rejects_skipping_bite_and_reeling(self):
-        machine = FishingStateMachine()
-        machine.transition(FishingState.CHECK_READY)
+    def test_standard_rod_requires_shake_before_bite_detection(self):
+        machine = FishingStateMachine(shake_required=True)
+        for state in (FishingState.CHECK_READY, FishingState.CAST_CHARGE,
+                      FishingState.CAST_VERIFY):
+            machine.transition(state)
         with self.assertRaises(InvalidTransition):
-            machine.transition(FishingState.REELING)
+            machine.transition(FishingState.DETECTING_BITE)
+        machine.transition(FishingState.SHAKING)
+        machine.transition(FishingState.DETECTING_BITE)
+        machine.transition(FishingState.WAITING_FOR_MINIGAME)
+        machine.transition(FishingState.REELING)
+
+    def test_custom_rod_skips_shake_but_keeps_bite_then_minigame_order(self):
+        machine = FishingStateMachine(shake_required=False)
+        for state in (FishingState.CHECK_READY, FishingState.CAST_CHARGE,
+                      FishingState.CAST_VERIFY, FishingState.DETECTING_BITE,
+                      FishingState.WAITING_FOR_MINIGAME, FishingState.REELING,
+                      FishingState.CATCH_CONFIRMATION):
+            machine.transition(state)
+        self.assertEqual(machine.state, FishingState.CATCH_CONFIRMATION)
+
+    def test_custom_rod_cannot_enter_shake_state(self):
+        machine = FishingStateMachine(shake_required=False)
+        for state in (FishingState.CHECK_READY, FishingState.CAST_CHARGE,
+                      FishingState.CAST_VERIFY):
+            machine.transition(state)
+        with self.assertRaises(InvalidTransition):
+            machine.transition(FishingState.SHAKING)
 
     def test_stop_is_available_from_active_state(self):
         machine = FishingStateMachine()
