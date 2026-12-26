@@ -118,94 +118,222 @@ class ZeroClient:
         return c
 
     def _build_ui(self) -> None:
-        header = tk.Frame(self.root, bg=BG)
-        header.pack(fill="x", padx=22, pady=(17, 13))
-        self._monkey_mark(header, 72).pack(side="left", padx=(0, 13))
-        title_box = tk.Frame(header, bg=BG)
-        title_box.pack(side="left", fill="y", pady=8)
-        tk.Label(title_box, text="ZERO CLIENT", bg=BG, fg=TEXT,
-                 font=("Segoe UI", 20, "bold")).pack(anchor="w")
-        tk.Label(title_box, text="ROBLOX FISCH · SCREEN ASSISTANT",
-                 bg=BG, fg=MUTED, font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(3, 0))
-        tk.Label(header, text="BETA", bg=PANEL2, fg=PURPLE,
-                 padx=10, pady=5, font=("Segoe UI", 8, "bold")).pack(side="right", pady=16)
+        """Build an original, card-based dashboard with clear navigation."""
+        self.root.geometry("1040x760")
+        self.root.minsize(860, 650)
 
-        controls = tk.Frame(self.root, bg=PANEL, padx=14, pady=12)
-        controls.pack(fill="x", padx=22, pady=(0, 12))
-        tk.Label(controls, text="SCREEN CAPTURE REGION", bg=PANEL, fg=PURPLE,
-                 font=("Segoe UI", 9, "bold")).grid(row=0, column=0, columnspan=8,
-                                                    sticky="w", pady=(0, 8))
-        self.fields: dict[str, tk.StringVar] = {}
-        settings = [("monitor", "Monitor", "1"), ("left", "X", "0"),
-                    ("top", "Y", "0"), ("width", "Width", "800"),
-                    ("height", "Height", "450")]
-        for col, (key, label, default) in enumerate(settings):
-            tk.Label(controls, text=label, bg=PANEL, fg=MUTED,
-                     font=("Segoe UI", 8)).grid(row=1, column=col, sticky="w", padx=(0, 8))
-            var = tk.StringVar(value=default)
-            self.fields[key] = var
-            ttk.Entry(controls, textvariable=var, width=9).grid(
-                row=2, column=col, sticky="ew", padx=(0, 8))
-        ttk.Button(controls, text="FULL MONITOR",
-                   command=self._fill_monitor).grid(row=2, column=5, padx=(2, 0))
-        ttk.Button(controls, text="SAVE FRAME",
-                   command=self._save_frame).grid(row=2, column=6, padx=(8, 0))
+        # App shell: slim navigation rail + content area.
+        shell = tk.Frame(self.root, bg=BG)
+        shell.pack(fill="both", expand=True)
+        sidebar = tk.Frame(shell, bg="#100d19", width=206)
+        sidebar.pack(side="left", fill="y")
+        sidebar.pack_propagate(False)
+        content = tk.Frame(shell, bg=BG)
+        content.pack(side="left", fill="both", expand=True)
 
-        options = tk.Frame(self.root, bg=BG)
-        options.pack(fill="x", padx=22, pady=(0, 10))
-        tk.Label(options, text="PROFILE", bg=BG, fg=MUTED).pack(side="left")
-        self.profile_var = tk.StringVar(value=self.settings.profile)
-        self.profile_menu = ttk.Combobox(options, textvariable=self.profile_var, values=self._profile_names(), width=12, state="readonly")
-        self.profile_menu.pack(side="left", padx=(6, 6))
-        ttk.Button(options, text="SAVE", command=self._save_profile).pack(side="left")
-        ttk.Button(options, text="LOAD", command=self._load_profile).pack(side="left", padx=(4, 10))
-        tk.Label(options, text="THEME", bg=BG, fg=MUTED).pack(side="left")
-        self.theme_var = tk.StringVar(value=self.settings.theme)
-        self.theme_menu = ttk.Combobox(options, textvariable=self.theme_var, values=list(THEMES), width=14, state="readonly")
-        self.theme_menu.pack(side="left", padx=(6, 8))
-        self.theme_menu.bind("<<ComboboxSelected>>", lambda _e: self._change_theme())
-        tk.Label(options, text="GAME", bg=BG, fg=MUTED).pack(side="left")
-        self.game_var = tk.StringVar(value=self.settings.game)
-        self.game_menu = ttk.Combobox(options, textvariable=self.game_var, values=[g.display_name for g in self.games.list_games()], width=8, state="readonly")
-        self.game_menu.pack(side="left", padx=(6, 8))
-        self.game_menu.bind("<<ComboboxSelected>>", lambda _e: self._save_preferences())
-        tk.Label(options, text="STOP KEY", bg=BG, fg=MUTED).pack(side="left")
-        self.hotkey_var = tk.StringVar(value=self.settings.emergency_hotkey)
-        ttk.Entry(options, textvariable=self.hotkey_var, width=5).pack(side="left", padx=(5, 4))
-        ttk.Button(options, text="SET", command=self._set_hotkey).pack(side="left")
-        ttk.Button(options, text="UPDATES", command=self._check_updates).pack(side="right")
+        brand = tk.Frame(sidebar, bg="#100d19")
+        brand.pack(fill="x", padx=17, pady=(22, 24))
+        self._monkey_mark(brand, 54).pack(anchor="w", pady=(0, 10))
+        tk.Label(brand, text="ZERO CLIENT", bg="#100d19", fg=TEXT,
+                 font=("Segoe UI", 15, "bold")).pack(anchor="w")
+        tk.Label(brand, text="FISCH ASSISTANT", bg="#100d19", fg=MUTED,
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(3, 0))
 
-        preview_box = tk.Frame(self.root, bg=PANEL, padx=12, pady=12)
-        preview_box.pack(fill="both", expand=True, padx=22, pady=(0, 12))
+        tk.Label(sidebar, text="WORKSPACE", bg="#100d19", fg="#827b91",
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=18, pady=(0, 8))
+        nav = ttk.Style()
+        nav.configure("Nav.TButton", font=("Segoe UI", 9, "bold"),
+                      anchor="w", padding=(13, 11), background="#100d19",
+                      foreground=MUTED, borderwidth=0)
+        nav.map("Nav.TButton", background=[("active", "#282035")],
+                foreground=[("active", TEXT)])
+        self.pages = ttk.Notebook(content, style="TNotebook")
+        self.dashboard_page = tk.Frame(self.pages, bg=BG)
+        self.capture_page = tk.Frame(self.pages, bg=BG)
+        self.settings_page = tk.Frame(self.pages, bg=BG)
+        self.pages.add(self.dashboard_page, text="Dashboard")
+        self.pages.add(self.capture_page, text="Capture")
+        self.pages.add(self.settings_page, text="Settings")
+        self.pages.pack(fill="both", expand=True, padx=22, pady=(18, 8))
+
+        for label, page in (("OVERVIEW", 0), ("SCREEN CAPTURE", 1), ("PREFERENCES", 2)):
+            ttk.Button(sidebar, text=label, style="Nav.TButton",
+                       command=lambda index=page: self.pages.select(index)).pack(
+                           fill="x", padx=10, pady=3)
+
+        tk.Frame(sidebar, bg="#30283c", height=1).pack(fill="x", padx=16, pady=16)
+        tk.Label(sidebar, text="SESSION STATUS", bg="#100d19", fg="#827b91",
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=18)
+        self.sidebar_state = tk.Label(sidebar, text="●  IDLE", bg="#100d19",
+                                      fg=YELLOW, font=("Segoe UI", 9, "bold"))
+        self.sidebar_state.pack(anchor="w", padx=18, pady=(8, 3))
+        tk.Label(sidebar, text="Screen monitoring only\nNo game inputs are sent",
+                 bg="#100d19", fg=MUTED, justify="left",
+                 font=("Segoe UI", 8)).pack(anchor="w", padx=18, pady=(0, 12))
+        ttk.Button(sidebar, text="CHECK FOR UPDATES",
+                   command=self._check_updates).pack(side="bottom", fill="x",
+                                                       padx=12, pady=15)
+
+        # Dashboard header and live preview card.
+        top = tk.Frame(self.dashboard_page, bg=BG)
+        top.pack(fill="x", pady=(4, 16))
+        title_area = tk.Frame(top, bg=BG)
+        title_area.pack(side="left")
+        tk.Label(title_area, text="Dashboard", bg=BG, fg=TEXT,
+                 font=("Segoe UI", 21, "bold")).pack(anchor="w")
+        tk.Label(title_area, text="Your Fisch session at a glance",
+                 bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(anchor="w", pady=(3, 0))
+        tk.Label(top, text="BETA", bg=PANEL2, fg=PURPLE, padx=11, pady=6,
+                 font=("Segoe UI", 8, "bold")).pack(side="right", pady=5)
+
+        cards = tk.Frame(self.dashboard_page, bg=BG)
+        cards.pack(fill="x", pady=(0, 14))
+        self._metric_card(cards, "MONITOR", "IDLE", "Screen capture state", 0)
+        self._metric_card(cards, "PIXEL ACTIVITY", "—", "Change in selected region", 1)
+        self._metric_card(cards, "CAPTURE RATE", "8 FPS", "Approximate preview rate", 2)
+
+        preview_box = tk.Frame(self.dashboard_page, bg=PANEL, padx=15, pady=13)
+        preview_box.pack(fill="both", expand=True)
         bar = tk.Frame(preview_box, bg=PANEL)
-        bar.pack(fill="x", pady=(0, 8))
-        tk.Label(bar, text="LIVE PREVIEW", bg=PANEL, fg=TEXT,
+        bar.pack(fill="x", pady=(0, 10))
+        tk.Label(bar, text="LIVE SCREEN PREVIEW", bg=PANEL, fg=TEXT,
                  font=("Segoe UI", 9, "bold")).pack(side="left")
         self.activity = tk.Label(bar, text="IDLE", bg=PANEL, fg=YELLOW,
                                  font=("Segoe UI", 9, "bold"))
         self.activity.pack(side="right")
         self.preview = tk.Label(preview_box,
-            text="Choose a screen region, then press START MONITOR",
-            bg="#0b0e13", fg=MUTED, font=("Segoe UI", 10))
+            text="Choose a capture region, then start monitoring.",
+            bg="#090811", fg=MUTED, font=("Segoe UI", 10))
         self.preview.pack(fill="both", expand=True)
 
-        footer = tk.Frame(self.root, bg=BG)
-        footer.pack(fill="x", padx=22, pady=(0, 10))
-        self.start_button = ttk.Button(footer, text="START MONITOR",
+        action_row = tk.Frame(self.dashboard_page, bg=BG)
+        action_row.pack(fill="x", pady=(13, 2))
+        self.start_button = ttk.Button(action_row, text="START MONITOR",
                                        command=self._toggle)
         self.start_button.pack(side="left")
-        self.motion_label = tk.Label(footer, text="Pixel change: —",
-                                     bg=BG, fg=MUTED)
-        self.motion_label.pack(side="left", padx=14)
-        ttk.Button(footer, text="STATISTICS", command=self._show_stats).pack(side="left", padx=(0, 6))
-        ttk.Button(footer, text="OPEN LOG", command=self._open_log).pack(side="left")
-        tk.Label(footer, text=f"{self.settings.emergency_hotkey}  EMERGENCY STOP", bg=BG, fg=PURPLE,
-                 font=("Segoe UI", 9, "bold")).pack(side="right")
-        self.status = tk.Label(self.root, text="Ready · visual monitoring only · no game inputs",
-                               bg=BG, fg=MUTED, font=("Segoe UI", 8))
-        self.status.pack(anchor="w", padx=24, pady=(0, 12))
+        ttk.Button(action_row, text="PAUSE / STOP",
+                   command=self._stop).pack(side="left", padx=(7, 0))
+        ttk.Button(action_row, text="SAVE FRAME",
+                   command=self._save_frame).pack(side="left", padx=(7, 0))
+        ttk.Button(action_row, text="STATISTICS",
+                   command=self._show_stats).pack(side="right")
+        self.motion_label = tk.Label(action_row, text="Pixel change: —",
+                                     bg=BG, fg=MUTED, font=("Segoe UI", 9))
+        self.motion_label.pack(side="right", padx=14)
 
+        # Capture page keeps technical controls together rather than crowding
+        # the main dashboard.
+        self._page_heading(self.capture_page, "Screen capture",
+                           "Choose the monitor and exact region Zero Client should observe.")
+        controls = tk.Frame(self.capture_page, bg=PANEL, padx=17, pady=16)
+        controls.pack(fill="x", pady=(0, 14))
+        tk.Label(controls, text="CAPTURE REGION", bg=PANEL, fg=PURPLE,
+                 font=("Segoe UI", 9, "bold")).grid(row=0, column=0, columnspan=6,
+                                                    sticky="w", pady=(0, 12))
+        self.fields: dict[str, tk.StringVar] = {}
+        settings = [("monitor", "Monitor", "1"), ("left", "X position", "0"),
+                    ("top", "Y position", "0"), ("width", "Width", "800"),
+                    ("height", "Height", "450")]
+        for col, (key, label, default) in enumerate(settings):
+            tk.Label(controls, text=label, bg=PANEL, fg=MUTED,
+                     font=("Segoe UI", 8)).grid(row=1, column=col, sticky="w", padx=(0, 9))
+            var = tk.StringVar(value=default)
+            self.fields[key] = var
+            ttk.Entry(controls, textvariable=var, width=12).grid(
+                row=2, column=col, sticky="ew", padx=(0, 9), pady=(5, 0))
+        ttk.Button(controls, text="FILL MONITOR",
+                   command=self._fill_monitor).grid(row=3, column=0, sticky="w", pady=(14, 0))
+        ttk.Button(controls, text="SAVE REGION",
+                   command=self._save_config).grid(row=3, column=1, sticky="w", pady=(14, 0))
+        info = tk.Frame(self.capture_page, bg=PANEL, padx=16, pady=14)
+        info.pack(fill="x")
+        tk.Label(info, text="CAPTURE GUIDANCE", bg=PANEL, fg=TEXT,
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        tk.Label(info, text="Keep Fisch visible at a consistent window size. The current build "
+                 "only previews pixels and reports basic pixel change; it does not yet recognise "
+                 "fishing prompts or send gameplay input.",
+                 bg=PANEL, fg=MUTED, justify="left", wraplength=690,
+                 font=("Segoe UI", 9)).pack(anchor="w", pady=(7, 0))
 
+        # Settings page contains profiles, theme, game selection and hotkey.
+        self._page_heading(self.settings_page, "Preferences",
+                           "Personalise Zero Client and manage your capture profiles.")
+        profile_card = tk.Frame(self.settings_page, bg=PANEL, padx=17, pady=16)
+        profile_card.pack(fill="x", pady=(0, 12))
+        tk.Label(profile_card, text="CAPTURE PROFILE", bg=PANEL, fg=PURPLE,
+                 font=("Segoe UI", 9, "bold")).grid(row=0, column=0, columnspan=4,
+                                                    sticky="w", pady=(0, 10))
+        self.profile_var = tk.StringVar(value=self.settings.profile)
+        self.profile_menu = ttk.Combobox(profile_card, textvariable=self.profile_var,
+            values=self._profile_names(), width=22, state="readonly")
+        self.profile_menu.grid(row=1, column=0, sticky="w")
+        ttk.Button(profile_card, text="SAVE AS", command=self._save_profile).grid(
+            row=1, column=1, padx=(8, 0))
+        ttk.Button(profile_card, text="LOAD", command=self._load_profile).grid(
+            row=1, column=2, padx=(8, 0))
+
+        prefs = tk.Frame(self.settings_page, bg=PANEL, padx=17, pady=16)
+        prefs.pack(fill="x", pady=(0, 12))
+        tk.Label(prefs, text="APPLICATION", bg=PANEL, fg=PURPLE,
+                 font=("Segoe UI", 9, "bold")).grid(row=0, column=0, columnspan=4,
+                                                   sticky="w", pady=(0, 10))
+        self.theme_var = tk.StringVar(value=self.settings.theme)
+        self.theme_menu = ttk.Combobox(prefs, textvariable=self.theme_var,
+            values=list(THEMES), width=22, state="readonly")
+        self.theme_menu.grid(row=1, column=0, sticky="w")
+        self.theme_menu.bind("<<ComboboxSelected>>", lambda _e: self._change_theme())
+        self.game_var = tk.StringVar(value=self.settings.game)
+        self.game_menu = ttk.Combobox(prefs, textvariable=self.game_var,
+            values=[g.display_name for g in self.games.list_games()], width=22,
+            state="readonly")
+        self.game_menu.grid(row=1, column=1, padx=(9, 0), sticky="w")
+        self.game_menu.bind("<<ComboboxSelected>>", lambda _e: self._save_preferences())
+        tk.Label(prefs, text="Emergency stop key", bg=PANEL, fg=MUTED,
+                 font=("Segoe UI", 8)).grid(row=2, column=0, sticky="w", pady=(15, 4))
+        self.hotkey_var = tk.StringVar(value=self.settings.emergency_hotkey)
+        ttk.Entry(prefs, textvariable=self.hotkey_var, width=12).grid(
+            row=3, column=0, sticky="w")
+        ttk.Button(prefs, text="SAVE HOTKEY", command=self._set_hotkey).grid(
+            row=3, column=1, sticky="w", padx=(9, 0))
+        tk.Label(prefs, text="The emergency stop remains available while monitoring.",
+                 bg=PANEL, fg=MUTED, font=("Segoe UI", 8)).grid(
+                     row=4, column=0, columnspan=3, sticky="w", pady=(10, 0))
+
+        # Persistent footer / safety indicator.
+        footer = tk.Frame(content, bg="#100d19", padx=16, pady=9)
+        footer.pack(fill="x", side="bottom")
+        self.status = tk.Label(footer,
+            text="Ready · visual monitoring only · no game inputs",
+            bg="#100d19", fg=MUTED, font=("Segoe UI", 8))
+        self.status.pack(side="left")
+        tk.Label(footer, text=f"{self.settings.emergency_hotkey}  EMERGENCY STOP",
+                 bg="#100d19", fg=PURPLE,
+                 font=("Segoe UI", 8, "bold")).pack(side="right")
+
+    def _page_heading(self, parent, title, subtitle):
+        frame = tk.Frame(parent, bg=BG)
+        frame.pack(fill="x", pady=(5, 17))
+        tk.Label(frame, text=title, bg=BG, fg=TEXT,
+                 font=("Segoe UI", 20, "bold")).pack(anchor="w")
+        tk.Label(frame, text=subtitle, bg=BG, fg=MUTED,
+                 font=("Segoe UI", 9)).pack(anchor="w", pady=(4, 0))
+
+    def _metric_card(self, parent, heading, value, detail, column):
+        card = tk.Frame(parent, bg=PANEL, padx=13, pady=12)
+        card.grid(row=0, column=column, sticky="nsew",
+                  padx=(0 if column == 0 else 8, 0))
+        parent.grid_columnconfigure(column, weight=1)
+        tk.Label(card, text=heading, bg=PANEL, fg=MUTED,
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w")
+        value_label = tk.Label(card, text=value, bg=PANEL, fg=TEXT,
+                               font=("Segoe UI", 17, "bold"))
+        value_label.pack(anchor="w", pady=(7, 2))
+        tk.Label(card, text=detail, bg=PANEL, fg=MUTED,
+                 font=("Segoe UI", 8)).pack(anchor="w")
+        if heading == "MONITOR":
+            self.monitor_metric = value_label
+        elif heading == "PIXEL ACTIVITY":
+            self.activity_metric = value_label
 
     def _show_stats(self):
         messagebox.showinfo("Zero Client statistics", self.stats.summary())
@@ -412,6 +540,8 @@ class ZeroClient:
         self.logger.info("Monitoring started: %s", region)
         self.start_button.configure(text="STOP MONITOR")
         self.activity.configure(text="STARTING", fg=YELLOW)
+        self.monitor_metric.configure(text="STARTING")
+        self.sidebar_state.configure(text="●  STARTING", fg=YELLOW)
         self.status.configure(text="Monitoring selected region · emergency hotkey or STOP pauses capture")
         self.worker = threading.Thread(target=self._capture_loop, daemon=True)
         self.worker.start()
@@ -464,10 +594,13 @@ class ZeroClient:
             self.photo = ImageTk.PhotoImage(display)
             self.preview.configure(image=self.photo, text="")
             self.motion_label.configure(text=f"Pixel change: {change:.1f}/255")
+            self.activity_metric.configure(text=f"{change:.1f}/255")
             # This is deliberately described as pixel change, not game-state recognition.
             self.activity.configure(
                 text="PIXELS CHANGING" if change > 8 else "MOSTLY STILL",
                 fg=GREEN if change > 8 else YELLOW)
+            self.monitor_metric.configure(text="ACTIVE")
+            self.sidebar_state.configure(text="●  MONITORING", fg=GREEN)
         if not self.closing:
             self.root.after(80, self._poll_frames)
 
@@ -491,6 +624,8 @@ class ZeroClient:
         self.logger.info("Monitoring stopped")
         self.start_button.configure(text="START MONITOR")
         self.activity.configure(text="STOPPED", fg=RED)
+        self.monitor_metric.configure(text="IDLE")
+        self.sidebar_state.configure(text="●  IDLE", fg=YELLOW)
         self.status.configure(text="Stopped · manual control is yours")
 
     def close(self) -> None:
