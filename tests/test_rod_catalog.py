@@ -54,7 +54,9 @@ class RodCatalogueTests(unittest.TestCase):
         report = {item["rod"]: item for item in capability_report()}
         self.assertEqual(report["MiguRod"]["status"], "research_only")
         self.assertFalse(report["MiguRod"]["available"])
-        self.assertTrue(report["Standard Rod"]["available"] is False)
+        self.assertTrue(report["Standard Rod"]["available"])
+        self.assertIn("integrated standard fishing engine",
+                      report["Standard Rod"]["reason"])
 
 
 if __name__ == "__main__":
