@@ -105,7 +105,7 @@ class CalibrationToolsMixin:
                 name for name in colour_names
                 if getattr(detectors, name) is None
             ]
-            required_templates = ["cast", "bite", "reel", "progress", "catch"]
+            required_templates = ["cast", "bite", "reel", "catch"]
             if profile.shake_required:
                 required_templates.append("shake")
             saved_templates = set(self.template_store.list_stages(profile.rod_name))
