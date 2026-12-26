@@ -52,7 +52,7 @@ Settings and statistics are stored in `%USERPROFILE%\\.zero-client`. Capture pro
 See `extensions/README.md`. Extensions are discovered but not imported or executed at startup. An explicit opt-in loading and permissions interface has not been implemented yet.
 
 ## Modular architecture
-See `docs/ROADMAP.md`, `docs/FISCH-FISHING-MODE.md`, `docs/EXOPANDA-FISCH-RESEARCH.md` and `docs/LIVE-FISCH-TEST-CHECKLIST.md`. The game registry is ready to grow, but Fisch is currently the only registered game.
+See `CHANGELOG.md`, `docs/ROADMAP.md`, `docs/FISCH-FISHING-MODE.md`, `docs/EXOPANDA-FISCH-RESEARCH.md` and `docs/LIVE-FISCH-TEST-CHECKLIST.md`. The game registry is ready to grow, but Fisch is currently the only registered game.
 
 ## Accuracy and limitations
 The assistant requires the user's own OpenAI API key. API usage can incur separate charges; a ChatGPT subscription does not include API credits. AI can be skipped without affecting the rest of the client. Web search uses OpenAI's hosted Responses API tool.
