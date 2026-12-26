@@ -18,7 +18,7 @@ jobs:
       - name: Run core unit tests
         run: python -m unittest discover -s tests -v
       - name: Build Windows executable
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name ZeroClient --collect-all mss --collect-all PIL --collect-all keyring --collect-all pynput main.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name ZeroClient --collect-all mss --collect-all PIL --collect-all keyring --collect-all pynput --collect-all numpy main.py
       - name: Verify executable exists
         run: if (!(Test-Path "dist/ZeroClient.exe")) { throw "Windows executable was not produced" }
         shell: pwsh
