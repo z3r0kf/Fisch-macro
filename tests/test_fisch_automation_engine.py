@@ -37,7 +37,7 @@ class Backend:
 
 class FakeAnalyzer:
     def __init__(self, sequence): self.sequence = list(sequence)
-    def detect(self, frame):
+    def detect(self, frame, stages=None):
         if self.sequence:
             return self.sequence.pop(0)
         return empty_signals()
@@ -213,7 +213,7 @@ class AutomationEngineTests(unittest.TestCase):
 
     def test_analyzer_exception_fails_closed(self):
         class BrokenAnalyzer:
-            def detect(self, frame): raise RuntimeError("test detector failure")
+            def detect(self, frame, stages=None): raise RuntimeError("test detector failure")
         engine = FischAutomationEngine(
             self.profile, self.calibration, self.detectors, self.store,
             self.inputs, analyzer=BrokenAnalyzer(), clock=self.clock)
