@@ -50,7 +50,7 @@ class FeaturePreferenceTests(unittest.TestCase):
             self.assertEqual(keys.emergency_stop, "F7")
 
 
-class FakeBackend:
+class WinVaultKeyring:
     __module__ = "keyring.backends.Windows"
     priority = 1
 
@@ -59,7 +59,7 @@ class FakeKeyring:
     def __init__(self):
         self.value = None
     def get_keyring(self):
-        return FakeBackend()
+        return WinVaultKeyring()
     def set_password(self, service, account, value):
         self.value = value
     def get_password(self, service, account):
