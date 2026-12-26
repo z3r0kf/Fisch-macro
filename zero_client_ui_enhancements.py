@@ -25,6 +25,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.ai_assistant = OpenAIAssistant(self.ai_key_store)
         self.discord_webhook_store = DiscordWebhookStore()
         self.discord_webhook_client = DiscordWebhookClient(self.discord_webhook_store)
+        self._hourly_report_after_id = None
         self.feature_store = FeatureSettingsStore(Path.home() / ".zero-client" / "feature-settings.json")
         self.cost_protection_store = CostProtectionStore(Path.home() / ".zero-client" / "cost-protection.json")
         self.cost_protection = self.cost_protection_store.load()
@@ -275,7 +276,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             ("Discord & Reports", "Optional notifications and periodic summaries.", (
                 ("discord_catch_alerts", "Discord Catch Alerts", "Sends a short catch-count notification to your configured Discord webhook. Configure and test the webhook in Settings first.", True),
                 ("rare_catch_alerts", "Rare Catch Alerts", "Locked until catch identity and rarity can be verified from visible game output.", False),
-                ("hourly_reports", "Hourly Reports", "Locked until verified session events and notification delivery are implemented.", False),
+                ("hourly_reports", "Hourly Reports", "Sends a session summary to your configured Discord webhook once per hour while Zero Client is open.", True),
             )),
         )
         self.automation_detail_pages = {}
@@ -507,7 +508,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             if variable is None:
                 variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
                 self.automation_vars[key] = variable
-            available = key in {"auto_fishing", "auto_shake", "auto_reel", "perfect_cast", "aquarium_reminder", "discord_catch_alerts"}
+            available = key in {"auto_fishing", "auto_shake", "auto_reel", "perfect_cast", "aquarium_reminder", "discord_catch_alerts", "hourly_reports"}
             shown_label = label if available else label + " · soon"
             control = ttk.Checkbutton(
                 grid, text=shown_label, variable=variable,
@@ -748,10 +749,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
 
     def _save_automation_preference(self, feature):
         enabled = self.automation_vars[feature].get()
-        if feature == "discord_catch_alerts" and enabled:
+        if feature in {"discord_catch_alerts", "hourly_reports"} and enabled:
             try:
                 if not self.discord_webhook_store.get():
-                    raise DiscordConfigurationError("Configure a Discord webhook in Settings before enabling catch alerts.")
+                    raise DiscordConfigurationError("Configure a Discord webhook in Settings before enabling Discord notifications.")
             except DiscordConfigurationError as exc:
                 self.automation_vars[feature].set(False)
                 messagebox.showerror("Discord notifications", str(exc), parent=self.root)
@@ -1050,6 +1051,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if "discord_catch_alerts" in self.automation_vars:
             self.automation_vars["discord_catch_alerts"].set(False)
         self.automation_prefs.set_enabled("discord_catch_alerts", False)
+        self.automation_prefs.set_enabled("hourly_reports", False)
+        self._set_hourly_reports(False)
         self.feature_store.save(self.automation_prefs, self.keybinds)
         messagebox.showinfo("Discord webhook", "Saved webhook removed and catch alerts disabled.", parent=self.root)
 
@@ -1076,6 +1079,34 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             except tk.TclError:
                 pass
         threading.Thread(target=work, name="ZeroClientDiscord", daemon=True).start()
+
+    def _set_hourly_reports(self, enabled: bool) -> None:
+        if self._hourly_report_after_id is not None:
+            try:
+                self.root.after_cancel(self._hourly_report_after_id)
+            except tk.TclError:
+                pass
+            self._hourly_report_after_id = None
+        if not enabled:
+            return
+        self._hourly_report_after_id = self.root.after(
+            60 * 60 * 1000, self._send_hourly_report
+        )
+
+    def _send_hourly_report(self) -> None:
+        self._hourly_report_after_id = None
+        if not self.automation_prefs.hourly_reports or not self.root.winfo_exists():
+            return
+        fishing = self.last_fishing_metrics_summary
+        message = (
+            "⏱️ Zero Client hourly report\n"
+            + self.stats.summary()
+            + "\nFishing: " + fishing
+        )
+        self._send_discord_notification(message)
+        self._hourly_report_after_id = self.root.after(
+            60 * 60 * 1000, self._send_hourly_report
+        )
 
     def _set_aquarium_reminder(self, enabled: bool) -> None:
         if self._aquarium_reminder_after_id is not None:
