@@ -28,6 +28,7 @@ class RegionSet:
     reel: NormalizedRegion | None = None
     progress: NormalizedRegion | None = None
     catch: NormalizedRegion | None = None
+    rod_identity: NormalizedRegion | None = None
 
     def ready_for_standard_fishing(self, shake_required: bool = True) -> bool:
         required = [self.cast, self.bite, self.reel, self.progress, self.catch]
@@ -160,7 +161,7 @@ def calibration_to_dict(profile: FischCalibration,
         "minigame_type": profile.minigame_type,
         "minigame_name": profile.minigame_name,
         "regions": {name: _region_to_dict(getattr(profile.regions, name))
-                    for name in ("cast", "shake", "bite", "reel", "progress", "catch")},
+                    for name in ("cast", "shake", "bite", "reel", "progress", "catch", "rod_identity")},
         "thresholds": asdict(profile.thresholds),
         "ui_scale_percent": profile.ui_scale_percent,
         "capture_size": list(profile.capture_size) if profile.capture_size else None,
@@ -176,7 +177,7 @@ def calibration_from_dict(data: Any) -> tuple[FischCalibration, FischCalibration
     if not isinstance(regions_raw, dict):
         raise ValueError("regions must be an object")
     regions = RegionSet(**{name: _region_from_dict(regions_raw.get(name))
-                           for name in ("cast", "shake", "bite", "reel", "progress", "catch")})
+                           for name in ("cast", "shake", "bite", "reel", "progress", "catch", "rod_identity")})
     profile = FischCalibration(
         rod_name=data["rod_name"], shake_required=data.get("shake_required", True),
         minigame_type=data.get("minigame_type", "standard"),
