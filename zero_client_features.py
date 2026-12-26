@@ -5,7 +5,7 @@ import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-AUTOMATION_NAMES = ("auto_fishing", "perfect_cast", "auto_shake", "auto_reel", "auto_aquarium", "auto_totems", "auto_potions", "auto_appraiser", "auto_treasure_appraiser", "weather_assist", "discord_catch_alerts", "rare_catch_alerts", "hourly_reports", "disconnect_alerts", "auto_reconnect")
+AUTOMATION_NAMES = ("auto_fishing", "perfect_cast", "auto_shake", "auto_reel", "aquarium_reminder", "auto_aquarium", "auto_totems", "auto_potions", "auto_appraiser", "auto_treasure_appraiser", "weather_assist", "discord_catch_alerts", "rare_catch_alerts", "hourly_reports", "disconnect_alerts", "auto_reconnect")
 
 
 @dataclass
@@ -14,6 +14,7 @@ class AutomationPreferences:
     auto_reel: bool = False
     perfect_cast: bool = False
     auto_shake: bool = False
+    aquarium_reminder: bool = False
     auto_aquarium: bool = False
     auto_totems: bool = False
     auto_potions: bool = False
