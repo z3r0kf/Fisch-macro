@@ -100,17 +100,22 @@ class ReelController:
 
 class ShakePromptController:
     """Click each stable, distinct shake prompt once using its detected bounds."""
-    def __init__(self, inputs: SafeInputController, *, stable_frames: int = 2):
+    def __init__(self, inputs: SafeInputController, *, stable_frames: int = 2,
+                 minimum_confidence: float = 0.94):
         if not 1 <= stable_frames <= 30:
             raise ValueError("stable_frames must be between 1 and 30")
+        if not 0.5 <= minimum_confidence <= 1.0:
+            raise ValueError("minimum_confidence must be between 0.5 and 1")
         self.inputs = inputs
         self.stable_frames = stable_frames
+        self.minimum_confidence = minimum_confidence
         self._candidate_bounds: tuple[int, int, int, int] | None = None
         self._candidate_frames = 0
         self._last_clicked_bounds: tuple[int, int, int, int] | None = None
 
     def update(self, detection: ShakePromptDetection) -> bool:
-        if not detection.detected or detection.bounds is None:
+        if (not detection.detected or detection.bounds is None
+                or detection.confidence < self.minimum_confidence):
             self.reset(clear_last=True)
             return False
         if detection.bounds != self._candidate_bounds:
