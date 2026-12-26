@@ -91,7 +91,7 @@ class CalibratedDetectorTests(unittest.TestCase):
         frame.paste(template, (57, 43))
         result = detect_visual_template(
             frame, NormalizedRegion(0, 0, 1, 1), template,
-            minimum_confidence=.99, stride=3,
+            minimum_confidence=.99, stride=6,
         )
         self.assertTrue(result.detected, result.reason)
         self.assertEqual(result.bounds, (57, 43, 89, 67))
