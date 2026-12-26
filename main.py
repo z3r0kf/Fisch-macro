@@ -14,6 +14,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk, simpledialog
 from zero_client_core import SettingsStore, SessionStats, GameRegistry, ExtensionManager, THEMES, create_logger, check_latest_release
 from zero_client_ui_enhancements import ZeroClientEnhancements
+from zero_client_features import Keybinds
 
 # Ask Windows for physical-pixel coordinates before creating Tk or MSS objects.
 if __import__("sys").platform == "win32":
@@ -429,13 +430,17 @@ class ZeroClient(ZeroClientEnhancements):
         if not key:
             messagebox.showerror("Emergency stop", "Enter a key name such as F7 or ESC.")
             return
-        reserved = {"F6", self.keybinds.pause_all,
-                    self.keybinds.toggle_auto_fishing,
-                    self.keybinds.toggle_auto_reel,
-                    self.keybinds.toggle_perfect_cast}
-        if key in {value.upper() for value in reserved}:
-            messagebox.showerror("Emergency stop",
-                f"{key} is already reserved for another action. Choose a different key (F7 is the default).")
+        updated = Keybinds(
+            start_stop=self.keybinds.start_stop,
+            emergency_stop=key,
+            pause_all=self.keybinds.pause_all,
+            toggle_auto_fishing=self.keybinds.toggle_auto_fishing,
+            toggle_auto_reel=self.keybinds.toggle_auto_reel,
+            toggle_perfect_cast=self.keybinds.toggle_perfect_cast)
+        try:
+            updated.validate()
+        except ValueError as exc:
+            messagebox.showerror("Emergency stop", str(exc))
             return
         if keyboard is None:
             messagebox.showwarning("Emergency stop", "The keyboard package is unavailable.")
@@ -443,9 +448,11 @@ class ZeroClient(ZeroClientEnhancements):
         try:
             if self.hotkey is not None:
                 keyboard.remove_hotkey(self.hotkey)
-            self.hotkey = keyboard.add_hotkey(key, lambda: self.root.after(0, self._stop))
+            self.keybinds = updated
+            self.feature_store.save(self.automation_prefs, self.keybinds)
             self.settings_store.update(emergency_hotkey=key)
             self.settings.emergency_hotkey = key
+            self._register_hotkey()
             self.status.configure(text=f"Emergency stop set to {key}.")
         except Exception as exc:
             messagebox.showerror("Emergency stop", str(exc))
@@ -478,14 +485,23 @@ class ZeroClient(ZeroClientEnhancements):
     def _register_hotkey(self) -> None:
         if keyboard is None:
             return
+        for binding in (self.hotkey, self.start_hotkey, *self.feature_hotkeys):
+            if binding is not None:
+                try:
+                    keyboard.remove_hotkey(binding)
+                except Exception:
+                    pass
+        self.hotkey = None
+        self.start_hotkey = None
+        self.feature_hotkeys = []
         try:
             self.hotkey = keyboard.add_hotkey(
-                self.settings.emergency_hotkey, lambda: self.root.after(0, self._stop))
+                self.keybinds.emergency_stop, lambda: self.root.after(0, self._stop))
         except Exception:
             self.status.configure(text="Emergency hotkey unavailable · use STOP on screen")
         try:
             self.start_hotkey = keyboard.add_hotkey(
-                "F6", lambda: self.root.after(0, self._toggle))
+                self.keybinds.start_stop, lambda: self.root.after(0, self._toggle))
         except Exception:
             self.status.configure(text="F6 unavailable · use START / STOP on screen")
         bindings = (
@@ -497,7 +513,7 @@ class ZeroClient(ZeroClientEnhancements):
             (self.keybinds.toggle_perfect_cast,
              lambda: self._toggle_automation_from_hotkey("perfect_cast")),
         )
-        reserved = {"F6", self.settings.emergency_hotkey.upper()}
+        reserved = {self.keybinds.start_stop.upper(), self.keybinds.emergency_stop.upper()}
         for key, callback in bindings:
             if key.upper() in reserved:
                 self.status.configure(text=key + " conflicts with a reserved hotkey and was not registered")
