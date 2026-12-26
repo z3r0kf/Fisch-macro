@@ -45,6 +45,17 @@ class TemplateAnalyzerTests(unittest.TestCase):
             self.assertFalse(missing_template.detection.detected)
             self.assertIn("template", missing_template.detection.reason)
 
+    def test_capture_size_mismatch_requires_recalibration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = FischTemplateStore(Path(directory))
+            calibration = FischCalibration(
+                "Test Rod", regions=RegionSet(shake=NormalizedRegion(0, 0, 1, 1)),
+                capture_size=(100, 80))
+            analyzer = FischTemplateAnalyzer(calibration, store)
+            signal = analyzer.detect(Image.new("RGB", (200, 160)), "shake")
+            self.assertFalse(signal.detection.detected)
+            self.assertIn("dimensions changed", signal.detection.reason)
+
     def test_detect_many_returns_per_stage_results(self):
         with tempfile.TemporaryDirectory() as directory:
             store = FischTemplateStore(Path(directory))
