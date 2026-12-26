@@ -167,6 +167,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         ttk.Button(head, text="×", width=3, command=self._hide_drawer).pack(side="right")
         self._build_drawer_automation_controls()
         self._build_drawer_rod_profiles()
+        if self.automation_prefs.aquarium_reminder:
+            self.root.after(1000, lambda: self._set_aquarium_reminder(True))
         tk.Label(self.drawer, text="KEYBINDS", bg="#171321", fg="#b58cff",
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(4, 8))
         self.hotkey_var.set(self.keybinds.emergency_stop)
