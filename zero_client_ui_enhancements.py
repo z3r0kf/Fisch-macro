@@ -674,9 +674,25 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             raise RuntimeError("Pause All is active. Disable it before starting Auto Fishing.")
         if not self.running or self.last_frame is None or self.region is None:
             raise RuntimeError("Start the screen monitor first (F6) and wait for a live frame.")
-        profile = next(
-            (item for item in self.rod_profiles
-             if item.name == self.active_rod_profile_name), None)
+        # Prefer a confident screen-template rod match; otherwise retain the user's
+        # saved manual selection. Ambiguous/missing templates never guess.
+        from rod_profiles import identify_rod_profile
+        rod_match = identify_rod_profile(
+            self.last_frame, self.rod_profiles,
+            self.calibration_store, self.template_store)
+        if rod_match.status == "identified":
+            profile = rod_match.profile
+            if profile.name != self.active_rod_profile_name:
+                self.active_rod_profile_name = profile.name
+                if hasattr(self, "active_rod_profile_var"):
+                    self.active_rod_profile_var.set(profile.name)
+                self.rod_profile_selection_path.parent.mkdir(parents=True, exist_ok=True)
+                self.rod_profile_selection_path.write_text(profile.name, encoding="utf-8")
+                self._refresh_rod_profiles_summary()
+        else:
+            profile = next(
+                (item for item in self.rod_profiles
+                 if item.name == self.active_rod_profile_name), None)
         if profile is None:
             raise RuntimeError("The selected rod profile no longer exists.")
         calibration = self._get_or_create_calibration()
@@ -697,7 +713,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             )
             confirmed = messagebox.askyesno(
                 "Start Auto Fishing?",
-                "Before starting, equip the rod matching the active profile and aim at open water.\n\n"
+                "Before starting, equip the rod matching the active profile and aim at open water.\n"
+                + (f"Screen-based rod identification selected {profile.name} (confidence {rod_match.confidence:.2f}).\n\n"
+                   if rod_match.status == "identified"
+                   else f"Rod auto-identification: {rod_match.status} — {rod_match.reason}\nManual fallback selected: {profile.name}. Confirm the rod is correct.\n\n")
                 "Zero Client uses visible-screen detection and ordinary mouse/keyboard input. "
                 "Use automation only if allowed by Fisch/Roblox rules; macros can carry account risk. "
                 "For best coordinate accuracy, use 100% Windows display scaling on the Roblox monitor. "
