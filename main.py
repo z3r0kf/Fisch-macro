@@ -533,12 +533,12 @@ class ZeroClient(ZeroClientEnhancements):
         self.feature_hotkeys = []
         try:
             self.hotkey = keyboard.add_hotkey(
-                self.keybinds.emergency_stop, lambda: self.root.after(0, self._stop))
+                self.keybinds.emergency_stop, lambda: self.root.after(0, self._stop), suppress=True)
         except Exception:
             self.status.configure(text="Emergency hotkey unavailable · use STOP on screen")
         try:
             self.start_hotkey = keyboard.add_hotkey(
-                self.keybinds.start_stop, lambda: self.root.after(0, self._toggle_automation_master))
+                self.keybinds.start_stop, lambda: self.root.after(0, self._toggle_automation_master), suppress=True)
         except Exception:
             self.status.configure(text="F6 unavailable · use START / STOP on screen")
         bindings = (
@@ -557,7 +557,7 @@ class ZeroClient(ZeroClientEnhancements):
                 continue
             try:
                 self.feature_hotkeys.append(keyboard.add_hotkey(
-                    key, lambda action=callback: self.root.after(0, action)))
+                    key, lambda action=callback: self.root.after(0, action), suppress=True))
             except Exception:
                 self.status.configure(text=key + " unavailable · use the on-screen preference toggle")
 
