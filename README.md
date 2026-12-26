@@ -21,6 +21,7 @@
 - Rotating diagnostic log with an **OPEN LOG** shortcut.
 - Local extension discovery (extensions are not executed automatically).
 - Versioned per-rod calibration profile storage with normalized screen regions and confidence thresholds.
+- Optional screen-based rod identification from user-captured hotbar templates, with confidence/margin checks, ambiguity rejection and automatic fallback to the saved manual profile.
 - Disarmed-by-default input safety adapter with foreground checks, independent heartbeat watchdog, bounded holds and release cleanup.
 - Unit-tested cast-charge, shake-prompt click and reel hold/release controllers built on the safe input adapter.
 - Interactive per-rod screen-region selection, visual-template capture and HSV colour sampling from live frames in Rod Profiles.
