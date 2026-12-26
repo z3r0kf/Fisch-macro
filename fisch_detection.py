@@ -222,9 +222,12 @@ def detect_visual_template(
         return TemplateDetection(False, None, 0.0, "template is empty")
     if tw > sw or th > sh:
         return TemplateDetection(False, None, 0.0, "template is larger than search region")
+    if ImageStat.Stat(needle).stddev[0] < 2.0:
+        return TemplateDetection(False, None, 0.0, "template has too little visual detail")
 
     best_error = float("inf")
     best_xy = (0, 0)
+    top_candidates: list[tuple[float, int, int]] = []
 
     def score_at(x: int, y: int) -> float:
         candidate = search.crop((x, y, x + tw, y + th))
@@ -242,6 +245,10 @@ def detect_visual_template(
             error = score_at(x, y)
             if error < best_error:
                 best_error, best_xy = error, (x, y)
+            top_candidates.append((error, x, y))
+            if len(top_candidates) > 12:
+                top_candidates.sort(key=lambda item: item[0])
+                del top_candidates[12:]
 
     # Refine every pixel in the local stride-sized neighbourhood. The final
     # position is pixel-accurate without scanning every possible screen pixel.
@@ -256,6 +263,18 @@ def detect_visual_template(
             if error < best_error:
                 best_error, best_xy = error, (x, y)
 
+    # Two similarly good matches at distinct screen positions are ambiguous;
+    # never guess which prompt/control the user intended.
+    top_candidates.sort(key=lambda item: item[0])
+    second_match = next(
+        (item for item in top_candidates
+         if abs(item[1] - best_xy[0]) >= max(2, tw // 2)
+         or abs(item[2] - best_xy[1]) >= max(2, th // 2)),
+        None,
+    )
+    if second_match is not None and second_match[0] - best_error < 0.01:
+        return TemplateDetection(False, None, max(0.0, 1.0 - best_error),
+                                 "multiple similarly strong template matches are ambiguous")
     confidence = max(0.0, min(1.0, 1.0 - best_error))
     if confidence < minimum_confidence:
         return TemplateDetection(False, None, confidence, "template not confidently matched")
