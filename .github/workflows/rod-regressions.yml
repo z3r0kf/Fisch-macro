@@ -1,0 +1,31 @@
+name: Rod mechanics regression tests
+
+on:
+  push:
+    branches:
+      - rebuild/zero-client-desktop
+  pull_request:
+    branches:
+      - rebuild/zero-client-desktop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rod-regressions:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install application dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Run rod catalogue, passive and profile tests
+        run: python -m unittest discover -s tests -p "test_rod*.py" -v
+      - name: Run fishing engine integration tests
+        run: python -m unittest discover -s tests -p "test_fisch_automation_engine.py" -v
