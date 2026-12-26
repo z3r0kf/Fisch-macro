@@ -12,9 +12,10 @@ from zero_client_ai import AIKeyStore, OpenAIAssistant, AIConfigurationError, AI
 from zero_client_core import THEMES
 from zero_client_features import AutomationPreferences, FeatureSettingsStore, Keybinds
 from rod_profiles import RodProfile, RodProfileStore
+from zero_client_calibration_ui import CalibrationToolsMixin
 
 
-class ZeroClientEnhancements:
+class ZeroClientEnhancements(CalibrationToolsMixin):
     def _build_enhancements(self):
         self.ai_key_store = AIKeyStore()
         self.ai_assistant = OpenAIAssistant(self.ai_key_store)
@@ -100,6 +101,7 @@ class ZeroClientEnhancements:
         ttk.Button(self.rod_profiles_page, text="MANAGE ROD PROFILES",
                    command=self._open_rod_profiles_manager).pack(anchor="w")
         self._refresh_rod_profiles_summary()
+        self._build_calibration_tools()
 
         self.drawer_open = False
         self.drawer = tk.Frame(self.root, bg="#171321", highlightthickness=1,
