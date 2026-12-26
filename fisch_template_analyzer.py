@@ -23,7 +23,7 @@ class FischSignal:
 class FischTemplateAnalyzer:
     """Run only templates and ROIs explicitly saved for the selected rod profile."""
     def __init__(self, calibration: FischCalibration,
-                 templates: FischTemplateStore, *, stride: int = 6):
+                 templates: FischTemplateStore, *, stride: int = 24):
         if stride < 1 or stride > 32:
             raise ValueError("stride must be between 1 and 32")
         self.calibration = calibration
