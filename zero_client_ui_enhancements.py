@@ -54,8 +54,10 @@ class ZeroClientEnhancements:
         ):
             card = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=13)
             card.pack(fill="x", pady=(0, 9))
-            variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
-            self.automation_vars[key] = variable
+            variable = self.automation_vars.get(key)
+            if variable is None:
+                variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
+                self.automation_vars[key] = variable
             ttk.Checkbutton(card, text=name, variable=variable,
                 command=lambda feature=key: self._save_automation_preference(feature)).pack(anchor="w")
             tk.Label(card, text=detail, bg="#171321", fg="#9ba8b8",
