@@ -70,6 +70,7 @@ ExoPanda's own public FAQ describes screen-based image/color/AI recognition and 
 - `fisch_templates.py`: validated local-only visual template storage per rod and stage.
 - `fisch_detection.py`: coarse-to-fine template matching with pixel-level local refinement, low-detail rejection and ambiguous-match rejection.
 - `fisch_template_analyzer.py`: profile-driven loading of each rod's saved template and calibrated search region for cast, shake, bite, reel, progress and catch signals; it reports detections but does not issue inputs.
+- `fisch_frame_analyzer.py`: one-frame aggregator for cast, shake, bite, minigame, reel geometry, progress and catch. If capture dimensions differ from calibration, every signal fails closed.
 - `fisch_minigames.py`: explicit standard/custom handler registry; a custom rod with no registered handler is rejected rather than being sent through the standard reel controller.
 - `zero_client_input.py`: disarmed-by-default input adapter, Roblox foreground check, independent heartbeat watchdog, bounded holds, focus-loss disarm, guarded screen-coordinate clicks and retryable release-all cleanup (including uncertain/partial backend presses). It supports negative virtual-desktop coordinates for secondary monitors.
 - `fisch_control.py`: independently tested cast-charge, stable shake-prompt click and reel controllers. Shake clicks require repeated high-confidence detections at the same location and account for the capture region's screen origin. These controls are not yet connected to the live fishing UI/state loop.
