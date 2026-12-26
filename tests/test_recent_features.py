@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from zero_client_features import AutomationPreferences, FeatureSettingsStore, Keybinds
 from zero_client_ai import AIConfigurationError, AIKeyStore, OpenAIAssistant
+import zero_client_core as core
 
 
 class FeaturePreferenceTests(unittest.TestCase):
@@ -64,6 +65,25 @@ class FakeKeyring:
         return self.value
     def delete_password(self, service, account):
         self.value = None
+
+
+class EmergencyHotkeyMigrationTests(unittest.TestCase):
+    def test_new_default_is_f7(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder)
+            with patch.object(core, "APP_DIR", app), patch.object(core, "PROFILE_DIR", app / "profiles"), patch.object(core, "CONFIG_FILE", app / "settings.json"):
+                self.assertEqual(core.SettingsStore().get_settings().emergency_hotkey, "F7")
+
+    def test_legacy_f6_emergency_setting_migrates_to_f7(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder)
+            app.mkdir(exist_ok=True)
+            config = app / "settings.json"
+            config.write_text(json.dumps({"emergency_hotkey": "F6"}), encoding="utf-8")
+            with patch.object(core, "APP_DIR", app), patch.object(core, "PROFILE_DIR", app / "profiles"), patch.object(core, "CONFIG_FILE", config):
+                settings = core.SettingsStore().get_settings()
+                self.assertEqual(settings.emergency_hotkey, "F7")
+                self.assertEqual(json.loads(config.read_text(encoding="utf-8"))["emergency_hotkey"], "F7")
 
 
 class AssistantTests(unittest.TestCase):
