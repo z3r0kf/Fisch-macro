@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from zero_client_features import AUTOMATION_NAMES
 from fisch_automation_safety import (
     CostProtectionSettings, CostProtectionStore, FeatureBudget,
     PROTECTED_FEATURES, TransactionStatus,
@@ -10,6 +11,9 @@ from fisch_automation_safety import (
 
 
 class CostProtectionTests(unittest.TestCase):
+    def test_protected_feature_ids_match_saved_automation_preferences(self):
+        self.assertTrue(set(PROTECTED_FEATURES).issubset(set(AUTOMATION_NAMES)))
+
     def test_every_protected_automation_defaults_off_and_confirmation_gated(self):
         settings = CostProtectionSettings()
         self.assertEqual(set(settings.budgets), set(PROTECTED_FEATURES))
