@@ -228,6 +228,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.rod_profile_selection_path.parent.mkdir(parents=True, exist_ok=True)
             self.rod_profile_selection_path.write_text(selected, encoding="utf-8")
             self._refresh_rod_profiles_summary()
+            self._refresh_calibration_status()
 
     def _refresh_rod_profiles_summary(self):
         if not hasattr(self, "rod_profiles_summary"):
