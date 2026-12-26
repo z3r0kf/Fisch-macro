@@ -102,3 +102,70 @@ class RodProfileStore:
         temp = self.path.with_suffix(self.path.suffix + ".tmp")
         temp.write_text(json.dumps([asdict(p) for p in profiles], indent=2), encoding="utf-8")
         temp.replace(self.path)
+
+
+@dataclass(frozen=True)
+class RodIdentification:
+    status: str
+    profile: RodProfile | None
+    confidence: float
+    reason: str
+
+
+def identify_rod_profile(
+    frame,
+    profiles: list[RodProfile],
+    calibration_store,
+    template_store,
+    *,
+    minimum_confidence: float = 0.94,
+    minimum_margin: float = 0.04,
+) -> RodIdentification:
+    """Identify a rod from user-captured screen templates; never guesses on ambiguity.
+
+    Each profile needs a calibrated `rod_identity` region and a matching
+    `rod_identity` image template. Missing samples are skipped so the caller
+    can retain its manual profile as a fallback.
+    """
+    from fisch_detection import detect_visual_template
+
+    if not 0.5 <= minimum_confidence <= 1.0 or not 0.0 <= minimum_margin <= 0.5:
+        raise ValueError("invalid rod identification confidence settings")
+    if not hasattr(frame, "size") or len(frame.size) != 2:
+        return RodIdentification("unknown", None, 0.0, "No valid screen frame was supplied.")
+    candidates = []
+    missing = []
+    for profile in profiles:
+        try:
+            calibration, _detectors = calibration_store.load(profile.name)
+            region = calibration.regions.rod_identity
+            if region is None or calibration.capture_size != frame.size:
+                missing.append(profile.name)
+                continue
+            template = template_store.load(profile.name, "rod_identity")
+            detection = detect_visual_template(
+                frame, region, template,
+                minimum_confidence=minimum_confidence, stride=8,
+            )
+            if detection.detected:
+                candidates.append((detection.confidence, profile))
+        except (OSError, ValueError, KeyError):
+            missing.append(profile.name)
+    if not candidates:
+        detail = "No rod identity template matched confidently."
+        if missing:
+            detail += " Capture an identity sample for: " + ", ".join(missing[:5]) + "."
+        return RodIdentification("unknown", None, 0.0, detail)
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    best_confidence, best_profile = candidates[0]
+    if len(candidates) > 1:
+        margin = best_confidence - candidates[1][0]
+        if margin < minimum_margin:
+            return RodIdentification(
+                "ambiguous", None, best_confidence,
+                "Multiple rod profiles matched too closely; keep the manual selection.",
+            )
+    return RodIdentification(
+        "identified", best_profile, best_confidence,
+        f"Matched {best_profile.name} from its saved screen template.",
+    )
