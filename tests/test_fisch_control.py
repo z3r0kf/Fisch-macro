@@ -44,8 +44,10 @@ class ControlTests(unittest.TestCase):
         second = ShakePromptDetection(True, (50, 60, 70, 80), .99, "match")
         absent = ShakePromptDetection(False, None, .1, "missing")
         self.assertTrue(shake.update(first))
+        self.assertFalse(shake.update(second))
         self.assertTrue(shake.update(second))
         self.assertFalse(shake.update(absent))
+        self.assertFalse(shake.update(first))
         self.assertTrue(shake.update(first))
         self.assertEqual(self.backend.events, [
             ("click_at", 20, 30), ("click_at", 60, 70), ("click_at", 20, 30)
