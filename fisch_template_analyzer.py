@@ -1,0 +1,58 @@
+"""Profile-driven template signal analyzer for user-calibrated Fisch UI states."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal
+
+from PIL import Image
+
+from fisch_calibration import FischCalibration
+from fisch_detection import TemplateDetection, detect_visual_template
+from fisch_templates import FischTemplateStore
+
+SignalStage = Literal["cast", "shake", "bite", "reel", "progress", "catch"]
+_STAGES = {"cast", "shake", "bite", "reel", "progress", "catch"}
+
+
+@dataclass(frozen=True)
+class FischSignal:
+    stage: str
+    detection: TemplateDetection
+
+
+class FischTemplateAnalyzer:
+    """Run only templates and ROIs explicitly saved for the selected rod profile."""
+    def __init__(self, calibration: FischCalibration,
+                 templates: FischTemplateStore, *, stride: int = 3):
+        if stride < 1 or stride > 16:
+            raise ValueError("stride must be between 1 and 16")
+        self.calibration = calibration
+        self.templates = templates
+        self.stride = stride
+
+    def detect(self, frame: Image.Image, stage: SignalStage) -> FischSignal:
+        if not isinstance(stage, str) or stage not in _STAGES:
+            raise ValueError("unsupported Fisch signal stage")
+        region = getattr(self.calibration.regions, stage)
+        if region is None:
+            return FischSignal(stage, TemplateDetection(
+                False, None, 0.0, f"{stage} region has not been calibrated"))
+        try:
+            template = self.templates.load(self.calibration.rod_name, stage)
+        except FileNotFoundError:
+            return FischSignal(stage, TemplateDetection(
+                False, None, 0.0, f"{stage} template has not been captured"))
+        threshold = getattr(self.calibration.thresholds, f"{stage}_confidence")
+        result = detect_visual_template(
+            frame, region, template,
+            minimum_confidence=threshold, stride=self.stride,
+        )
+        return FischSignal(stage, result)
+
+    def detect_many(self, frame: Image.Image, stages: tuple[SignalStage, ...]) -> dict[str, FischSignal]:
+        results = {}
+        for stage in stages:
+            if stage in results:
+                continue
+            results[stage] = self.detect(frame, stage)
+        return results
