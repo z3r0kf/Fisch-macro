@@ -233,8 +233,80 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.rod_profiles_summary.pack(anchor="w", fill="x", pady=(0, 12))
         ttk.Button(self.rod_profiles_page, text="MANAGE ROD PROFILES",
                    command=self._open_rod_profiles_manager).pack(anchor="w")
+
         self._refresh_rod_profiles_summary()
+        self._build_automation_detail_pages()
         self._build_calibration_tools()
+
+    def _build_automation_detail_pages(self):
+        """Create dedicated automation pages; unfinished actions remain disabled."""
+        pages = (
+            ("Auto Fishing", "Fishing workflow, rod-specific handling and live safety status.", (
+                ("auto_fishing", "Auto Fishing", "Runs the calibrated standard-rod workflow. Requires a matching rod profile, saved screen calibration, visible templates and Roblox foreground focus.", True),
+                ("auto_shake", "Auto Shake", "Detects and clicks stable, high-confidence shake prompts during the standard fishing workflow.", True),
+                ("auto_reel", "Auto Reel", "Controls the standard reel minigame using calibrated visible-screen detections.", True),
+                ("perfect_cast", "Perfect Cast", "Releases the cast at the calibrated green target. Calibration must be repeated if the capture dimensions change.", True),
+            )),
+            ("Auto Aquarium", "Personal Aquarium scheduling and inventory-safe feeding.", (
+                ("aquarium_reminder", "Hourly Aquarium Reminder", "A local reminder only. It does not send game input or claim rewards.", True),
+                ("auto_aquarium", "Auto Aquarium", "Locked until visible inventory, food selection, purchase/consumption confirmation and safe stop are implemented and live-tested.", False),
+            )),
+            ("Auto Totems", "Schedule totems against visible weather and day/night state.", (
+                ("auto_totems", "Auto Totems", "Locked until visible state recognition, selected-totem allowlists, inventory confirmation and per-action budgets are implemented and tested.", False),
+            )),
+            ("Auto Potions", "Manage potion use with explicit item allowlists and limits.", (
+                ("auto_potions", "Auto Potions", "Locked until inventory recognition, potion selection, duration checks and item-consumption safeguards are implemented and tested.", False),
+            )),
+            ("Appraisal", "Fish and treasure appraisal are separate, cost-bearing workflows.", (
+                ("auto_appraiser", "Fish Appraisal", "Locked until target recognition and visible outcome verification are reliable. Every attempt must pass its own budget and confirmation checks.", False),
+                ("auto_treasure_appraiser", "Treasure Appraisal", "Locked until visible multiplier recognition and confirmed spend tracking are implemented and tested.", False),
+            )),
+            ("Weather & Session", "Visible weather assistance, disconnect alerts and recovery.", (
+                ("weather_assist", "Weather Assistance", "Locked until weather recognition is stable across supported UI layouts.", False),
+                ("disconnect_alerts", "Disconnect Alerts", "Locked until disconnect and reconnect screens are reliably distinguished from loading and ordinary UI.", False),
+                ("auto_reconnect", "Auto Reconnect", "Locked until bounded retries, backoff, foreground checks and manual cancellation are implemented and tested.", False),
+            )),
+            ("Discord & Reports", "Optional notifications and periodic summaries.", (
+                ("discord_catch_alerts", "Catch Alerts", "Locked until a secure Discord webhook/bot connection, privacy controls and delivery tests exist.", False),
+                ("rare_catch_alerts", "Rare Catch Alerts", "Locked until catch identity and rarity can be verified from visible game output.", False),
+                ("hourly_reports", "Hourly Reports", "Locked until verified session events and notification delivery are implemented.", False),
+            )),
+        )
+        self.automation_detail_pages = {}
+        for title, subtitle, entries in pages:
+            page = tk.Frame(self.pages, bg="#0b0a12")
+            self.pages.add(page, text=title)
+            self.automation_detail_pages[title] = page
+            self._page_heading(page, title, subtitle)
+            for key, label, detail, available in entries:
+                card = tk.Frame(page, bg="#171321", padx=17, pady=15)
+                card.pack(fill="x", pady=(0, 10))
+                variable = self.automation_vars.get(key)
+                if variable is None:
+                    variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
+                    self.automation_vars[key] = variable
+                control = ttk.Checkbutton(
+                    card, text=label, variable=variable,
+                    command=lambda feature=key: self._save_automation_preference(feature))
+                control.pack(anchor="w")
+                if not available:
+                    control.configure(state="disabled")
+                tk.Label(card, text=detail, bg="#171321", fg="#9ba8b8",
+                         font=("Segoe UI", 9), wraplength=650,
+                         justify="left").pack(anchor="w", pady=(7, 8))
+                status = ("CONNECTED · EXPERIMENTAL" if key == "auto_fishing" else
+                          "CONNECTED" if available else "LOCKED · IMPLEMENTATION REQUIRED")
+                colour = "#f2c66d" if not available or key == "auto_fishing" else "#50d890"
+                tk.Label(card, text=status, bg="#171321", fg=colour,
+                         font=("Segoe UI", 8, "bold")).pack(anchor="e")
+            ttk.Button(page, text="BACK TO AUTOMATIONS",
+                       command=lambda p=self.automations_container: self.pages.select(p)).pack(anchor="w", pady=(4, 0))
+            if hasattr(self, "sidebar"):
+                ttk.Button(
+                    self.sidebar, text=title.upper(), style="Nav.TButton",
+                    command=lambda p=page: self.pages.select(p),
+                ).pack(fill="x", padx=10, pady=2)
+
 
         self.drawer_open = False
         self.drawer = tk.Frame(self.root, bg="#171321", highlightthickness=1,
