@@ -1,6 +1,6 @@
 # Zero Client
 
-**Zero Client** is a Windows desktop screen-monitoring companion for Roblox Fisch, branded with a smiling sunglasses-monkey mascot and a purple-to-black visual identity.
+**Zero Client** is an experimental Windows screen-based automation client for Roblox Fisch, branded with a smiling sunglasses-monkey mascot and a purple-to-black visual identity.
 
 ## Current features
 - Seven navigation areas: Dashboard, Automations, Capture, Settings, Statistics, Logs and Rod profiles.
@@ -56,13 +56,13 @@ See `docs/ROADMAP.md`, `docs/FISCH-FISHING-MODE.md` and `docs/EXOPANDA-FISCH-RES
 ## Accuracy and limitations
 The assistant requires the user's own OpenAI API key. API usage can incur separate charges; a ChatGPT subscription does not include API credits. AI can be skipped without affecting the rest of the client. Web search uses OpenAI's hosted Responses API tool.
 
-Auto Fishing is connected to the guarded standard-rod orchestration engine and can send ordinary mouse/keyboard input after the user completes per-rod calibration and confirms the start prompt. The engine has unit-tested cast, shake, bite, minigame, reel, catch-confirmation, timeout, recovery and emergency-stop paths. However, no real Fisch capture set has been supplied or validated in this repository, so detection accuracy and end-to-end catch reliability are not established. Do not treat a green calibration checklist as proof of accuracy: use the read-only frame test and verify every stage carefully before enabling automation. Auto Reel and Perfect Cast remain separate saved preferences rather than independent engines. The Discord connection, Zero Client account, community URL and support portal are placeholders.
+Auto Fishing is connected to the guarded standard-rod orchestration engine and can send ordinary mouse/keyboard input after the user completes per-rod calibration and confirms the start prompt. The engine has unit-tested cast, shake, bite, minigame, reel, catch-confirmation, timeout, recovery and emergency-stop paths. However, no real Fisch capture set has been supplied or validated in this repository, so detection accuracy and end-to-end catch reliability are not established. Do not treat a green calibration checklist as proof of accuracy: use the read-only frame test and verify every stage carefully before enabling automation. Auto Shake, Auto Reel and Perfect Cast are live engine settings, not separate engines. The Discord connection, Zero Client account, community URL and support portal are placeholders.
 
 The mascot is now an original smiling monkey wearing purple sunglasses, drawn in the app's purple/black palette. It is a fresh interpretation of the requested style, not a copy of the unavailable reference image.
 
 The pixel-change meter measures visual differences between successive frames. It does not identify a fish, detect a shake prompt, interpret the reeling bar, or determine whether a catch succeeded. This is an in-progress screen-based automation client, not a release-validated fishing bot. The standard-rod engine can send input, but real-game calibration, replay-based false-positive/false-negative evaluation, and repeated end-to-end Windows trials remain outstanding. Custom rod minigames and the optional aquarium/totem/appraisal systems are not implemented.
 
-Fisch-specific recognition must be built and validated against real captures from the current game UI before it can be described as accurate. No stealth, anti-cheat evasion, or techniques intended to disguise automation are included. Follow Roblox and Fisch rules.
+Fisch-specific recognition and the standard-rod orchestration engine are implemented, but must be validated against real captures from the current game UI before they can be described as accurate. No stealth, anti-cheat evasion, or techniques intended to disguise automation are included. Follow Roblox and Fisch rules.
 
 ## Troubleshooting
 - Blank/incorrect preview: click FULL MONITOR, check monitor number, and confirm the game is visible.
