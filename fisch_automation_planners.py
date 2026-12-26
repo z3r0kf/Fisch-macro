@@ -77,8 +77,10 @@ def choose_totem(
     inventory: set[str],
 ) -> PlanDecision:
     """Choose the first enabled totem whose visible conditions and limits match."""
-    if weather is None or period is None:
+    if not isinstance(weather, str) or not isinstance(period, str):
         return PlanDecision(PlanStatus.UNKNOWN, "Weather or day/night state is unknown.")
+    if not isinstance(inventory, set) or any(not isinstance(item, str) for item in inventory):
+        return PlanDecision(PlanStatus.UNKNOWN, "Inventory contents are unknown.")
     weather_key, period_key = weather.strip().casefold(), period.strip().casefold()
     if not weather_key or not period_key:
         return PlanDecision(PlanStatus.UNKNOWN, "Weather or day/night state is blank.")
