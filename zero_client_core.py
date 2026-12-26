@@ -24,7 +24,7 @@ THEMES = {
 class Settings:
  theme:str="Midnight Purple"
  game:str="Fisch"
- emergency_hotkey:str="F6"
+ emergency_hotkey:str="F7"
  profile:str="Default"
  check_updates_on_start:bool=False
 
