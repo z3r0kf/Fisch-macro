@@ -166,7 +166,7 @@ class ZeroClient(ZeroClientEnhancements):
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=18, pady=(0, 8))
         nav = ttk.Style()
         nav.configure("Nav.TButton", font=("Segoe UI", 9, "bold"),
-                      anchor="w", padding=(13, 11), background="#100d19",
+                      anchor="w", padding=(13, 7), background="#100d19",
                       foreground=MUTED, borderwidth=0)
         nav.map("Nav.TButton", background=[("active", "#282035")],
                 foreground=[("active", TEXT)])
