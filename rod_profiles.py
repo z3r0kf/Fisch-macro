@@ -30,6 +30,19 @@ class RodProfile:
         if self.minigame_type == "custom" and not self.minigame_name.strip():
             raise ValueError("Give the custom minigame a name so it can have its own profile.")
 
+    @property
+    def workflow_steps(self) -> tuple[str, ...]:
+        steps = ["cast"]
+        if self.shake_required:
+            steps.append("shake")
+        steps.extend(("detect_bite", "wait_for_minigame", "minigame", "confirm_catch"))
+        return tuple(steps)
+
+    def create_state_machine(self):
+        """Build the guarded workflow machine using this profile's shake rule."""
+        from fisch_fishing_core import FishingStateMachine
+        return FishingStateMachine(shake_required=self.shake_required)
+
 
 class RodProfileStore:
     """Atomic JSON storage with a safe built-in standard-rod profile."""
