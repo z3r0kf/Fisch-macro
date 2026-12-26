@@ -217,6 +217,9 @@ class FischAutomationEngine:
     def _transition(self, next_state: FishingState, reason: str) -> None:
         previous = self.machine.state
         self.machine.transition(next_state)
+        if previous == FishingState.REELING and next_state != FishingState.REELING:
+            self.rod_runtime.stop()
+            self.passive_snapshot = self.rod_runtime.snapshot
         if next_state == FishingState.CAST_CHARGE:
             self.metrics.casts_started += 1
         elif previous == FishingState.CAST_VERIFY and next_state in {
@@ -291,6 +294,8 @@ class FischAutomationEngine:
         }.get(state)
 
     def _enter_error(self, reason: str) -> None:
+        self.rod_runtime.stop()
+        self.passive_snapshot = self.rod_runtime.snapshot
         try:
             self.cast_controller.cancel()
             self.reel_controller.stop()
