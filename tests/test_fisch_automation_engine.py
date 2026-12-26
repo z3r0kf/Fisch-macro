@@ -1,0 +1,231 @@
+import unittest
+from pathlib import Path
+import tempfile
+
+from PIL import Image
+
+from fisch_automation_engine import FischAutomationEngine, FishingTimeouts
+from fisch_calibration import (
+    DetectorThresholds, FischCalibration, FischCalibrationBundle, RegionSet,
+)
+from fisch_detection import (
+    BarDetection, NormalizedRegion, ProgressDetection, ReelDetection,
+    ShakePromptDetection, TemplateDetection,
+)
+from fisch_fishing_core import BarReading, FishingState, RectangleReading
+from fisch_frame_analyzer import FischFrameSignals
+from fisch_templates import FischTemplateStore
+from fisch_vision import HSVRange
+from rod_profiles import RodProfile
+from zero_client_input import SafeInputController
+
+
+class FakeClock:
+    def __init__(self): self.now = 0.0
+    def __call__(self): return self.now
+    def advance(self, seconds): self.now += seconds
+
+
+class Backend:
+    def __init__(self): self.events = []
+    def press_left(self): self.events.append("press_left")
+    def release_left(self): self.events.append("release_left")
+    def press_space(self): self.events.append("press_space")
+    def release_space(self): self.events.append("release_space")
+    def click_at(self, x, y): self.events.append(("click_at", x, y))
+
+
+class FakeAnalyzer:
+    def __init__(self, sequence): self.sequence = list(sequence)
+    def detect(self, frame):
+        if self.sequence:
+            return self.sequence.pop(0)
+        return empty_signals()
+
+
+def td(detected=False, bounds=None):
+    return TemplateDetection(detected, bounds, .99 if detected else 0.0, "test")
+
+
+def empty_signals():
+    return FischFrameSignals(
+        cast=BarDetection(None, 0.0, "none"),
+        cast_ui=td(),
+        shake=ShakePromptDetection(False, None, 0.0, "none"),
+        bite=td(),
+        minigame=td(),
+        reel=ReelDetection(None, 0.0, "none"),
+        progress=ProgressDetection(None, 0.0, "none"),
+        progress_ui=td(),
+        catch=td(),
+    )
+
+
+def with_signals(**changes):
+    values = dict(
+        cast=BarDetection(None, 0.0, "none"),
+        cast_ui=td(),
+        shake=ShakePromptDetection(False, None, 0.0, "none"),
+        bite=td(),
+        minigame=td(),
+        reel=ReelDetection(None, 0.0, "none"),
+        progress=ProgressDetection(None, 0.0, "none"),
+        progress_ui=td(),
+        catch=td(),
+    )
+    values.update(changes)
+    return FischFrameSignals(**values)
+
+
+class AutomationEngineTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.store = FischTemplateStore(Path(self.temp.name))
+        self.clock = FakeClock()
+        self.backend = Backend()
+        self.inputs = SafeInputController(
+            self.backend, focus_check=lambda: True,
+            max_hold_seconds=.5, clock=self.clock)
+        self.profile = RodProfile("Test Rod", shake_required=True)
+        regions = RegionSet(
+            cast=NormalizedRegion(0, 0, 1, 1),
+            shake=NormalizedRegion(0, 0, 1, 1),
+            bite=NormalizedRegion(0, 0, 1, 1),
+            reel=NormalizedRegion(0, 0, 1, 1),
+            progress=NormalizedRegion(0, 0, 1, 1),
+            catch=NormalizedRegion(0, 0, 1, 1),
+        )
+        self.calibration = FischCalibration(
+            "Test Rod", shake_required=True, regions=regions,
+            thresholds=DetectorThresholds(), capture_size=(100, 80))
+        hsv = HSVRange(0, 255, 0, 0, 255)
+        self.detectors = FischCalibrationBundle(
+            cast_target=hsv, cast_indicator=hsv,
+            reel_rectangle=hsv, reel_target=hsv, progress_fill=hsv)
+        for stage in ("cast", "shake", "bite", "reel", "progress", "catch"):
+            self.store.save("Test Rod", stage, Image.new("RGB", (8, 8), "#ffffff"))
+        self.frame = Image.new("RGB", (100, 80), "#101010")
+
+    def tearDown(self):
+        self.inputs.close()
+        self.temp.cleanup()
+
+    def make_engine(self, sequence, *, profile=None, calibration=None, timeouts=None):
+        return FischAutomationEngine(
+            profile or self.profile,
+            calibration or self.calibration,
+            self.detectors,
+            self.store,
+            self.inputs,
+            analyzer=FakeAnalyzer(sequence),
+            clock=self.clock,
+            timeouts=timeouts or FishingTimeouts(),
+        )
+
+    def test_standard_rod_runs_shake_bite_minigame_reel_and_catch_sequence(self):
+        cast_reading = BarReading(.3, .2, .4, .99)
+        shake = ShakePromptDetection(True, (10, 20, 30, 40), .99, "shake")
+        bite = td(True, (40, 20, 50, 30))
+        minigame = td(True, (10, 10, 90, 70))
+        reel = ReelDetection(RectangleReading(.2, .3, .6, .7, .99), .99, "reel")
+        progress = ProgressDetection(.10, .99, "progress")
+        caught = td(True, (30, 20, 60, 40))
+        sequence = [
+            empty_signals(),  # CHECK_READY -> CAST_CHARGE
+            with_signals(cast=BarDetection(cast_reading, .99, "cast")),  # release
+            empty_signals(), empty_signals(),  # CAST_VERIFY -> SHAKING
+            with_signals(shake=shake), with_signals(shake=shake),  # one shake click
+            with_signals(bite=bite), with_signals(bite=bite),  # confirm bite
+            with_signals(bite=bite),  # DETECTING_BITE -> WAITING
+            with_signals(minigame=minigame), with_signals(minigame=minigame),
+            with_signals(reel=reel, progress=progress),
+            with_signals(reel=reel, progress=progress),
+            with_signals(catch=caught), with_signals(catch=caught),
+            with_signals(catch=caught),
+        ]
+        engine = self.make_engine(sequence)
+        self.assertEqual(engine.start().state, FishingState.CHECK_READY)
+        states = []
+        for _ in sequence:
+            result = engine.process_frame(self.frame)
+            states.append(result.state)
+            if result.state == FishingState.REELING:
+                self.clock.advance(1.2)
+        self.assertIn(FishingState.SHAKING, states)
+        self.assertIn(FishingState.DETECTING_BITE, states)
+        self.assertIn(FishingState.WAITING_FOR_MINIGAME, states)
+        self.assertIn(FishingState.REELING, states)
+        self.assertIn(FishingState.CATCH_CONFIRMATION, states)
+        self.assertEqual(states[-1], FishingState.CHECK_READY)
+        self.assertIn(("click_at", 20, 30), self.backend.events)
+
+    def test_no_shake_profile_skips_shaking_state(self):
+        profile = RodProfile("Test Rod", shake_required=False)
+        calibration = FischCalibration(
+            "Test Rod", shake_required=False,
+            regions=RegionSet(
+                cast=NormalizedRegion(0, 0, 1, 1),
+                bite=NormalizedRegion(0, 0, 1, 1),
+                reel=NormalizedRegion(0, 0, 1, 1),
+                progress=NormalizedRegion(0, 0, 1, 1),
+                catch=NormalizedRegion(0, 0, 1, 1),
+            ), capture_size=(100, 80))
+        for stage in ("cast", "bite", "reel", "progress", "catch"):
+            self.store.save("Test Rod", stage, Image.new("RGB", (8, 8), "#ffffff"))
+        sequence = [
+            empty_signals(),
+            with_signals(cast=BarDetection(BarReading(.3, .2, .4, .99), .99, "cast")),
+            empty_signals(), empty_signals(),
+        ]
+        engine = self.make_engine(sequence, profile=profile, calibration=calibration)
+        engine.start()
+        states = [engine.process_frame(self.frame).state for _ in sequence]
+        self.assertEqual(states[-1], FishingState.DETECTING_BITE)
+        self.assertNotIn(FishingState.SHAKING, states)
+
+    def test_cast_timeout_enters_recovery_then_retries(self):
+        engine = self.make_engine([empty_signals(), empty_signals(), empty_signals()])
+        engine.start()
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.CAST_CHARGE)
+        self.clock.advance(4.1)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
+        self.clock.advance(1.0)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.CHECK_READY)
+
+    def test_emergency_stop_releases_held_input_and_disarms(self):
+        engine = self.make_engine([empty_signals()])
+        engine.start()
+        engine.process_frame(self.frame)
+        self.assertIn("left", self.inputs.held_inputs)
+        result = engine.stop()
+        self.assertEqual(result.state, FishingState.STOPPED)
+        self.assertFalse(self.inputs.armed)
+        self.assertFalse(self.inputs.held_inputs)
+        self.assertEqual(self.backend.events[-1], "release_left")
+
+    def test_analyzer_exception_fails_closed(self):
+        class BrokenAnalyzer:
+            def detect(self, frame): raise RuntimeError("test detector failure")
+        engine = FischAutomationEngine(
+            self.profile, self.calibration, self.detectors, self.store,
+            self.inputs, analyzer=BrokenAnalyzer(), clock=self.clock)
+        engine.start()
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.ERROR)
+        self.assertFalse(self.inputs.armed)
+
+    def test_custom_minigame_profile_is_not_silently_automated(self):
+        profile = RodProfile("Test Rod", minigame_type="custom", minigame_name="Wave")
+        with self.assertRaises(ValueError):
+            self.make_engine([], profile=profile)
+
+    def test_engine_refuses_incomplete_calibration(self):
+        empty_store = FischTemplateStore(Path(self.temp.name) / "empty")
+        with self.assertRaises(ValueError):
+            FischAutomationEngine(
+                self.profile, self.calibration, self.detectors, empty_store,
+                self.inputs, analyzer=FakeAnalyzer([]), clock=self.clock)
+
+
+if __name__ == "__main__":
+    unittest.main()
