@@ -101,14 +101,20 @@ class ReelController:
 class ShakePromptController:
     """Click each stable, distinct shake prompt once using its detected bounds."""
     def __init__(self, inputs: SafeInputController, *, stable_frames: int = 2,
-                 minimum_confidence: float = 0.94):
+                 minimum_confidence: float = 0.94,
+                 screen_origin: tuple[int, int] = (0, 0)):
         if not 1 <= stable_frames <= 30:
             raise ValueError("stable_frames must be between 1 and 30")
         if not 0.5 <= minimum_confidence <= 1.0:
             raise ValueError("minimum_confidence must be between 0.5 and 1")
+        if (len(screen_origin) != 2
+                or any(type(value) is not int or not -32768 <= value <= 32767
+                       for value in screen_origin)):
+            raise ValueError("screen_origin must be a pair of signed screen coordinates")
         self.inputs = inputs
         self.stable_frames = stable_frames
         self.minimum_confidence = minimum_confidence
+        self.screen_origin = screen_origin
         self._candidate_bounds: tuple[int, int, int, int] | None = None
         self._candidate_frames = 0
         self._last_clicked_bounds: tuple[int, int, int, int] | None = None
@@ -130,7 +136,10 @@ class ShakePromptController:
         left, top, right, bottom = detection.bounds
         if right <= left or bottom <= top:
             return False
-        self.inputs.click_at((left + right) // 2, (top + bottom) // 2)
+        self.inputs.click_at(
+            self.screen_origin[0] + (left + right) // 2,
+            self.screen_origin[1] + (top + bottom) // 2,
+        )
         self._last_clicked_bounds = detection.bounds
         return True
 
