@@ -89,7 +89,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.pages.add(self.statistics_page, text="Statistics")
         self.pages.add(self.logs_page, text="Logs")
         self.pages.add(self.rod_profiles_page, text="Rod profiles")
-        self.pages.insert(1, self.automations_page)
+        self.pages.insert(1, self.automations_container)
 
         self._page_heading(self.automations_page, "Automations",
             "Set Auto Shake, Auto Reel and Perfect Cast before starting. F10 and F11 can toggle Auto Reel and Perfect Cast while Roblox stays focused.")
