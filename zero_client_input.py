@@ -186,6 +186,7 @@ class SafeInputController:
         """Call from the control loop; releases a key if its bounded hold elapsed."""
         with self._lock:
             if self._held and not self._armed:
+                self._watchdog_tripped = True
                 self.release_all()
                 return
             if self._held and not self.focus_check():
