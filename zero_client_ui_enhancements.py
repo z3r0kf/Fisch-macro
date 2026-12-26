@@ -297,8 +297,12 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 tk.Label(card, text=detail, bg="#171321", fg="#9ba8b8",
                          font=("Segoe UI", 9), wraplength=650,
                          justify="left").pack(anchor="w", pady=(7, 8))
-                status = ("CONNECTED · EXPERIMENTAL" if key == "auto_fishing" else
-                          "CONNECTED" if available else "LOCKED · IMPLEMENTATION REQUIRED")
+                status = (
+                    "EXPERIMENTAL · LIVE-GAME VALIDATION REQUIRED" if key == "auto_fishing"
+                    else "AVAILABLE · LOCAL REMINDER" if key == "aquarium_reminder"
+                    else "AVAILABLE · ENGINE OPTION" if available
+                    else "LOCKED · IMPLEMENTATION REQUIRED"
+                )
                 colour = "#f2c66d" if not available or key == "auto_fishing" else "#50d890"
                 tk.Label(card, text=status, bg="#171321", fg=colour,
                          font=("Segoe UI", 8, "bold")).pack(anchor="e")
