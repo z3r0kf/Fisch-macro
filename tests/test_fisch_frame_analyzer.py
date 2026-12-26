@@ -38,6 +38,25 @@ class FischFrameAnalyzerTests(unittest.TestCase):
             self.assertIsNone(signals.reel.reading)
             self.assertIsNone(signals.progress.progress)
 
+    def test_stage_selection_only_runs_requested_template(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = FischTemplateStore(Path(directory))
+            frame = Image.new("RGB", (120, 80), "#101010")
+            template = Image.new("RGB", (8, 7), "#e0e0e0")
+            ImageDraw.Draw(template).rectangle((1, 1, 3, 5), fill="#252525")
+            frame.paste(template, (20, 20))
+            store.save("Test Rod", "bite", template)
+            calibration = FischCalibration(
+                "Test Rod", regions=RegionSet(
+                    bite=NormalizedRegion(20 / 120, 20 / 80, 8 / 120, 7 / 80)))
+            analyzer = FischFrameAnalyzer(
+                calibration, FischCalibrationBundle(), store)
+            signals = analyzer.detect(frame, stages={"bite"})
+            self.assertTrue(signals.bite.detected)
+            self.assertIn("not requested", signals.shake.reason)
+            self.assertIn("not requested", signals.cast.reason)
+            self.assertIn("not requested", signals.catch.reason)
+
     def test_dimension_mismatch_fails_closed_for_all_templates(self):
         with tempfile.TemporaryDirectory() as directory:
             store = FischTemplateStore(Path(directory))
