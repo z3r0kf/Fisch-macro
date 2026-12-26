@@ -87,6 +87,23 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(result.status,"released")
         self.assertEqual(self.backend.events,["press_left","release_left"])
 
+    def test_standard_cast_mode_releases_before_green_zone(self):
+        cast = CastChargeController(
+            self.inputs, clock=self.clock, perfect_cast_enabled=False)
+        cast.start()
+        result = cast.update(BarReading(.20, .10, .15, .99))
+        self.assertEqual(result.status, "released")
+        self.assertEqual(self.backend.events, ["press_left", "release_left"])
+
+    def test_perfect_cast_mode_waits_for_green_zone(self):
+        cast = CastChargeController(
+            self.inputs, clock=self.clock, perfect_cast_enabled=True)
+        cast.start()
+        result = cast.update(BarReading(.20, .10, .15, .99))
+        self.assertEqual(result.status, "charging")
+        result = cast.update(BarReading(.12, .10, .15, .99))
+        self.assertEqual(result.status, "released")
+
     def test_cast_timeout_releases_button(self):
         cast=CastChargeController(self.inputs, clock=self.clock, timeout_seconds=.5)
         cast.start()
