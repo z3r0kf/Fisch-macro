@@ -463,7 +463,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         calibration = self._get_or_create_calibration()
         calibration, detectors = self.calibration_store.load(profile.name)
         inputs = SafeInputController(
-            PynputBackend(), focus_check=roblox_is_foreground)
+            PynputBackend(), focus_check=roblox_is_foreground, max_hold_seconds=0.5)
         try:
             engine = FischAutomationEngine(
                 profile, calibration, detectors, self.template_store, inputs,
