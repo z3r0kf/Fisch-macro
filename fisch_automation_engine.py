@@ -150,6 +150,7 @@ class FischAutomationEngine:
         self.last_reason = "engine created"
         self.recovery_count = 0
         self._cast_absent_frames = 0
+        self._catch_absent_frames = 0
 
     @property
     def state(self) -> FishingState:
@@ -173,6 +174,7 @@ class FischAutomationEngine:
         self.catch_gate.reset()
         self.shake_controller.reset()
         self._cast_absent_frames = 0
+        self._catch_absent_frames = 0
 
     def start(self) -> EngineUpdate:
         if self.state not in {FishingState.IDLE, FishingState.STOPPED}:
@@ -282,7 +284,11 @@ class FischAutomationEngine:
             elapsed = self.clock() - self.state_started_at
             timeout = self._timeout_for(self.state)
             if timeout is not None and elapsed > timeout:
-                self._recover(f"{self.state.value.lower()} timed out after {elapsed:.1f}s")
+                reason = f"{self.state.value.lower()} timed out after {elapsed:.1f}s"
+                if self.state == FishingState.CATCH_CONFIRMATION:
+                    self._enter_error(reason + "; stopping rather than risking a recast over the result UI")
+                else:
+                    self._recover(reason)
                 return EngineUpdate(self.state, self.last_reason, signals)
 
             if self.state == FishingState.CHECK_READY:
