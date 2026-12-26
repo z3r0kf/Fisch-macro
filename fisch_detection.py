@@ -227,7 +227,6 @@ def detect_visual_template(
 
     best_error = float("inf")
     best_xy = (0, 0)
-    top_candidates: list[tuple[float, int, int]] = []
 
     def score_at(x: int, y: int) -> float:
         candidate = search.crop((x, y, x + tw, y + th))
@@ -245,10 +244,18 @@ def detect_visual_template(
             error = score_at(x, y)
             if error < best_error:
                 best_error, best_xy = error, (x, y)
-            top_candidates.append((error, x, y))
-            if len(top_candidates) > 12:
-                top_candidates.sort(key=lambda item: item[0])
-                del top_candidates[12:]
+
+    # Search for a second distinct match outside the best candidate's footprint.
+    # This is a second coarse pass, not a full-resolution screen scan.
+    second_error = float("inf")
+    coarse_x, coarse_y = best_xy
+    for y in ys:
+        for x in xs:
+            if abs(x - coarse_x) < tw and abs(y - coarse_y) < th:
+                continue
+            error = score_at(x, y)
+            if error < second_error:
+                second_error = error
 
     # Refine every pixel in the local stride-sized neighbourhood. The final
     # position is pixel-accurate without scanning every possible screen pixel.
@@ -265,14 +272,7 @@ def detect_visual_template(
 
     # Two similarly good matches at distinct screen positions are ambiguous;
     # never guess which prompt/control the user intended.
-    top_candidates.sort(key=lambda item: item[0])
-    second_match = next(
-        (item for item in top_candidates
-         if abs(item[1] - best_xy[0]) >= max(2, tw // 2)
-         or abs(item[2] - best_xy[1]) >= max(2, th // 2)),
-        None,
-    )
-    if second_match is not None and second_match[0] - best_error < 0.01:
+    if second_error - best_error < 0.01:
         return TemplateDetection(False, None, max(0.0, 1.0 - best_error),
                                  "multiple similarly strong template matches are ambiguous")
     confidence = max(0.0, min(1.0, 1.0 - best_error))
