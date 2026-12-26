@@ -10,6 +10,11 @@ from typing import Optional
 
 from PIL import Image, ImageChops, ImageStat
 
+try:
+    import numpy as np
+except ImportError:  # Pillow-only fallback for source-only environments
+    np = None
+
 from fisch_fishing_core import BarReading, RectangleReading
 from fisch_vision import HSVRange, ColorComponent, find_color_components
 
@@ -231,6 +236,55 @@ class TemplateStabilityGate:
         self._consecutive = 0
 
 
+def _score_template_grid(
+    search: Image.Image,
+    needle: Image.Image,
+    xs: list[int],
+    ys: list[int],
+    *,
+    exclude: tuple[int, int] | None = None,
+    exclude_size: tuple[int, int] | None = None,
+) -> tuple[float, tuple[int, int] | None]:
+    """Score a sparse grid, using vectorized sliding windows when NumPy is present."""
+    tw, th = needle.size
+    if not xs or not ys:
+        return float("inf"), None
+    if np is not None:
+        source = np.asarray(search, dtype=np.uint8)
+        target = np.asarray(needle, dtype=np.int16)
+        windows = np.lib.stride_tricks.sliding_window_view(source, (th, tw))
+        selected = windows[np.ix_(np.asarray(ys), np.asarray(xs))]
+        errors = np.abs(selected.astype(np.int16) - target).mean(axis=(-2, -1)) / 255.0
+        if exclude is not None and exclude_size is not None:
+            x_grid = np.asarray(xs)[None, :]
+            y_grid = np.asarray(ys)[:, None]
+            valid = (
+                (np.abs(x_grid - exclude[0]) >= exclude_size[0])
+                | (np.abs(y_grid - exclude[1]) >= exclude_size[1])
+            )
+            if not np.any(valid):
+                return float("inf"), None
+            errors = np.where(valid, errors, np.inf)
+        flat_index = int(np.argmin(errors))
+        row, column = divmod(flat_index, len(xs))
+        return float(errors[row, column]), (xs[column], ys[row])
+
+    best_error = float("inf")
+    best_xy = None
+    for y in ys:
+        for x in xs:
+            if (exclude is not None and exclude_size is not None
+                    and abs(x - exclude[0]) < exclude_size[0]
+                    and abs(y - exclude[1]) < exclude_size[1]):
+                continue
+            candidate = search.crop((x, y, x + tw, y + th))
+            difference = ImageChops.difference(candidate, needle)
+            error = ImageStat.Stat(difference).mean[0] / 255.0
+            if error < best_error:
+                best_error, best_xy = error, (x, y)
+    return best_error, best_xy
+
+
 def detect_visual_template(
     frame: Image.Image,
     region: NormalizedRegion,
@@ -239,11 +293,12 @@ def detect_visual_template(
     minimum_confidence: float = 0.94,
     stride: int = 24,
 ) -> TemplateDetection:
-    """Find a same-scale user-supplied UI template with coarse-to-fine matching.
+    """Find a same-scale UI template with vectorized coarse-to-fine matching.
 
-    Larger templates are searched at quarter resolution to keep full-screen
-    scans practical. The best and runner-up candidates are then refined against
-    original pixels, preserving exact bounds and rejecting duplicate matches.
+    Larger templates are searched at quarter resolution. The best and runner-up
+    candidates are refined against original pixels, preserving exact bounds and
+    rejecting duplicate matches. NumPy accelerates the sparse sliding-window
+    score grid; a Pillow-only fallback remains available.
     """
     if not 0.0 <= minimum_confidence <= 1.0:
         raise ValueError("minimum_confidence must be between 0 and 1")
@@ -260,8 +315,6 @@ def detect_visual_template(
     if ImageStat.Stat(needle).stddev[0] < 2.0:
         return TemplateDetection(False, None, 0.0, "template has too little visual detail")
 
-    # Downsample only large templates. Small prompts retain native pixels so
-    # they do not disappear during the coarse pass.
     scale = 0.25 if tw >= 16 and th >= 16 else 1.0
     if scale < 1.0:
         coarse_w = max(4, round(sw * scale))
@@ -276,12 +329,6 @@ def detect_visual_template(
         coarse_tw, coarse_th = tw, th
     scale_x, scale_y = coarse_w / sw, coarse_h / sh
     coarse_step = max(1, round(stride * min(scale_x, scale_y)))
-
-    def coarse_score_at(x: int, y: int) -> float:
-        candidate = coarse_search.crop((x, y, x + coarse_tw, y + coarse_th))
-        difference = ImageChops.difference(candidate, coarse_needle)
-        return ImageStat.Stat(difference).mean[0] / 255.0
-
     xs = list(range(0, coarse_w - coarse_tw + 1, coarse_step))
     ys = list(range(0, coarse_h - coarse_th + 1, coarse_step))
     if xs[-1] != coarse_w - coarse_tw:
@@ -289,25 +336,11 @@ def detect_visual_template(
     if ys[-1] != coarse_h - coarse_th:
         ys.append(coarse_h - coarse_th)
 
-    best_coarse_error = float("inf")
-    best_coarse_xy = (0, 0)
-    for y in ys:
-        for x in xs:
-            error = coarse_score_at(x, y)
-            if error < best_coarse_error:
-                best_coarse_error, best_coarse_xy = error, (x, y)
-
-    # Find a distinct runner-up outside the best candidate's footprint.
-    second_coarse_error = float("inf")
-    second_coarse_xy = None
-    bx, by = best_coarse_xy
-    for y in ys:
-        for x in xs:
-            if abs(x - bx) < coarse_tw and abs(y - by) < coarse_th:
-                continue
-            error = coarse_score_at(x, y)
-            if error < second_coarse_error:
-                second_coarse_error, second_coarse_xy = error, (x, y)
+    best_coarse_error, best_coarse_xy = _score_template_grid(
+        coarse_search, coarse_needle, xs, ys)
+    second_coarse_error, second_coarse_xy = _score_template_grid(
+        coarse_search, coarse_needle, xs, ys,
+        exclude=best_coarse_xy, exclude_size=(coarse_tw, coarse_th))
 
     def full_position(coarse_xy: tuple[int, int]) -> tuple[int, int]:
         return (
@@ -315,39 +348,27 @@ def detect_visual_template(
             max(0, min(sh - th, round(coarse_xy[1] / scale_y))),
         )
 
-    def score_at(x: int, y: int) -> float:
-        candidate = search.crop((x, y, x + tw, y + th))
-        difference = ImageChops.difference(candidate, needle)
-        return ImageStat.Stat(difference).mean[0] / 255.0
-
     radius_x = max(stride, round(1.0 / scale_x) + 1)
     radius_y = max(stride, round(1.0 / scale_y) + 1)
 
-    def refine(center: tuple[int, int], *, exclude: tuple[int, int] | None = None):
+    def refine(center: tuple[int, int], *, exclude=None):
         cx, cy = center
-        best_error = float("inf")
-        best_xy = center
-        for y in range(max(0, cy - radius_y), min(sh - th, cy + radius_y) + 1):
-            for x in range(max(0, cx - radius_x), min(sw - tw, cx + radius_x) + 1):
-                if exclude is not None and abs(x - exclude[0]) < tw and abs(y - exclude[1]) < th:
-                    continue
-                error = score_at(x, y)
-                if error < best_error:
-                    best_error, best_xy = error, (x, y)
-        return best_error, best_xy
+        refine_xs = list(range(max(0, cx - radius_x), min(sw - tw, cx + radius_x) + 1))
+        refine_ys = list(range(max(0, cy - radius_y), min(sh - th, cy + radius_y) + 1))
+        return _score_template_grid(
+            search, needle, refine_xs, refine_ys,
+            exclude=exclude, exclude_size=(tw, th) if exclude is not None else None)
 
     best_error, best_xy = refine(full_position(best_coarse_xy))
     second_error = float("inf")
     if second_coarse_xy is not None:
         second_error, _ = refine(full_position(second_coarse_xy), exclude=best_xy)
 
-    # Two similarly good matches at distinct screen positions are ambiguous;
-    # never guess which prompt/control the user intended.
     if second_error - best_error < 0.01:
         return TemplateDetection(False, None, max(0.0, 1.0 - best_error),
                                  "multiple similarly strong template matches are ambiguous")
     confidence = max(0.0, min(1.0, 1.0 - best_error))
-    if confidence < minimum_confidence:
+    if confidence < minimum_confidence or best_xy is None:
         return TemplateDetection(False, None, confidence, "template not confidently matched")
     x, y = best_xy
     origin_x = int(region.x * frame.width)
