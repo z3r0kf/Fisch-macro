@@ -39,13 +39,15 @@ class CastChargeController:
         self.perfect_cast_enabled = bool(perfect_cast_enabled)
         self.non_perfect_margin = non_perfect_margin
         self.started_at: float | None = None
+        self._last_indicator: float | None = None
 
     def start(self) -> CastUpdate:
         if self.started_at is not None:
             raise RuntimeError("cast charge is already active")
         self.inputs.hold_left()
         self.started_at = self.clock()
-        return CastUpdate("charging", "cast button held; waiting for green-zone alignment")
+        self._last_indicator = None
+        return CastUpdate("charging", "cast button held; waiting for cast timing")
 
     def update(self, reading: BarReading) -> CastUpdate:
         if self.started_at is None:
@@ -57,20 +59,32 @@ class CastChargeController:
         if self.perfect_cast_enabled:
             should_release = choose_cast_release(reading, self.minimum_confidence)
         else:
+            # The green target is at the top of the cast meter. Release slightly
+            # before it only while the indicator is moving toward that target;
+            # a first frame already above the threshold is not enough evidence.
+            threshold = min(1.0, reading.target_bottom + self.non_perfect_margin)
+            moving_toward_target = (
+                self._last_indicator is not None
+                and reading.indicator < self._last_indicator
+            )
             should_release = (
                 reading.confidence >= self.minimum_confidence
-                and reading.indicator <= min(1.0, reading.target_bottom + self.non_perfect_margin)
+                and moving_toward_target
+                and reading.indicator <= threshold
             )
+        self._last_indicator = reading.indicator
         if should_release:
             self.inputs.release_left()
             self.started_at = None
-            return CastUpdate("released", "indicator aligned with cast target")
+            self._last_indicator = None
+            return CastUpdate("released", "indicator reached the selected cast timing")
         self.inputs.hold_left()  # heartbeat; watchdog releases if this loop stalls
         return CastUpdate("charging", "waiting for a confident target alignment")
 
     def cancel(self) -> None:
         self.inputs.release_left()
         self.started_at = None
+        self._last_indicator = None
 
 
 class ReelController:
