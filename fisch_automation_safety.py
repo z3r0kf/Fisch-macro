@@ -52,6 +52,8 @@ class FeatureBudget:
     items_used_session: int = 0
 
     def validate(self) -> None:
+        if type(self.enabled) is not bool or type(self.require_confirmation) is not bool:
+            raise ValueError("enabled and require_confirmation must be booleans")
         for key in (
             "max_currency_per_action", "max_currency_per_session",
             "max_items_per_action", "max_items_per_session",
