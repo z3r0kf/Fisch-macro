@@ -179,8 +179,10 @@ class ZeroClient(ZeroClientEnhancements):
         self.pages.add(self.settings_page, text="Settings")
         self.pages.pack(fill="both", expand=True, padx=22, pady=(18, 8))
 
+        self.nav_frame = tk.Frame(sidebar, bg="#100d19")
+        self.nav_frame.pack(fill="x")
         for label, page in (("OVERVIEW", self.dashboard_page), ("SCREEN CAPTURE", self.capture_page), ("PREFERENCES", self.settings_page)):
-            ttk.Button(sidebar, text=label, style="Nav.TButton",
+            ttk.Button(self.nav_frame, text=label, style="Nav.TButton",
                        command=lambda target=page: self.pages.select(target)).pack(
                            fill="x", padx=10, pady=3)
 
