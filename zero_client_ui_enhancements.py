@@ -92,6 +92,7 @@ class ZeroClientEnhancements:
         tk.Label(head, text="SETTINGS & ACCOUNT", bg="#171321", fg="#edf2f7",
                  font=("Segoe UI", 11, "bold")).pack(side="left")
         ttk.Button(head, text="×", width=3, command=self._hide_drawer).pack(side="right")
+        self._build_drawer_automation_controls()
         tk.Label(self.drawer, text="KEYBINDS", bg="#171321", fg="#b58cff",
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(4, 8))
         self.hotkey_var.set(self.keybinds.emergency_stop)
@@ -134,6 +135,51 @@ class ZeroClientEnhancements:
             font=("Segoe UI", 12, "bold"), cursor="hand2")
         self.menu_button.place(relx=1.0, x=-14, y=12, anchor="ne")
         self.root.bind("<Escape>", lambda _event: self._hide_drawer())
+
+
+    def _build_drawer_automation_controls(self):
+        """Expose every feature preference from the three-line settings drawer.
+
+        These are saved preferences, not claims that an unfinished engine runs.
+        Each unavailable feature remains safely inert until its engine is connected.
+        """
+        section = tk.Frame(self.drawer, bg="#171321")
+        section.pack(fill="x", pady=(0, 12))
+        tk.Label(section, text="FEATURES", bg="#171321", fg="#b58cff",
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(0, 5))
+        pause = ttk.Checkbutton(
+            section, text="PAUSE ALL", variable=self.pause_all_var,
+            command=self._save_pause_preference)
+        pause.pack(anchor="w", pady=(0, 5))
+        grid = tk.Frame(section, bg="#171321")
+        grid.pack(fill="x")
+        labels = (
+            ("auto_fishing", "Auto Fishing"),
+            ("perfect_cast", "Perfect Cast"),
+            ("auto_shake", "Auto Shake"),
+            ("auto_reel", "Auto Reel"),
+            ("auto_aquarium", "Aquarium"),
+            ("auto_totems", "Totems"),
+            ("auto_potions", "Potions"),
+            ("auto_appraiser", "Appraiser"),
+            ("auto_treasure_appraiser", "Treasure Appraise"),
+            ("weather_assist", "Weather Assist"),
+            ("discord_catch_alerts", "Discord Catch Alerts"),
+            ("rare_catch_alerts", "Rare Catch Alerts"),
+            ("hourly_reports", "Hourly Reports"),
+            ("disconnect_alerts", "Disconnect Alerts"),
+            ("auto_reconnect", "Auto Reconnect"),
+        )
+        for index, (key, label) in enumerate(labels):
+            variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
+            self.automation_vars[key] = variable
+            control = ttk.Checkbutton(
+                grid, text=label, variable=variable,
+                command=lambda feature=key: self._save_automation_preference(feature))
+            control.grid(row=index // 2, column=index % 2, sticky="w", padx=(0, 5), pady=1)
+        tk.Label(section, text="Preferences save locally. Unavailable engines stay inactive.",
+                 bg="#171321", fg="#f2c66d", wraplength=300, justify="left",
+                 font=("Segoe UI", 7)).pack(anchor="w", pady=(5, 0))
 
     def _save_keybinds(self):
         try:
