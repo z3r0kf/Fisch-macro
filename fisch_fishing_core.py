@@ -16,8 +16,9 @@ class FishingState(str, Enum):
     CHECK_READY = "CHECK_READY"
     CAST_CHARGE = "CAST_CHARGE"
     CAST_VERIFY = "CAST_VERIFY"
-    WAIT_FOR_BITE = "WAIT_FOR_BITE"
-    BITE_CONFIRMED = "BITE_CONFIRMED"
+    SHAKING = "SHAKING"
+    DETECTING_BITE = "DETECTING_BITE"
+    WAITING_FOR_MINIGAME = "WAITING_FOR_MINIGAME"
     REELING = "REELING"
     CATCH_CONFIRMATION = "CATCH_CONFIRMATION"
     RECOVERY = "RECOVERY"
@@ -29,9 +30,10 @@ _ALLOWED = {
     FishingState.IDLE: {FishingState.CHECK_READY, FishingState.STOPPED},
     FishingState.CHECK_READY: {FishingState.CAST_CHARGE, FishingState.RECOVERY, FishingState.STOPPED, FishingState.ERROR},
     FishingState.CAST_CHARGE: {FishingState.CAST_VERIFY, FishingState.RECOVERY, FishingState.STOPPED, FishingState.ERROR},
-    FishingState.CAST_VERIFY: {FishingState.WAIT_FOR_BITE, FishingState.RECOVERY, FishingState.STOPPED, FishingState.ERROR},
-    FishingState.WAIT_FOR_BITE: {FishingState.BITE_CONFIRMED, FishingState.RECOVERY, FishingState.STOPPED, FishingState.ERROR},
-    FishingState.BITE_CONFIRMED: {FishingState.REELING, FishingState.RECOVERY, FishingState.STOPPED, FishingState.ERROR},
+    FishingState.CAST_VERIFY: {FishingState.SHAKING, FishingState.DETECTING_BITE, FishingState.RECOVERY, FishingState.STOPPED, FishingState.ERROR},
+    FishingState.SHAKING: {FishingState.DETECTING_BITE, FishingState.RECOVERY, FishingState.STOPPED, FishingState.ERROR},
+    FishingState.DETECTING_BITE: {FishingState.WAITING_FOR_MINIGAME, FishingState.RECOVERY, FishingState.STOPPED, FishingState.ERROR},
+    FishingState.WAITING_FOR_MINIGAME: {FishingState.REELING, FishingState.RECOVERY, FishingState.STOPPED, FishingState.ERROR},
     FishingState.REELING: {FishingState.CATCH_CONFIRMATION, FishingState.RECOVERY, FishingState.STOPPED, FishingState.ERROR},
     FishingState.CATCH_CONFIRMATION: {FishingState.CHECK_READY, FishingState.RECOVERY, FishingState.STOPPED, FishingState.ERROR},
     FishingState.RECOVERY: {FishingState.CHECK_READY, FishingState.STOPPED, FishingState.ERROR},
@@ -47,11 +49,19 @@ class InvalidTransition(ValueError):
 @dataclass
 class FishingStateMachine:
     state: FishingState = FishingState.IDLE
+    shake_required: bool = True
 
     def transition(self, next_state: FishingState) -> FishingState:
         next_state = FishingState(next_state)
-        if next_state not in _ALLOWED[self.state]:
-            raise InvalidTransition(f"Cannot transition from {self.state.value} to {next_state.value}")
+        allowed = _ALLOWED[self.state]
+        if self.state == FishingState.CAST_VERIFY:
+            expected = FishingState.SHAKING if self.shake_required else FishingState.DETECTING_BITE
+            allowed = {expected, FishingState.RECOVERY, FishingState.STOPPED, FishingState.ERROR}
+        if next_state not in allowed:
+            raise InvalidTransition(
+                f"Cannot transition from {self.state.value} to {next_state.value} "
+                f"for a rod with shake_required={self.shake_required}"
+            )
         self.state = next_state
         return self.state
 
