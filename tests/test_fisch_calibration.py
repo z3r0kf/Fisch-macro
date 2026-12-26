@@ -1,0 +1,67 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from fisch_calibration import (
+    DetectorThresholds, FischCalibration, FischCalibrationBundle,
+    FischCalibrationStore, RegionSet, calibration_from_dict, calibration_to_dict,
+)
+from fisch_detection import NormalizedRegion
+from fisch_vision import HSVRange
+
+
+class CalibrationTests(unittest.TestCase):
+    def test_empty_profile_is_not_marked_calibrated(self):
+        profile = FischCalibration("Standard Rod")
+        self.assertFalse(profile.is_calibrated)
+        self.assertFalse(profile.can_use_standard_handler)
+
+    def test_standard_profile_requires_shake_region(self):
+        regions = RegionSet(
+            cast=NormalizedRegion(.1, .1, .2, .2),
+            bite=NormalizedRegion(.1, .1, .2, .2),
+            reel=NormalizedRegion(.1, .1, .2, .2),
+            progress=NormalizedRegion(.1, .1, .2, .2),
+            catch=NormalizedRegion(.1, .1, .2, .2),
+        )
+        self.assertFalse(FischCalibration("Rod", regions=regions).is_calibrated)
+        self.assertTrue(FischCalibration("Rod", shake_required=False, regions=regions).is_calibrated)
+
+    def test_custom_minigame_requires_independent_name(self):
+        with self.assertRaises(ValueError):
+            FischCalibration("Rod", minigame_type="custom")
+        profile = FischCalibration("Rod", minigame_type="custom",
+                                   minigame_name="Exo Panda-style custom reel")
+        self.assertFalse(profile.can_use_standard_handler)
+
+    def test_thresholds_reject_unsafe_low_confidence(self):
+        with self.assertRaises(ValueError):
+            DetectorThresholds(catch_confidence=.4)
+
+    def test_round_trip_and_store(self):
+        profile = FischCalibration(
+            "Example Rod", shake_required=False,
+            regions=RegionSet(cast=NormalizedRegion(.1, .2, .3, .4)),
+            ui_scale_percent=100, capture_size=(1920, 1080),
+        )
+        detectors = FischCalibrationBundle(cast_target=HSVRange(60, 150))
+        with tempfile.TemporaryDirectory() as directory:
+            store = FischCalibrationStore(Path(directory))
+            store.save(profile, detectors)
+            loaded, loaded_detectors = store.load("Example Rod")
+            self.assertEqual(loaded, profile)
+            self.assertEqual(loaded_detectors, detectors)
+            self.assertEqual(store.list_names(), ["Example Rod"])
+
+    def test_rejects_unknown_schema(self):
+        with self.assertRaises(ValueError):
+            calibration_from_dict({"schema_version": 999})
+
+    def test_serialization_is_json_compatible(self):
+        profile = FischCalibration("Rod")
+        restored, _ = calibration_from_dict(calibration_to_dict(profile))
+        self.assertEqual(restored, profile)
+
+
+if __name__ == "__main__":
+    unittest.main()
