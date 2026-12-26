@@ -1023,6 +1023,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             except Exception as exc:
                 if hasattr(self, "logger"):
                     self.logger.error("Input controller shutdown warning: %s", exc)
+        if engine is not None:
+            self.last_fishing_metrics_summary = engine.metrics.summary()
+            if self.fishing_stats_summary is not None:
+                self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
         if persist and hasattr(self, "automation_vars"):
             variable = self.automation_vars.get("auto_fishing")
             if variable is not None:
