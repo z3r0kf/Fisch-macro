@@ -74,6 +74,8 @@ class FischAutomationEngine:
         screen_origin: tuple[int, int] = (0, 0),
         timeouts: FishingTimeouts | None = None,
         max_recoveries: int = 3,
+        auto_shake_enabled: bool = True,
+        auto_reel_enabled: bool = True,
     ):
         if profile.minigame_type != "standard":
             raise ValueError(
@@ -134,8 +136,10 @@ class FischAutomationEngine:
         self.inputs = inputs
         # Standalone engine defaults to full automation; the desktop UI applies
         # the user's explicit saved Auto Shake / Auto Reel preferences at start.
-        self.auto_shake_enabled = True
-        self.auto_reel_enabled = True
+        if not isinstance(auto_shake_enabled, bool) or not isinstance(auto_reel_enabled, bool):
+            raise ValueError("Auto Shake and Auto Reel settings must be booleans")
+        self.auto_shake_enabled = auto_shake_enabled
+        self.auto_reel_enabled = auto_reel_enabled
         self.clock = clock
         self.timeouts = timeouts or FishingTimeouts()
         self.max_recoveries = max_recoveries
