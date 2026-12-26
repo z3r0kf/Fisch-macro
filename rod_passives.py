@@ -56,7 +56,11 @@ class MikuMelodyTracker:
         if self.started_at is None:
             return PassiveSnapshot()
         elapsed = max(0.0, float(now) - self.started_at)
-        active = self.delay <= elapsed < self.delay + self.duration
+        # Small tolerance avoids binary-float boundary errors at exact game
+        # timing boundaries (e.g. 104.6 - 100.0 may be 4.599999999...).
+        epsilon = 1e-9
+        active = (elapsed + epsilon >= self.delay
+                  and elapsed < self.delay + self.duration - epsilon)
         event = (PassiveEvent.BOOST_STARTED if active and not self._last_active
                  else PassiveEvent.BOOST_ENDED if not active and self._last_active
                  else PassiveEvent.NONE)
