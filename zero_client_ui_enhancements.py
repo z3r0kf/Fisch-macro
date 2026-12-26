@@ -96,6 +96,24 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             tk.Label(card, text=status_text, bg="#171321", fg="#f2c66d",
                      font=("Segoe UI", 8, "bold")).pack(anchor="e")
 
+        reminder_card = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=12)
+        reminder_card.pack(fill="x", pady=(4, 8))
+        reminder_var = self.automation_vars.get("aquarium_reminder")
+        if reminder_var is None:
+            reminder_var = tk.BooleanVar(value=self.automation_prefs.aquarium_reminder)
+            self.automation_vars["aquarium_reminder"] = reminder_var
+        ttk.Checkbutton(
+            reminder_card, text="Aquarium Reminder (hourly)",
+            variable=reminder_var,
+            command=lambda: self._save_automation_preference("aquarium_reminder"),
+        ).pack(anchor="w")
+        tk.Label(
+            reminder_card,
+            text="A reminder to check and feed your Personal Aquarium while Zero Client is open. This sends no game inputs and does not claim aquarium rewards.",
+            bg="#171321", fg="#9ba8b8", font=("Segoe UI", 9),
+            wraplength=650, justify="left",
+        ).pack(anchor="w", pady=(5, 0))
+
         automation_status = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=12)
         automation_status.pack(fill="x", pady=(6, 0))
         tk.Label(automation_status, text="LIVE ENGINE STATUS", bg="#171321",
@@ -210,7 +228,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             ("perfect_cast", "Perfect Cast"),
             ("auto_shake", "Auto Shake"),
             ("auto_reel", "Auto Reel"),
-            ("auto_aquarium", "Aquarium"),
+            ("aquarium_reminder", "Aquarium Reminder"),
+            ("auto_aquarium", "Aquarium Automation"),
             ("auto_totems", "Totems"),
             ("auto_potions", "Potions"),
             ("auto_appraiser", "Appraiser"),
@@ -229,7 +248,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             if variable is None:
                 variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
                 self.automation_vars[key] = variable
-            available = key in {"auto_fishing", "auto_shake", "auto_reel", "perfect_cast"}
+            available = key in {"auto_fishing", "auto_shake", "auto_reel", "perfect_cast", "aquarium_reminder"}
             shown_label = label if available else label + " · soon"
             control = ttk.Checkbutton(
                 grid, text=shown_label, variable=variable,
@@ -472,6 +491,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         enabled = self.automation_vars[feature].get()
         self.automation_prefs.set_enabled(feature, enabled)
         self.feature_store.save(self.automation_prefs, self.keybinds)
+        if feature == "aquarium_reminder":
+            self._set_aquarium_reminder(enabled)
         if self.automation_engine is not None:
             if feature == "auto_shake":
                 self.automation_engine.set_auto_shake_enabled(enabled)
@@ -657,6 +678,32 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.automation_status_label.configure(
                 text=f"RUNNING · {update.state.value} · {shake_mode} · {reel_mode} · {cast_mode} · {update.reason}",
                 fg="#50d890")
+
+    def _set_aquarium_reminder(self, enabled: bool) -> None:
+        if self._aquarium_reminder_after_id is not None:
+            try:
+                self.root.after_cancel(self._aquarium_reminder_after_id)
+            except tk.TclError:
+                pass
+            self._aquarium_reminder_after_id = None
+        if enabled:
+            self._aquarium_reminder_after_id = self.root.after(
+                60 * 60 * 1000, self._show_aquarium_reminder)
+
+    def _show_aquarium_reminder(self) -> None:
+        self._aquarium_reminder_after_id = None
+        if not self.automation_prefs.aquarium_reminder:
+            return
+        if not self.root.winfo_exists():
+            return
+        messagebox.showinfo(
+            "Personal Aquarium reminder",
+            "It's time to check your Fisch Personal Aquarium and its fish food. "
+            "This is a reminder only; Zero Client has not changed your aquarium "
+            "or claimed any rewards.",
+            parent=self.root,
+        )
+        self._set_aquarium_reminder(True)
 
     def _save_pause_preference(self):
         self.automation_prefs.set_pause_all(self.pause_all_var.get())
