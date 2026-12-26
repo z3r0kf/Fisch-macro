@@ -1,0 +1,74 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from zero_client_ui_enhancements import ZeroClientEnhancements
+
+
+class FakeRoot:
+    def __init__(self):
+        self.scheduled = []
+        self.cancelled = []
+        self.exists = True
+
+    def after(self, delay, callback):
+        self.scheduled.append((delay, callback))
+        return len(self.scheduled)
+
+    def after_cancel(self, token):
+        self.cancelled.append(token)
+
+    def winfo_exists(self):
+        return self.exists
+
+
+class FakeStatus:
+    def __init__(self):
+        self.text = ""
+        self.colour = ""
+
+    def configure(self, *, text, fg):
+        self.text = text
+        self.colour = fg
+
+
+class AquariumReminderTests(unittest.TestCase):
+    def make_client(self, *, engine=None, enabled=True):
+        client = object.__new__(ZeroClientEnhancements)
+        client.root = FakeRoot()
+        client.automation_prefs = SimpleNamespace(aquarium_reminder=enabled)
+        client.automation_engine = engine
+        client.aquarium_reminder_status = FakeStatus()
+        client._aquarium_reminder_after_id = None
+        return client
+
+    def test_reminder_never_steals_focus_during_active_automation(self):
+        client = self.make_client(engine=object())
+        with patch("zero_client_ui_enhancements.messagebox.showinfo") as show:
+            client._show_aquarium_reminder()
+        show.assert_not_called()
+        self.assertIn("DUE", client.aquarium_reminder_status.text)
+        self.assertEqual(client.root.scheduled[0][0], 60 * 60 * 1000)
+
+    def test_reminder_shows_info_when_automation_is_inactive(self):
+        client = self.make_client(engine=None)
+        with patch("zero_client_ui_enhancements.messagebox.showinfo") as show:
+            client._show_aquarium_reminder()
+        show.assert_called_once()
+        self.assertIn("Reminder shown", client.aquarium_reminder_status.text)
+        self.assertEqual(client.root.scheduled[0][0], 60 * 60 * 1000)
+
+    def test_toggle_cancels_previous_timer_and_updates_status(self):
+        client = self.make_client()
+        client._aquarium_reminder_after_id = 7
+        client._set_aquarium_reminder(True)
+        self.assertEqual(client.root.cancelled, [7])
+        self.assertIn("Next reminder", client.aquarium_reminder_status.text)
+        self.assertEqual(client._aquarium_reminder_after_id, 1)
+        client._set_aquarium_reminder(False)
+        self.assertEqual(client.root.cancelled, [7, 1])
+        self.assertEqual(client.aquarium_reminder_status.text, "Reminder off.")
+
+
+if __name__ == "__main__":
+    unittest.main()
