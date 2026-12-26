@@ -17,6 +17,10 @@ class ZeroClientEnhancements:
         self.ai_assistant = OpenAIAssistant(self.ai_key_store)
         self.feature_store = FeatureSettingsStore(Path.home() / ".zero-client" / "feature-settings.json")
         self.automation_prefs, self.keybinds = self.feature_store.load()
+        if not self.feature_store.path.exists():
+            self.keybinds.emergency_stop = self.settings.emergency_hotkey
+        self.settings.emergency_hotkey = self.keybinds.emergency_stop
+        self.settings_store.update(emergency_hotkey=self.keybinds.emergency_stop)
         self.automation_vars = {}
         self._assistant_windows = []
         self._drawer_animation_id = None
@@ -87,11 +91,25 @@ class ZeroClientEnhancements:
         ttk.Button(head, text="×", width=3, command=self._hide_drawer).pack(side="right")
         tk.Label(self.drawer, text="KEYBINDS", bg="#171321", fg="#b58cff",
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(4, 8))
-        for line in ("F6  Start / Stop monitor", "F7  Emergency stop", "F8  Pause all",
-                     "F9  Toggle Auto Fishing", "F10  Toggle Auto Reel",
-                     "F11  Toggle Perfect Cast"):
-            tk.Label(self.drawer, text=line, bg="#171321", fg="#edf2f7",
-                     font=("Segoe UI", 9)).pack(anchor="w", pady=3)
+        self.keybind_vars = {}
+        key_labels = (
+            ("start_stop", "Start / Stop"),
+            ("emergency_stop", "Emergency stop"),
+            ("pause_all", "Pause all"),
+            ("toggle_auto_fishing", "Auto Fishing"),
+            ("toggle_auto_reel", "Auto Reel"),
+            ("toggle_perfect_cast", "Perfect Cast"),
+        )
+        for field, label in key_labels:
+            line = tk.Frame(self.drawer, bg="#171321")
+            line.pack(fill="x", pady=2)
+            tk.Label(line, text=label, bg="#171321", fg="#edf2f7",
+                     font=("Segoe UI", 8), anchor="w").pack(side="left", fill="x", expand=True)
+            variable = tk.StringVar(value=getattr(self.keybinds, field))
+            self.keybind_vars[field] = variable
+            ttk.Entry(line, textvariable=variable, width=7).pack(side="right")
+        ttk.Button(self.drawer, text="SAVE KEYBINDS",
+                   command=self._save_keybinds).pack(fill="x", pady=(8, 14))
         tk.Label(self.drawer, text="ACCOUNT", bg="#171321", fg="#b58cff",
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(20, 8))
         for label, callback in (
@@ -110,6 +128,24 @@ class ZeroClientEnhancements:
             font=("Segoe UI", 12, "bold"), cursor="hand2")
         self.menu_button.place(relx=1.0, x=-14, y=12, anchor="ne")
         self.root.bind("<Escape>", lambda _event: self._hide_drawer())
+
+    def _save_keybinds(self):
+        try:
+            updated = Keybinds(**{
+                field: variable.get().strip().upper()
+                for field, variable in self.keybind_vars.items()
+            })
+            updated.validate()
+        except (TypeError, ValueError) as exc:
+            messagebox.showerror("Keybinds", str(exc))
+            return
+        self.keybinds = updated
+        self.settings.emergency_hotkey = updated.emergency_stop
+        self.settings_store.update(emergency_hotkey=updated.emergency_stop)
+        self.feature_store.save(self.automation_prefs, self.keybinds)
+        self.hotkey_var.set(updated.emergency_stop)
+        self._register_hotkey()
+        messagebox.showinfo("Keybinds", "All six keybinds were saved. Conflicts were checked.")
 
     def _save_automation_preference(self, feature):
         self.automation_prefs.set_enabled(feature, self.automation_vars[feature].get())
