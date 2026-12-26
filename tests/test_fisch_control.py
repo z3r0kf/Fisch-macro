@@ -30,6 +30,9 @@ class ControlTests(unittest.TestCase):
             max_hold_seconds=.2, clock=self.clock)
         self.inputs.arm()
 
+    def tearDown(self):
+        self.inputs.close()
+
     def test_shake_prompt_clicks_once_after_stable_detection(self):
         shake = ShakePromptController(self.inputs, stable_frames=2)
         detection = ShakePromptDetection(True, (100, 200, 140, 240), .99, "match")
