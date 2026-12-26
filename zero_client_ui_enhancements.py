@@ -46,6 +46,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.automation_engine = None
         self.automation_inputs = None
         self.automation_status_label = None
+        self._last_engine_state = None
         self._assistant_windows = []
         self._drawer_animation_id = None
         self.ai_setup_marker = Path.home() / ".zero-client" / "ai_setup_seen"
@@ -495,6 +496,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             raise
         self.automation_inputs = inputs
         self.automation_engine = engine
+        self._last_engine_state = engine.state
+        if hasattr(self, "logger"):
+            self.logger.info("Auto Fishing started for rod profile %s", profile.name)
         if self.automation_status_label is not None:
             self.automation_status_label.configure(
                 text="RUNNING · CHECK_READY · visible-screen automation armed.",
@@ -505,6 +509,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         engine, inputs = self.automation_engine, self.automation_inputs
         self.automation_engine = None
         self.automation_inputs = None
+        self._last_engine_state = None
         if engine is not None:
             try:
                 engine.stop()
@@ -530,6 +535,11 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if engine is None:
             return
         update = engine.process_frame(frame)
+        if update.state != self._last_engine_state:
+            if hasattr(self, "logger"):
+                self.logger.info("Auto Fishing state: %s — %s",
+                                  update.state.value, update.reason)
+            self._last_engine_state = update.state
         if update.state.value == "ERROR":
             reason = update.reason
             self._stop_fisch_automation(persist=True)
