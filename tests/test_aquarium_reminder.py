@@ -58,6 +58,27 @@ class AquariumReminderTests(unittest.TestCase):
         self.assertIn("Reminder shown", client.aquarium_reminder_status.text)
         self.assertEqual(client.root.scheduled[0][0], 60 * 60 * 1000)
 
+    def test_engine_arming_waits_for_roblox_foreground_focus(self):
+        client = self.make_client(engine=None)
+        class FakeEngine:
+            profile = SimpleNamespace(name="Standard")
+            state = "CHECK_READY"
+            def __init__(self): self.started = False
+            def start(self): self.started = True
+        engine = FakeEngine()
+        inputs = object()
+        client.automation_engine = engine
+        client.automation_inputs = inputs
+        client.running = True
+        client._last_engine_state = None
+        with patch("zero_client_ui_enhancements.roblox_is_foreground", return_value=False):
+            client._arm_fisch_engine_after_focus(engine, inputs, 0)
+        self.assertFalse(engine.started)
+        self.assertEqual(client.root.scheduled[-1][0], 250)
+        with patch("zero_client_ui_enhancements.roblox_is_foreground", return_value=True):
+            client._arm_fisch_engine_after_focus(engine, inputs, 1)
+        self.assertTrue(engine.started)
+
     def test_toggle_cancels_previous_timer_and_updates_status(self):
         client = self.make_client()
         client._aquarium_reminder_after_id = 7
