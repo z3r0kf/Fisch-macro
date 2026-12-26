@@ -186,69 +186,102 @@ def detect_vertical_progress(
 
 
 
+@dataclass(frozen=True)
+class TemplateDetection:
+    detected: bool
+    bounds: Optional[tuple[int, int, int, int]]
+    confidence: float
+    reason: str
+
+
+def detect_visual_template(
+    frame: Image.Image,
+    region: NormalizedRegion,
+    template: Image.Image,
+    *,
+    minimum_confidence: float = 0.94,
+    stride: int = 3,
+) -> TemplateDetection:
+    """Find a same-scale user-supplied UI template with coarse-to-fine matching.
+
+    The coarse pass searches the full calibrated region. A pixel-resolution
+    refinement around the best coarse candidate avoids the previous
+    full-screen, every-pixel fallback, which could become prohibitively slow.
+    This detects visual similarity only; callers must apply temporal stability
+    and state-specific checks before any action.
+    """
+    if not 0.0 <= minimum_confidence <= 1.0:
+        raise ValueError("minimum_confidence must be between 0 and 1")
+    if stride < 1 or stride > 16:
+        raise ValueError("stride must be between 1 and 16")
+    search = region.crop(frame).convert("L")
+    needle = template.convert("L")
+    tw, th = needle.size
+    sw, sh = search.size
+    if tw <= 0 or th <= 0:
+        return TemplateDetection(False, None, 0.0, "template is empty")
+    if tw > sw or th > sh:
+        return TemplateDetection(False, None, 0.0, "template is larger than search region")
+
+    best_error = float("inf")
+    best_xy = (0, 0)
+
+    def score_at(x: int, y: int) -> float:
+        candidate = search.crop((x, y, x + tw, y + th))
+        difference = ImageChops.difference(candidate, needle)
+        return ImageStat.Stat(difference).mean[0] / 255.0
+
+    xs = list(range(0, sw - tw + 1, stride))
+    ys = list(range(0, sh - th + 1, stride))
+    if xs[-1] != sw - tw:
+        xs.append(sw - tw)
+    if ys[-1] != sh - th:
+        ys.append(sh - th)
+    for y in ys:
+        for x in xs:
+            error = score_at(x, y)
+            if error < best_error:
+                best_error, best_xy = error, (x, y)
+
+    # Refine every pixel in the local stride-sized neighbourhood. The final
+    # position is pixel-accurate without scanning every possible screen pixel.
+    coarse_x, coarse_y = best_xy
+    left = max(0, coarse_x - stride + 1)
+    top = max(0, coarse_y - stride + 1)
+    right = min(sw - tw, coarse_x + stride - 1)
+    bottom = min(sh - th, coarse_y + stride - 1)
+    for y in range(top, bottom + 1):
+        for x in range(left, right + 1):
+            error = score_at(x, y)
+            if error < best_error:
+                best_error, best_xy = error, (x, y)
+
+    confidence = max(0.0, min(1.0, 1.0 - best_error))
+    if confidence < minimum_confidence:
+        return TemplateDetection(False, None, confidence, "template not confidently matched")
+    x, y = best_xy
+    origin_x = int(region.x * frame.width)
+    origin_y = int(region.y * frame.height)
+    return TemplateDetection(
+        True, (origin_x + x, origin_y + y, origin_x + x + tw, origin_y + y + th),
+        confidence, "template matched",
+    )
+
+
 def detect_shake_prompt(
     frame: Image.Image,
     region: NormalizedRegion,
     template: Image.Image,
     *,
     minimum_confidence: float = 0.94,
-    stride: int = 2,
+    stride: int = 3,
 ) -> ShakePromptDetection:
-    """Locate a user-supplied shake-prompt template inside a calibrated ROI.
-
-    This is deliberately exact-scale grayscale template matching. The template
-    must be cropped from the same UI scale and similar visual state. It does not
-    assume a universal prompt design, and it never triggers input itself.
-    """
-    if not 0.0 <= minimum_confidence <= 1.0:
-        raise ValueError("minimum_confidence must be between 0 and 1")
-    if stride < 1:
-        raise ValueError("stride must be at least 1")
-    search = region.crop(frame).convert("L")
-    needle = template.convert("L")
-    tw, th = needle.size
-    sw, sh = search.size
-    if tw <= 0 or th <= 0:
-        return ShakePromptDetection(False, None, 0.0, "shake template is empty")
-    if tw > sw or th > sh:
-        return ShakePromptDetection(False, None, 0.0, "shake template is larger than search region")
-
-    best_error = float("inf")
-    best_xy = None
-    xs = list(range(0, sw - tw + 1, stride))
-    ys = list(range(0, sh - th + 1, stride))
-    if not xs or xs[-1] != sw - tw:
-        xs.append(sw - tw)
-    if not ys or ys[-1] != sh - th:
-        ys.append(sh - th)
-    for y in ys:
-        for x in xs:
-            candidate = search.crop((x, y, x + tw, y + th))
-            difference = ImageChops.difference(candidate, needle)
-            error = ImageStat.Stat(difference).mean[0] / 255.0
-            if error < best_error:
-                best_error, best_xy = error, (x, y)
-
-    # Small prompts can be missed by a coarse stride, especially against a
-    # mostly uniform background. If no exact match was sampled, do a complete
-    # pixel-resolution pass so the stride never sacrifices detection accuracy.
-    if best_error > 0.0:
-        for y in range(sh - th + 1):
-            for x in range(sw - tw + 1):
-                candidate = search.crop((x, y, x + tw, y + th))
-                difference = ImageChops.difference(candidate, needle)
-                error = ImageStat.Stat(difference).mean[0] / 255.0
-                if error < best_error:
-                    best_error, best_xy = error, (x, y)
-
-    confidence = max(0.0, min(1.0, 1.0 - best_error))
-    if confidence < minimum_confidence or best_xy is None:
-        return ShakePromptDetection(False, None, confidence, "shake prompt template not confidently matched")
-
-    x, y = best_xy
-    left = int(region.x * frame.width) + x
-    top = int(region.y * frame.height) + y
+    """Locate a user-supplied shake prompt; no universal UI layout is assumed."""
+    result = detect_visual_template(
+        frame, region, template,
+        minimum_confidence=minimum_confidence, stride=stride,
+    )
     return ShakePromptDetection(
-        True, (left, top, left + tw, top + th), confidence,
-        "shake prompt template matched",
+        result.detected, result.bounds, result.confidence,
+        "shake prompt " + result.reason,
     )
