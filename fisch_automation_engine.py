@@ -307,6 +307,10 @@ class FischAutomationEngine:
                 return EngineUpdate(self.state, self.last_reason, signals)
 
             if self.state == FishingState.CHECK_READY:
+                # Every fishing attempt must independently prove that its cast
+                # UI appeared and cleared; never reuse evidence from last catch.
+                self._cast_ui_seen = False
+                self._cast_absent_frames = 0
                 self.cast_controller.start()
                 self._transition(FishingState.CAST_CHARGE, "started cast charge")
             elif self.state == FishingState.CAST_CHARGE:
