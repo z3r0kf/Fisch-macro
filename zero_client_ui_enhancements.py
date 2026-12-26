@@ -86,12 +86,11 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             tk.Label(card, text=detail, bg="#171321", fg="#9ba8b8",
                      font=("Segoe UI", 9), wraplength=650, justify="left").pack(anchor="w", pady=(5, 0))
             status_text = (
-                "CALIBRATION-GATED LIVE ENGINE" if key == "auto_fishing"
-                else "LIVE ENGINE OPTION" if key == "auto_reel"
-                else "SAVED PREFERENCE · NOT A SEPARATE ENGINE"
+                "EXPERIMENTAL · REAL-GAME VALIDATION REQUIRED" if key == "auto_fishing"
+                else "CONNECTED LIVE ENGINE OPTION" if key in {"auto_shake", "auto_reel"}
+                else "BUILT INTO AUTO CAST · NO SEPARATE SWITCH"
             )
-            tk.Label(card, text=status_text,
-                     bg="#171321", fg="#50d890" if key == "auto_fishing" else "#f2c66d",
+            tk.Label(card, text=status_text, bg="#171321", fg="#f2c66d",
                      font=("Segoe UI", 8, "bold")).pack(anchor="e")
 
         automation_status = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=12)
@@ -219,11 +218,16 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         for index, (key, label) in enumerate(labels):
             variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
             self.automation_vars[key] = variable
+            available = key in {"auto_fishing", "auto_shake", "auto_reel"}
+            shown_label = label if available else label + " · soon"
             control = ttk.Checkbutton(
-                grid, text=label, variable=variable,
+                grid, text=shown_label, variable=variable,
                 command=lambda feature=key: self._save_automation_preference(feature))
+            if not available:
+                control.configure(state="disabled")
             control.grid(row=index // 2, column=index % 2, sticky="w", padx=(0, 5), pady=1)
-        tk.Label(section, text="Preferences save locally. Unavailable engines stay inactive.",
+        tk.Label(section,
+                 text="Auto Fishing, Auto Shake and Auto Reel are connected. Other feature switches stay disabled until their implementations and tests are complete.",
                  bg="#171321", fg="#f2c66d", wraplength=300, justify="left",
                  font=("Segoe UI", 7)).pack(anchor="w", pady=(5, 0))
 
@@ -460,6 +464,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.automation_engine.set_auto_reel_enabled(enabled)
             if hasattr(self, "logger"):
                 self.logger.info("Auto Reel %s", "enabled" if enabled else "disabled (manual reel mode)")
+        if feature == "auto_shake" and self.automation_engine is not None:
+            self.automation_engine.set_auto_shake_enabled(enabled)
+        elif feature == "auto_reel" and self.automation_engine is not None:
+            self.automation_engine.set_auto_reel_enabled(enabled)
         if feature == "auto_fishing":
             if enabled:
                 try:
@@ -533,6 +541,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             engine = FischAutomationEngine(
                 profile, calibration, detectors, self.template_store, inputs,
                 screen_origin=(self.region["left"], self.region["top"]),
+                auto_shake_enabled=self.automation_prefs.auto_shake,
                 auto_reel_enabled=self.automation_prefs.auto_reel,
             )
             confirmed = messagebox.askyesno(
