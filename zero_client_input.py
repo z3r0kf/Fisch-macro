@@ -233,10 +233,17 @@ class SafeInputController:
                     self._armed = False
                 return
             now = self.clock()
-            for name, heartbeat in tuple(self._last_heartbeat.items()):
-                if now - heartbeat >= self.max_hold_seconds:
-                    self._watchdog_tripped = True
-                    self._release(name)
+            expired = [
+                name for name, heartbeat in tuple(self._last_heartbeat.items())
+                if now - heartbeat >= self.max_hold_seconds
+            ]
+            if expired:
+                # A stalled control loop is a terminal safety event for this
+                # input session. Release every owned input and require an
+                # explicit fresh arm rather than allowing a stale loop to press again.
+                self._watchdog_tripped = True
+                self._armed = False
+                self.release_all()
 
     def _watchdog_loop(self) -> None:
         interval = min(0.02, self.max_hold_seconds / 4)
