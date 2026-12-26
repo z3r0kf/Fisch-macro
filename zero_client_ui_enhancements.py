@@ -282,6 +282,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.rod_profile_selector.configure(values=[p.name for p in self.rod_profiles])
             self.active_rod_profile_var.set(self.active_rod_profile_name)
         self._refresh_rod_profiles_summary()
+        self._refresh_calibration_status()
 
     def _open_rod_profiles_manager(self):
         if self.automation_engine is not None:
