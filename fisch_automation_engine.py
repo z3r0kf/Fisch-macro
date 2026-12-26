@@ -22,6 +22,8 @@ from fisch_fishing_core import FishingState, FishingStateMachine, InvalidTransit
 from fisch_frame_analyzer import FischFrameAnalyzer, FischFrameSignals
 from fisch_templates import FischTemplateStore
 from rod_profiles import RodProfile
+from rod_runtime import RodRuntime
+from rod_passives import PassiveSnapshot
 from zero_client_input import SafeInputController
 
 
@@ -57,6 +59,7 @@ class EngineUpdate:
     state: FishingState
     reason: str
     signals: FischFrameSignals | None = None
+    passive: PassiveSnapshot | None = None
 
 
 @dataclass
@@ -150,6 +153,8 @@ class FischAutomationEngine:
             raise ValueError("screen_origin must be a pair of signed screen coordinates")
 
         self.profile = profile
+        self.rod_runtime = RodRuntime(profile.name)
+        self.passive_snapshot = self.rod_runtime.snapshot
         self.calibration = calibration
         self.detectors = detectors
         self.templates = templates
@@ -270,7 +275,9 @@ class FischAutomationEngine:
         if cleanup_errors:
             self.last_reason += " (cleanup warning: " + "; ".join(cleanup_errors) + ")"
         self._reset_gates()
-        return EngineUpdate(self.state, self.last_reason)
+        self.rod_runtime.stop()
+        self.passive_snapshot = self.rod_runtime.snapshot
+        return EngineUpdate(self.state, self.last_reason, passive=self.passive_snapshot)
 
     def _timeout_for(self, state: FishingState) -> float | None:
         return {
@@ -350,6 +357,8 @@ class FischAutomationEngine:
                 FishingState.RECOVERY: {"cast_ui", "minigame", "catch"},
             }.get(self.state, set())
             signals = self.analyzer.detect(frame, stages=analysis_stages)
+            if self.state == FishingState.REELING:
+                self.passive_snapshot = self.rod_runtime.update(self.clock())
             elapsed = self.clock() - self.state_started_at
             timeout = self._timeout_for(self.state)
             if (self.state == FishingState.RECOVERY
@@ -408,6 +417,8 @@ class FischAutomationEngine:
             elif self.state == FishingState.WAITING_FOR_MINIGAME:
                 if self.minigame_gate.update(signals.minigame):
                     self.reel_controller.start()
+                    self.rod_runtime.start_reel(self.clock())
+                    self.passive_snapshot = self.rod_runtime.snapshot
                     self._transition(FishingState.REELING, "reel minigame detected")
             elif self.state == FishingState.REELING:
                 if self.catch_gate.update(signals.catch):
@@ -451,7 +462,9 @@ class FischAutomationEngine:
                     self.last_reason = "recovery delay complete and game UI clear; retrying"
                     self.state_history.append(FishingStateEvent(
                         self.state_started_at, previous, self.machine.state, self.last_reason))
-            return EngineUpdate(self.state, self.last_reason, signals)
+            return EngineUpdate(self.state, self.last_reason, signals, self.passive_snapshot)
         except Exception as exc:
             self._enter_error(f"automation error: {exc}")
-            return EngineUpdate(self.state, self.last_reason)
+            self.rod_runtime.stop()
+            self.passive_snapshot = self.rod_runtime.snapshot
+            return EngineUpdate(self.state, self.last_reason, passive=self.passive_snapshot)
