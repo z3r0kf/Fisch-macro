@@ -22,7 +22,8 @@
 - Versioned per-rod calibration profile storage with normalized screen regions and confidence thresholds.
 - Disarmed-by-default input safety adapter with foreground checks, independent heartbeat watchdog, bounded holds and release cleanup.
 - Unit-tested cast-charge, shake-prompt click and reel hold/release controllers built on the safe input adapter.
-- Interactive per-rod screen-region selection from a live capture in Rod Profiles.
+- Interactive per-rod screen-region selection and visual-template capture from live frames in Rod Profiles.
+- Read-only live-frame analysis panel that reports cast, shake, bite, minigame, reel, progress and catch detection status without sending inputs.
 - Reusable coarse-to-fine template matching for user-provided visual samples, including shake prompts.
 - Combined per-frame Fisch analyzer for calibrated cast, shake, bite, minigame, reel, progress and catch signals; stale capture dimensions disable all detections.
 - Explicit custom minigame registry: unsupported custom rods fail closed instead of silently using the standard reel handler.
