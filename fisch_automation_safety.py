@@ -103,6 +103,8 @@ class CostProtectionSettings:
             return TransactionDecision(TransactionStatus.INVALID_COST, "Currency cost must be explicitly supplied as a known non-negative integer.")
         if type(item_count) is not int or item_count < 0:
             return TransactionDecision(TransactionStatus.INVALID_COST, "Item count must be explicitly supplied as a known non-negative integer.")
+        if type(confirmed) is not bool:
+            return TransactionDecision(TransactionStatus.INVALID_COST, "Confirmation must be an explicit boolean.")
         if budget.max_currency_per_action == 0 and currency_cost:
             return TransactionDecision(TransactionStatus.LIMIT_REACHED, "Set a non-zero per-action currency budget before spending.")
         if budget.max_items_per_action == 0 and item_count:
