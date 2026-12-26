@@ -304,6 +304,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 status = (
                     "EXPERIMENTAL · LIVE-GAME VALIDATION REQUIRED" if key == "auto_fishing"
                     else "AVAILABLE · LOCAL REMINDER" if key == "aquarium_reminder"
+                    else "AVAILABLE · DISCORD WEBHOOK" if key in {"discord_catch_alerts", "hourly_reports"}
                     else "AVAILABLE · ENGINE OPTION" if available
                     else "LOCKED · IMPLEMENTATION REQUIRED"
                 )
