@@ -183,10 +183,6 @@ class ZeroClient(ZeroClientEnhancements):
 
         self.nav_frame = tk.Frame(sidebar, bg="#100d19")
         self.nav_frame.pack(fill="x")
-        for label, page in (("OVERVIEW", self.dashboard_page), ("SCREEN CAPTURE", self.capture_page), ("PREFERENCES", self.settings_page)):
-            ttk.Button(self.nav_frame, text=label, style="Nav.TButton",
-                       command=lambda target=page: self.pages.select(target)).pack(
-                           fill="x", padx=10, pady=3)
 
         tk.Frame(sidebar, bg="#30283c", height=1).pack(fill="x", padx=16, pady=16)
         tk.Label(sidebar, text="SESSION STATUS", bg="#100d19", fg="#827b91",
