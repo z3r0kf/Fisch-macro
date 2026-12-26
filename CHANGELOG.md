@@ -1,0 +1,28 @@
+# Changelog
+
+## 2026-12-26 — Zero Client engineering milestone
+
+### Added
+- Calibration-gated standard-rod fishing engine with the profile-specific sequence: cast → optional shake → bite → minigame → catch.
+- Live Auto Shake, Auto Reel and Perfect Cast controls. Manual shake/reel modes remain available.
+- Per-rod screen-region, HSV and visual-template calibration tools, with templates cached and matched using vectorized coarse-to-fine detection.
+- Fail-safe input controller with exact Roblox Player foreground guard, focus-loss disarm, heartbeat watchdog and retryable release cleanup.
+- Catch-result and recovery UI-clear gates to prevent unsafe recasts.
+- Persistent confirmed fish-catch totals in Statistics.
+- Opt-in hourly Personal Aquarium reminder. It sends no game input and does not claim rewards.
+- Smiling purple-sunglasses monkey mascot.
+- Windows DPI-awareness setup and a 100% display-scaling recommendation for initial calibration.
+
+### Verified
+- Windows Python compilation passed.
+- 166 unit tests passed.
+- PyInstaller produced and verified the Windows executable.
+- GitHub Actions uploaded the ZeroClient-Windows artifact.
+
+### Still outstanding before release-ready
+- Real Fisch screenshot/capture calibration and repeated live Windows fishing trials.
+- Rod-specific custom minigame handlers and automatic rod identification.
+- Automated Aquarium, Totem, Appraiser and other optional game interactions.
+- Manual high-DPI/multi-monitor and long-session stability testing.
+
+The passing synthetic tests and Windows build do not prove live-game detection accuracy. Keep Auto Fishing disabled until the active rod is calibrated and validated with the live checklist.
