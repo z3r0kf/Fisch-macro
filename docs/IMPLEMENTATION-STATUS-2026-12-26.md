@@ -21,12 +21,14 @@ This report separates code that has been added from features that are genuinely 
 - Automation toggles are explicitly labelled preference-only because no game automation engine is connected.
 - Windows executable build scripts now collect keyring resources.
 
+- Shake-required profiles cannot skip the shake state; no-shake profiles cannot enter it. Bite detection and minigame waiting remain ordered after that profile-specific branch. Unit tests cover both paths.
+
 ## Still incomplete / not verified
 - The current drawn monkey is not the exact simple sunglasses-monkey reference selected by the user. The mascot click is wired, but the artwork must be replaced only when the exact reference can be recovered/provided; do not substitute a different design.
 - The main app still uses a left navigation rail and notebook tabs; it is not yet a fully custom polished navigation shell.
 - Keybinds are editable and collision-checked. The F8-F11 automation shortcuts only change saved preference states; they do not control Fisch until an automation engine exists.
 - Discord connection, account information, official community link and support portal are placeholders.
-- Auto Fishing, Auto Reel and Perfect Cast do not control Fisch. The automation state machine and visual recognition pipeline are not connected to the app.
+- Auto Fishing, Auto Reel and Perfect Cast do not control Fisch. The state machine now enforces the corrected rod-specific order: cast → shake → detect bite → wait for minigame → reel → confirm catch when shaking is required; profiles that skip shaking go cast → detect bite → wait for minigame → reel → confirm catch. Rod profiles can create the matching guarded state machine, but live screen recognition, rod identification and game input are not connected.
 - No real-game calibration or end-to-end Fisch automation test has been possible from repository-only changes.
 - AI key format is checked before storage; actual validity is determined by the first API request. API use can cost money.
 - Automated tests mock the API and credential store; no real user key or live billable API request has been used.
