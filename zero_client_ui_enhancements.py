@@ -178,6 +178,7 @@ class ZeroClientEnhancements:
         self.ai_setup_marker.parent.mkdir(parents=True, exist_ok=True)
         self.ai_setup_marker.write_text("configured" if choice else "skipped", encoding="utf-8")
         if choice:
+            self._force_ai_enable = True
             self._configure_ai()
 
     def _configure_ai(self):
@@ -186,17 +187,21 @@ class ZeroClientEnhancements:
         except AIConfigurationError as exc:
             messagebox.showerror("AI setup", str(exc))
             return
-        choice = messagebox.askyesnocancel(
-            "Optional AI assistant",
-            "Would you like to connect your own OpenAI API key?\n\n"
-            "Yes: enter a key and enable the research assistant.\n"
-            "No: remove any saved key and keep AI disabled.\n"
-            "Cancel: leave the current setting unchanged.\n\n"
-            "API usage may incur separate charges. A ChatGPT subscription does not include API credits."
-            + ("\n\nA key is currently saved." if configured else ""),
-            parent=self.root)
-        if choice is None:
-            return
+        if getattr(self, "_force_ai_enable", False):
+            choice = True
+            self._force_ai_enable = False
+        else:
+            choice = messagebox.askyesnocancel(
+                "Optional AI assistant",
+                "Would you like to connect your own OpenAI API key?\n\n"
+                "Yes: enter a key and enable the research assistant.\n"
+                "No: remove any saved key and keep AI disabled.\n"
+                "Cancel: leave the current setting unchanged.\n\n"
+                "API usage may incur separate charges. A ChatGPT subscription does not include API credits."
+                + ("\n\nA key is currently saved." if configured else ""),
+                parent=self.root)
+            if choice is None:
+                return
         if choice is False:
             try:
                 self.ai_key_store.delete()
