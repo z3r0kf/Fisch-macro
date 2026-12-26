@@ -180,6 +180,9 @@ class SafeInputTests(unittest.TestCase):
         self.assertEqual(self.backend.events, ["press_left", "release_left"])
         self.assertTrue(self.controller.watchdog_tripped)
         self.assertFalse(self.controller.held_inputs)
+        self.assertFalse(self.controller.armed)
+        with self.assertRaises(RuntimeError):
+            self.controller.hold_left()
 
     def test_heartbeat_keeps_control_held_but_stall_releases_it(self):
         self.controller.arm()
@@ -193,6 +196,9 @@ class SafeInputTests(unittest.TestCase):
         self.controller.tick()
         self.assertEqual(self.backend.events, ["press_left", "release_left"])
         self.assertTrue(self.controller.watchdog_tripped)
+        self.assertFalse(self.controller.armed)
+        with self.assertRaises(RuntimeError):
+            self.controller.hold_left()
 
     def test_explicit_rearm_resets_watchdog_trip_latch(self):
         self.controller.arm()
