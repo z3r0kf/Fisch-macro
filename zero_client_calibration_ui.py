@@ -166,12 +166,18 @@ class CalibrationToolsMixin:
                     font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 12))
                 action_button(body, "TEST CURRENT FRAME", self._test_current_frame)
                 action_button(body, "TEST ROD IDENTIFICATION", self._test_rod_identity)
-                action_button(body, "REFRESH CALIBRATION STATUS", self._refresh_calibration_status)
                 status = getattr(self, "calibration_status_label", None)
-                if status is not None:
-                    tk.Label(body, text=status.cget("text"), bg="#171321", fg="#f2c66d",
-                             wraplength=590, justify="left", padx=10, pady=10).pack(
-                                 anchor="w", fill="x", pady=(8, 0))
+                wizard_status = tk.Label(
+                    body, text=status.cget("text") if status is not None else "Calibration status unavailable.",
+                    bg="#171321", fg="#f2c66d", wraplength=590, justify="left",
+                    padx=10, pady=10)
+                wizard_status.pack(anchor="w", fill="x", pady=(8, 0))
+                def refresh_wizard_status():
+                    self._refresh_calibration_status()
+                    current = getattr(self, "calibration_status_label", None)
+                    if current is not None:
+                        wizard_status.configure(text=current.cget("text"))
+                action_button(body, "REFRESH CALIBRATION STATUS", refresh_wizard_status)
 
             for child in footer.winfo_children():
                 child.destroy()
