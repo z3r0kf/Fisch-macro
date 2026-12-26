@@ -81,6 +81,21 @@ class CalibratedDetectorTests(unittest.TestCase):
         self.assertTrue(result.detected, result.reason)
         self.assertEqual(result.bounds, (7, 9, 12, 13))
 
+    def test_large_template_uses_coarse_scale_then_exact_pixel_refinement(self):
+        frame = Image.new("RGB", (200, 120), "#101010")
+        template = Image.new("RGB", (32, 24), "#e0e0e0")
+        draw = ImageDraw.Draw(template)
+        draw.rectangle((2, 3, 10, 18), fill="#252525")
+        draw.ellipse((18, 5, 28, 15), fill="#ff0000")
+        draw.line((0, 22, 31, 1), fill="#0088ff", width=2)
+        frame.paste(template, (57, 43))
+        result = detect_visual_template(
+            frame, NormalizedRegion(0, 0, 1, 1), template,
+            minimum_confidence=.99, stride=3,
+        )
+        self.assertTrue(result.detected, result.reason)
+        self.assertEqual(result.bounds, (57, 43, 89, 67))
+
     def test_template_detector_rejects_low_detail_template(self):
         frame = Image.new("RGB", (40, 30), "#101010")
         template = Image.new("RGB", (5, 4), "#ffffff")
