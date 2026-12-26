@@ -105,6 +105,13 @@ class CalibrationToolsMixin:
                 name for name in colour_names
                 if getattr(detectors, name) is None
             ]
+            required_templates = ["cast", "bite", "reel", "progress", "catch"]
+            if profile.shake_required:
+                required_templates.append("shake")
+            saved_templates = set(self.template_store.list_stages(profile.rod_name))
+            missing_templates = [
+                name for name in required_templates if name not in saved_templates
+            ]
             if profile.minigame_type == "custom":
                 detail = (f"Custom handler '{profile.minigame_name}' is not registered. "
                           "Calibration does not enable automation.")
@@ -119,12 +126,14 @@ class CalibrationToolsMixin:
                     parts.append("regions: " + ", ".join(missing_regions))
                 if missing_colours:
                     parts.append("HSV colours: " + ", ".join(missing_colours))
+                if missing_templates:
+                    parts.append("templates: " + ", ".join(missing_templates))
                 self.calibration_status_label.configure(
                     text=f"{profile.rod_name}: NOT CALIBRATED · Missing " + "; ".join(parts),
                     fg="#f2c66d")
             else:
                 self.calibration_status_label.configure(
-                    text=f"{profile.rod_name}: REGIONS + HSV COMPLETE · Detector thresholds and live accuracy still need validation.",
+                    text=f"{profile.rod_name}: REGIONS + HSV + TEMPLATES COMPLETE · Detector thresholds and live accuracy still need validation.",
                     fg="#50d890")
         except Exception as exc:
             self.calibration_status_label.configure(
@@ -329,6 +338,7 @@ class CalibrationToolsMixin:
             except Exception as exc:
                 messagebox.showerror("Template", str(exc), parent=window)
                 return
+            self._refresh_calibration_status()
             window.destroy()
             messagebox.showinfo("Template saved",
                 f"Saved the {stage} template for {rod.name}.\n{path}",
