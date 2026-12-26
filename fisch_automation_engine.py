@@ -137,17 +137,20 @@ class FischAutomationEngine:
         self.inputs = inputs
         # Standalone engine defaults to full automation; the desktop UI applies
         # the user's explicit saved Auto Shake / Auto Reel preferences at start.
-        if not isinstance(auto_shake_enabled, bool) or not isinstance(auto_reel_enabled, bool):
-            raise ValueError("Auto Shake and Auto Reel settings must be booleans")
+        if any(not isinstance(value, bool) for value in (
+                auto_shake_enabled, auto_reel_enabled, perfect_cast_enabled)):
+            raise ValueError("Auto Shake, Auto Reel and Perfect Cast settings must be booleans")
         self.auto_shake_enabled = auto_shake_enabled
         self.auto_reel_enabled = auto_reel_enabled
+        self.perfect_cast_enabled = perfect_cast_enabled
         self.clock = clock
         self.timeouts = timeouts or FishingTimeouts()
         self.max_recoveries = max_recoveries
         self.analyzer = analyzer or FischFrameAnalyzer(calibration, detectors, templates)
         self.machine = FishingStateMachine(shake_required=profile.shake_required)
         self.cast_controller = CastChargeController(
-            inputs, clock=clock, timeout_seconds=self.timeouts.cast_charge)
+            inputs, clock=clock, timeout_seconds=self.timeouts.cast_charge,
+            perfect_cast_enabled=self.perfect_cast_enabled)
         self.shake_controller = ShakePromptController(
             inputs, stable_frames=2, minimum_confidence=0.94,
             screen_origin=screen_origin)
