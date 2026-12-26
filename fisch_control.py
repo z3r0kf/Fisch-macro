@@ -158,6 +158,12 @@ class ReelController:
         self.inputs.tick()
         return decision
 
+    def pause(self) -> None:
+        """Release active reel inputs while preserving the startup-lock clock."""
+        self.controller.reset()
+        self.inputs.release_left()
+        self.inputs.release_space()
+
     def stop(self) -> None:
         self.controller.reset()
         self.started_at = None
