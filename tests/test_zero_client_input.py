@@ -1,4 +1,4 @@
-import unittest
+import time\nimport unittest
 
 from zero_client_input import SafeInputController
 
@@ -26,6 +26,21 @@ class SafeInputTests(unittest.TestCase):
         self.controller = SafeInputController(
             self.backend, focus_check=lambda: self.focus[0],
             max_hold_seconds=.2, clock=self.clock)
+
+    def tearDown(self):
+        self.controller.close()
+
+    def test_independent_watchdog_releases_when_control_loop_stalls(self):
+        controller = SafeInputController(
+            self.backend, focus_check=lambda: True, max_hold_seconds=.05)
+        try:
+            controller.arm()
+            controller.hold_left()
+            time.sleep(.14)
+            self.assertEqual(self.backend.events, ["press_left", "release_left"])
+            self.assertFalse(controller.held_inputs)
+        finally:
+            controller.close()
 
     def test_disarmed_by_default(self):
         with self.assertRaises(RuntimeError):
