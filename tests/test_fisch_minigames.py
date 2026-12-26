@@ -16,7 +16,9 @@ class Backend:
 
 class DummyHandler:
     def __init__(self, inputs): self.inputs = inputs
-    def update(self, reading): return reading
+    def start(self): pass
+    def update(self, reading, progress=None): return reading
+    def pause(self): pass
     def stop(self): pass
 
 
