@@ -68,7 +68,7 @@ ExoPanda's own public FAQ describes screen-based image/color/AI recognition and 
 
 - `fisch_calibration.py`: versioned, per-rod calibration records, normalized screen regions, thresholds and optional HSV detector settings. An empty profile is deliberately not considered calibrated; legacy calibration filenames migrate safely.
 - `fisch_templates.py`: validated local-only visual template storage per rod and stage.
-- `fisch_detection.py`: coarse-to-fine template matching with pixel-level local refinement, low-detail rejection and ambiguous-match rejection.
+- `fisch_detection.py`: coarse-to-fine template matching with quarter-resolution search for larger samples, pixel-level local refinement, low-detail rejection, ambiguous-match rejection and same-location temporal stability gates.
 - `fisch_template_analyzer.py`: profile-driven loading of each rod's saved template and calibrated search region for cast, shake, bite, reel, progress and catch signals; it reports detections but does not issue inputs.
 - `fisch_frame_analyzer.py`: one-frame aggregator for cast, shake, bite, minigame, reel geometry, progress and catch. If capture dimensions differ from calibration, every signal fails closed.
 - The Rod Profiles calibration panel can crop local per-rod templates, sample HSV colours for cast/reel/progress detectors, and run a read-only test against the current live frame; it reports detector confidence/reasons and never sends input.
