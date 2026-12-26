@@ -113,7 +113,9 @@ class AssistantTests(unittest.TestCase):
         result = OpenAIAssistant(store, opener=opener).ask([], "Research this")
         self.assertEqual(result["answer"], "Here is the researched answer.")
         self.assertEqual(result["sources"][0]["url"], "https://example.com/source")
-        self.assertEqual(captured["payload"]["tools"], [{"type": "web_search"}])
+        self.assertEqual(captured["payload"]["tools"], [{"type": "web_search", "search_context_size": "high"}])
+        self.assertEqual(captured["payload"]["reasoning"], {"effort": "high"})
+        self.assertEqual(captured["payload"]["max_tool_calls"], 4)
         self.assertEqual(captured["authorization"], "Bearer sk-test-example")
 
 
