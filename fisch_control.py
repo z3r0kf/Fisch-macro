@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import time
 from typing import Literal
 
 from fisch_fishing_core import (
-    BarReading, RectangleController, RectangleReading, choose_cast_release,
+    BarReading, ControlDecision, RectangleController, RectangleReading, choose_cast_release,
 )
 from fisch_detection import ShakePromptDetection
 from zero_client_input import SafeInputController
@@ -65,17 +66,52 @@ class ReelController:
                  control: Literal["left", "space"] = "left",
                  hold_direction: int = 1,
                  minimum_confidence: float = 0.85,
-                 minimum_overlap: float = 0.92):
+                 minimum_overlap: float = 0.92,
+                 startup_lock_seconds: float = 1.2,
+                 unlock_progress_threshold: float = 0.20,
+                 clock=time.monotonic):
         if control not in {"left", "space"}:
             raise ValueError("control must be left or space")
+        if not 0.0 <= startup_lock_seconds <= 5.0:
+            raise ValueError("startup_lock_seconds must be between 0 and 5")
+        if not 0.0 <= unlock_progress_threshold <= 1.0:
+            raise ValueError("unlock_progress_threshold must be between 0 and 1")
         self.inputs = inputs
         self.control = control
+        self.startup_lock_seconds = startup_lock_seconds
+        self.unlock_progress_threshold = unlock_progress_threshold
+        self.clock = clock
+        self.started_at: float | None = None
         self.controller = RectangleController(
             hold_direction=hold_direction,
             minimum_confidence=minimum_confidence,
             minimum_overlap=minimum_overlap)
 
-    def update(self, reading: RectangleReading):
+    def start(self) -> None:
+        self.started_at = self.clock()
+        self.controller.reset()
+        self.inputs.release_all()
+
+    def update(self, reading: RectangleReading, *, progress: float | None = None):
+        if progress is not None and (
+                isinstance(progress, bool) or not isinstance(progress, (int, float))
+                or not math.isfinite(progress) or not 0.0 <= progress <= 1.0):
+            raise ValueError("progress must be a finite normalized value")
+        if self.started_at is None:
+            self.start()
+        elapsed = self.clock() - self.started_at
+        unlocked_by_time = elapsed >= self.startup_lock_seconds
+        unlocked_by_progress = (
+            progress is not None and progress >= self.unlock_progress_threshold)
+        if not (unlocked_by_time or unlocked_by_progress):
+            self.inputs.release_left()
+            self.inputs.release_space()
+            self.controller.reset()
+            self.inputs.tick()
+            return ControlDecision(
+                None, "Fisch minigame startup lock; waiting for 1.2 seconds or 20% progress",
+                reading.overlap_ratio,
+            )
         decision = self.controller.decide(reading)
         if decision.hold is None:
             self.inputs.release_left()
@@ -95,6 +131,7 @@ class ReelController:
 
     def stop(self) -> None:
         self.controller.reset()
+        self.started_at = None
         self.inputs.release_all()
 
 
