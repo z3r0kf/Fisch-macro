@@ -578,6 +578,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             raise
         self.automation_inputs = inputs
         self.automation_engine = engine
+        self.last_fishing_metrics_summary = engine.metrics.summary()
+        if self.fishing_stats_summary is not None:
+            self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
         self._last_engine_state = engine.state
         if hasattr(self, "logger"):
             self.logger.info("Auto Fishing started for rod profile %s", profile.name)
