@@ -25,7 +25,7 @@
 - Optional screen-based rod identification from user-captured hotbar templates, with confidence/margin checks, ambiguity rejection and automatic fallback to the saved manual profile.
 - Disarmed-by-default input safety adapter with foreground checks, independent heartbeat watchdog, bounded holds and release cleanup.
 - Unit-tested cast-charge, shake-prompt click and reel hold/release controllers built on the safe input adapter.
-- Interactive per-rod screen-region selection, visual-template capture and HSV colour sampling from live frames in Rod Profiles.
+- Guided Rod Setup Wizard for profile creation, stage-by-stage region/template capture, HSV colour sampling, optional rod identity templates and final calibration checks, alongside the full manual calibration tools.
 - Read-only live-frame analysis panel that reports cast, shake, bite, minigame, reel, progress and catch detection status without sending inputs.
 - Reusable coarse-to-fine template matching for user-provided visual samples, including shake prompts, with same-location temporal stability gates for bite/catch signals.
 - State-selective Fisch frame analyzer for calibrated cast, shake, bite, minigame, reel, progress and catch signals; templates are cached in memory and stale capture dimensions disable all detections.
