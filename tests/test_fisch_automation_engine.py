@@ -135,7 +135,8 @@ class AutomationEngineTests(unittest.TestCase):
         sequence = [
             empty_signals(),  # CHECK_READY -> CAST_CHARGE
             with_signals(cast=BarDetection(cast_reading, .99, "cast")),  # release
-            empty_signals(), empty_signals(),  # CAST_VERIFY -> SHAKING
+            with_signals(cast_ui=td(True, (20, 10, 30, 20))),  # cast UI appears
+            empty_signals(), empty_signals(),  # cast UI clears -> SHAKING
             with_signals(shake=shake), with_signals(shake=shake),  # one shake click
             with_signals(bite=bite), with_signals(bite=bite),  # confirm bite
             with_signals(bite=bite),  # DETECTING_BITE -> WAITING
@@ -165,6 +166,23 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(states[-1], FishingState.CHECK_READY)
         self.assertIn(("click_at", 20, 30), self.backend.events)
 
+    def test_cast_is_not_verified_when_cast_ui_never_appears(self):
+        sequence = [
+            empty_signals(),
+            with_signals(cast=BarDetection(BarReading(.3, .2, .4, .99), .99, "cast")),
+            empty_signals(),
+            empty_signals(),
+        ]
+        engine = self.make_engine(sequence)
+        engine.start()
+        engine.process_frame(self.frame)  # begin cast charge
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.CAST_VERIFY)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.CAST_VERIFY)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.CAST_VERIFY)
+        self.clock.advance(3.1)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
+        self.assertFalse(self.inputs.held_inputs)
+
     def test_no_shake_profile_skips_shaking_state(self):
         profile = RodProfile("Test Rod", shake_required=False)
         calibration = FischCalibration(
@@ -183,6 +201,7 @@ class AutomationEngineTests(unittest.TestCase):
         sequence = [
             empty_signals(),
             with_signals(cast=BarDetection(BarReading(.3, .2, .4, .99), .99, "cast")),
+            with_signals(cast_ui=td(True, (20, 10, 30, 20))),
             empty_signals(), empty_signals(),
         ]
         engine = self.make_engine(sequence, profile=profile, calibration=calibration)
