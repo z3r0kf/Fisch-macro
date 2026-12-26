@@ -10,6 +10,7 @@
 - API keys are stored through the operating-system credential store via keyring, not in project files or logs.
 - Auto Fishing is wired to the calibration-gated standard-rod engine. Auto Shake controls prompt clicks, Auto Reel switches between automatic and manual reeling, and Perfect Cast switches between green-zone timing and an earlier standard cast release. Pause All stops the active engine and releases owned inputs.
 - F6 starts/stops automation (monitor + Auto Fishing); F7 is emergency stop, F8 Pause All, F9 Auto Fishing, F10 Auto Reel and F11 Perfect Cast by default. The on-screen monitor button can start monitoring without arming automation.
+- Global hotkeys are suppressed from reaching Fisch. After confirmation, Auto Fishing waits for Roblox foreground focus before arming and stops immediately if focus is lost.
 - Live screen capture preview with selectable monitor and capture region.
 - Pixel-change meter (visual movement indicator, not game-state recognition).
 - Save preview frames as PNG.
