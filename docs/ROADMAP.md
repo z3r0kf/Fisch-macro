@@ -3,7 +3,7 @@
 ## Foundations now in the repository
 - Persistent settings store and named screen-capture profiles.
 - Theme palette registry (Midnight Purple, Deep Ocean, Forest and Mono).
-- Persistent session, monitor-time and captured-frame statistics.
+- Persistent monitoring statistics plus live per-session fishing metrics (casts, verified casts, bites, minigames, confirmed catches, recoveries and errors).
 - Rotating diagnostic log.
 - Local extension discovery (extensions are not executed automatically; explicit opt-in loading is still to be built).
 - Game registry, with Fisch as the first registered game.
@@ -13,7 +13,7 @@
 ## Fisch automation status
 - The Auto Fishing toggle now connects a calibration-gated standard-rod engine to the live screen monitor.
 - The engine uses visible-screen template/HSV detections and ordinary foreground-guarded OS input, with per-stage timeouts, bounded recovery, watchdog trip handling and emergency stop.
-- Real-game calibration and manual end-to-end Windows testing are still required; custom minigame handlers and automatic rod identification remain incomplete.
+- Real-game calibration and manual end-to-end Windows testing are still required. The custom minigame handler registry contract exists, but no rod-specific handlers are registered; automatic rod identification remains incomplete.
 
 ## Future module work
 - Put each game's screen-recognition rules in its own game package.
