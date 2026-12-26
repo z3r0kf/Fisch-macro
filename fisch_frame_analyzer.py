@@ -40,6 +40,19 @@ class FischFrameAnalyzer:
         self.templates = FischTemplateAnalyzer(calibration, templates, stride=stride)
 
     def detect(self, frame: Image.Image) -> FischFrameSignals:
+        if (self.calibration.capture_size is not None
+                and frame.size != self.calibration.capture_size):
+            reason = "capture dimensions changed; recalibrate this rod's regions and templates"
+            missing_template = lambda: TemplateDetection(False, None, 0.0, reason)
+            return FischFrameSignals(
+                cast=BarDetection(None, 0.0, reason),
+                shake=ShakePromptDetection(False, None, 0.0, reason),
+                bite=missing_template(),
+                minigame=missing_template(),
+                reel=ReelDetection(None, 0.0, reason),
+                progress=ProgressDetection(None, 0.0, reason),
+                catch=missing_template(),
+            )
         regions = self.calibration.regions
         thresholds = self.calibration.thresholds
 
