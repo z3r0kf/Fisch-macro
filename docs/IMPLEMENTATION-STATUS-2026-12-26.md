@@ -24,6 +24,7 @@ This report separates code that has been added from features that are genuinely 
 - Auto Fishing is a calibration-gated live engine toggle. Auto Shake controls prompt clicks, Auto Reel switches between automatic and manual reeling, and Perfect Cast selects green-zone timing or earlier standard-cast timing. The UI shows all three active modes.
 - Windows executable build scripts now collect keyring, pynput and NumPy resources.
 - Statistics now persist total confirmed catches and show current/last-session casts, verified casts, bites, minigames, catches, recoveries and errors. A catch is added to the total only after the catch-result UI clears and the engine is ready for the next cast.
+- The opt-in Personal Aquarium reminder runs hourly only while Zero Client is open. It sends no game inputs, never claims rewards, and avoids showing a focus-stealing popup while Auto Fishing is active.
 
 - Shake-required profiles cannot skip the shake state; no-shake profiles cannot enter it. Bite detection and minigame waiting remain ordered after that profile-specific branch. Unit tests cover both paths.
 
