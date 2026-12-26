@@ -87,6 +87,19 @@ Research sources (public documentation checked 2026-12-26):
 4. Rod profile management, settings import/export, and troubleshooting checks.
 5. Release notes, signed builds if feasible, and verified artifact publishing.
 
+## Global automation toggle rules
+
+- Every automation must have its own clearly visible on/off toggle. This includes auto-fishing, perfect cast, shake handling, auto-reel, Auto Aquarium, Auto Totems, Auto Appraisal, Auto Potions, reconnect, weather-triggered actions, and each notification category.
+- All automation toggles default to OFF on a fresh install. Enabling one feature must never silently enable another.
+- Provide a master **Pause All Automations** control that immediately prevents new automated actions and releases any held mouse/keyboard input. It must not erase the user's individual toggle preferences.
+- The master control is an additional safety override, not a replacement for individual toggles. A feature runs only when its own toggle is ON and the master pause is OFF.
+- Show each toggle's current state in the dashboard and persist the user's choices across restarts. Clearly distinguish a saved preference from an automation that is currently active or temporarily paused.
+- Turning a feature OFF must stop it promptly, cancel queued actions, and release any input it owns. For spending/consumable actions, do not begin another transaction after OFF is requested.
+- Provide per-feature Start/Stop controls where a one-shot or session action makes more sense than a persistent toggle. Never auto-start a session just because the application opens.
+- Notifications are independently switchable by category (ordinary catches, rare catches, hourly summaries, disconnect alerts); a configured webhook alone must not mean notifications are enabled.
+- Dependencies must be explicit. If a feature requires another subsystem, explain that dependency and ask before enabling it; never turn the dependency on silently.
+- Keep the emergency stop always available and higher priority than every toggle or hotkey.
+
 ## Engineering rules
 - Screen-only recognition and ordinary OS-level input. No Roblox process injection, hooks, memory reading, patching, exploit APIs, or anti-cheat evasion.
 - No input when game focus is lost, capture is stale, or recognition confidence is below threshold.
