@@ -58,8 +58,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self._assistant_windows = []
         self._drawer_animation_id = None
         self.ai_setup_marker = Path.home() / ".zero-client" / "ai_setup_seen"
-        if not self.ai_setup_marker.exists():
-            self.root.after(700, self._first_run_ai_choice)
+        # AI is strictly opt-in: do not interrupt first launch with a key/setup prompt.
 
         self.automations_container = tk.Frame(self.pages, bg="#0b0a12")
         self.automations_canvas = tk.Canvas(
