@@ -10,6 +10,11 @@
 - GitHub latest-release metadata checker. It never silently downloads or installs updates.
 - Configurable emergency-stop hotkey.
 
+## Fisch automation status
+- The Auto Fishing toggle now connects a calibration-gated standard-rod engine to the live screen monitor.
+- The engine uses visible-screen template/HSV detections and ordinary foreground-guarded OS input, with per-stage timeouts, bounded recovery, watchdog trip handling and emergency stop.
+- Real-game calibration and manual end-to-end Windows testing are still required; custom minigame handlers and automatic rod identification remain incomplete.
+
 ## Future module work
 - Put each game's screen-recognition rules in its own game package.
 - Add extension management, permission prompts and an extension settings page.
@@ -17,5 +22,4 @@
 - Add richer statistics charts and CSV export.
 - Add further game modules only when their rules and screen interfaces are supported.
 
-Zero Client remains a screen monitor. The modular foundation does not add gameplay
-input automation, stealth, or anti-cheat bypasses.
+Zero Client uses visible-screen recognition and ordinary OS input only. It does not read or write Roblox process memory, inject code, conceal automation, or bypass anti-cheat systems.
