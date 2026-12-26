@@ -81,6 +81,29 @@ class CalibratedDetectorTests(unittest.TestCase):
         self.assertTrue(result.detected, result.reason)
         self.assertEqual(result.bounds, (7, 9, 12, 13))
 
+    def test_template_detector_rejects_low_detail_template(self):
+        frame = Image.new("RGB", (40, 30), "#101010")
+        template = Image.new("RGB", (5, 4), "#ffffff")
+        result = detect_visual_template(
+            frame, NormalizedRegion(0, 0, 1, 1), template,
+            minimum_confidence=0.9,
+        )
+        self.assertFalse(result.detected)
+        self.assertIn("too little visual detail", result.reason)
+
+    def test_template_detector_rejects_two_equally_good_matches(self):
+        frame = Image.new("RGB", (60, 30), "#101010")
+        template = Image.new("RGB", (5, 4), "#ffffff")
+        ImageDraw.Draw(template).point((1, 1), fill="#ff0000")
+        frame.paste(template, (7, 9))
+        frame.paste(template, (42, 9))
+        result = detect_visual_template(
+            frame, NormalizedRegion(0, 0, 1, 1), template,
+            minimum_confidence=0.99, stride=2,
+        )
+        self.assertFalse(result.detected)
+        self.assertIn("ambiguous", result.reason)
+
     def test_template_detector_rejects_unmatched_visual(self):
         frame = Image.new("RGB", (40, 30), "#101010")
         template = Image.new("RGB", (5, 4), "#ffffff")
@@ -94,6 +117,7 @@ class CalibratedDetectorTests(unittest.TestCase):
     def test_shake_detector_wraps_generic_template_match(self):
         frame = Image.new("RGB", (50, 40), "#111111")
         template = Image.new("RGB", (6, 5), "#e0e0e0")
+        ImageDraw.Draw(template).rectangle((1, 1, 2, 3), fill="#252525")
         frame.paste(template, (18, 14))
         result = detect_shake_prompt(
             frame, NormalizedRegion(0, 0, 1, 1), template,
