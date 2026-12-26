@@ -5,7 +5,9 @@ creates and validates its regions against local captures.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -49,8 +51,9 @@ class DetectorThresholds:
             if name == "stable_frames":
                 if not isinstance(value, int) or value < 1 or value > 30:
                     raise ValueError("stable_frames must be an integer from 1 to 30")
-            elif not 0.5 <= value <= 1.0:
-                raise ValueError(f"{name} must be between 0.5 and 1.0")
+            elif (isinstance(value, bool) or not isinstance(value, (int, float))
+                  or not math.isfinite(value) or not 0.5 <= value <= 1.0):
+                raise ValueError(f"{name} must be a finite number between 0.5 and 1.0")
 
 
 @dataclass(frozen=True)
@@ -69,17 +72,25 @@ class FischCalibration:
     def __post_init__(self) -> None:
         if not isinstance(self.rod_name, str) or not _PROFILE_NAME.fullmatch(self.rod_name.strip()):
             raise ValueError("rod_name must be 1-64 safe printable characters")
+        if not isinstance(self.shake_required, bool):
+            raise ValueError("shake_required must be a boolean")
         if self.minigame_type not in {"standard", "custom"}:
             raise ValueError("minigame_type must be standard or custom")
+        if not isinstance(self.minigame_name, str):
+            raise ValueError("minigame_name must be a string")
         if self.minigame_type == "custom" and not self.minigame_name.strip():
             raise ValueError("custom minigames require a name")
         if self.schema_version != SCHEMA_VERSION:
             raise ValueError("unsupported calibration schema version")
-        if self.ui_scale_percent is not None and not 50 <= self.ui_scale_percent <= 300:
-            raise ValueError("ui_scale_percent must be between 50 and 300")
+        if self.ui_scale_percent is not None and (
+                type(self.ui_scale_percent) is not int or not 50 <= self.ui_scale_percent <= 300):
+            raise ValueError("ui_scale_percent must be an integer between 50 and 300")
         if self.capture_size is not None:
-            if len(self.capture_size) != 2 or any(v < 1 or v > 16384 for v in self.capture_size):
-                raise ValueError("capture_size must contain valid width and height")
+            if (len(self.capture_size) != 2
+                    or any(type(v) is not int or v < 1 or v > 16384 for v in self.capture_size)):
+                raise ValueError("capture_size must contain valid integer width and height")
+        if not isinstance(self.notes, str):
+            raise ValueError("notes must be a string")
         if len(self.notes) > 1000:
             raise ValueError("notes are limited to 1000 characters")
 
@@ -167,7 +178,7 @@ def calibration_from_dict(data: Any) -> tuple[FischCalibration, FischCalibration
     regions = RegionSet(**{name: _region_from_dict(regions_raw.get(name))
                            for name in ("cast", "shake", "bite", "reel", "progress", "catch")})
     profile = FischCalibration(
-        rod_name=data["rod_name"], shake_required=bool(data.get("shake_required", True)),
+        rod_name=data["rod_name"], shake_required=data.get("shake_required", True),
         minigame_type=data.get("minigame_type", "standard"),
         minigame_name=data.get("minigame_name", ""), regions=regions,
         thresholds=DetectorThresholds(**data.get("thresholds", {})),
@@ -185,8 +196,11 @@ class FischCalibrationStore:
     def _path(self, rod_name: str) -> Path:
         if not isinstance(rod_name, str) or not _PROFILE_NAME.fullmatch(rod_name.strip()):
             raise ValueError("invalid rod name")
-        slug = re.sub(r"[^a-z0-9]+", "-", rod_name.casefold()).strip("-")
-        return self.root / f"{slug}.json"
+        normalized = rod_name.casefold()
+        slug = re.sub(r"[^a-z0-9]+", "-", normalized).strip("-") or "rod"
+        # Keep punctuation variants distinct (for example "Rod+A" vs "Rod A").
+        suffix = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:10]
+        return self.root / f"{slug}-{suffix}.json"
 
     def save(self, profile: FischCalibration,
              detectors: FischCalibrationBundle | None = None) -> Path:
