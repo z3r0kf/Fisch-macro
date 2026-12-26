@@ -1,0 +1,57 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+from fisch_calibration import FischCalibration, FischCalibrationBundle, RegionSet
+from fisch_detection import NormalizedRegion
+from fisch_frame_analyzer import FischFrameAnalyzer
+from fisch_templates import FischTemplateStore
+
+
+class FischFrameAnalyzerTests(unittest.TestCase):
+    def test_one_frame_returns_all_profile_signal_slots(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = FischTemplateStore(Path(directory))
+            frame = Image.new("RGB", (120, 80), "#101010")
+            regions = {}
+            for index, stage in enumerate(("shake", "bite", "reel", "catch")):
+                template = Image.new("RGB", (8, 7), "#e0e0e0")
+                ImageDraw.Draw(template).rectangle((1, 1, 3, 5), fill="#252525")
+                frame.paste(template, (10 + index * 25, 20))
+                store.save("Test Rod", stage, template)
+                regions[stage] = NormalizedRegion(0, 0, 1, 1)
+            calibration = FischCalibration("Test Rod", regions=RegionSet(**regions))
+            analyzer = FischFrameAnalyzer(
+                calibration, FischCalibrationBundle(), store)
+            signals = analyzer.detect(frame)
+            self.assertTrue(signals.shake.detected)
+            self.assertTrue(signals.bite.detected)
+            self.assertTrue(signals.minigame.detected)
+            self.assertTrue(signals.catch.detected)
+            self.assertIsNone(signals.cast.reading)
+            self.assertIsNone(signals.reel.reading)
+            self.assertIsNone(signals.progress.progress)
+
+    def test_dimension_mismatch_fails_closed_for_all_templates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = FischTemplateStore(Path(directory))
+            calibration = FischCalibration(
+                "Test Rod", regions=RegionSet(
+                    shake=NormalizedRegion(0, 0, 1, 1),
+                    bite=NormalizedRegion(0, 0, 1, 1),
+                    reel=NormalizedRegion(0, 0, 1, 1),
+                    catch=NormalizedRegion(0, 0, 1, 1),
+                ), capture_size=(120, 80))
+            analyzer = FischFrameAnalyzer(
+                calibration, FischCalibrationBundle(), store)
+            signals = analyzer.detect(Image.new("RGB", (240, 160)))
+            self.assertIn("dimensions changed", signals.shake.reason)
+            self.assertIn("dimensions changed", signals.bite.reason)
+            self.assertIn("dimensions changed", signals.minigame.reason)
+            self.assertIn("dimensions changed", signals.catch.reason)
+
+
+if __name__ == "__main__":
+    unittest.main()
