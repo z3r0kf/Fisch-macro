@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 from fisch_fishing_core import BarReading, RectangleReading
 from fisch_vision import HSVRange, ColorComponent, find_color_components
@@ -57,6 +57,34 @@ class ProgressDetection:
     progress: Optional[float]
     confidence: float
     reason: str
+
+
+@dataclass(frozen=True)
+class ShakePromptDetection:
+    detected: bool
+    bounds: Optional[tuple[int, int, int, int]]
+    confidence: float
+    reason: str
+
+
+class PromptStabilityGate:
+    """Require consecutive positive frames before treating a prompt as present."""
+
+    def __init__(self, required_frames: int = 2):
+        if required_frames < 1:
+            raise ValueError("required_frames must be at least 1")
+        self.required_frames = required_frames
+        self._consecutive = 0
+
+    def update(self, detection: ShakePromptDetection) -> bool:
+        if detection.detected:
+            self._consecutive += 1
+        else:
+            self._consecutive = 0
+        return self._consecutive >= self.required_frames
+
+    def reset(self) -> None:
+        self._consecutive = 0
 
 
 def _components(image: Image.Image, color: HSVRange, min_area: int) -> list[ColorComponent]:
@@ -155,3 +183,60 @@ def detect_vertical_progress(
     # The calibrated ROI must tightly enclose the full empty-to-full progress track.
     progress = max(0.0, min(1.0, (crop.height - fill.top) / crop.height))
     return ProgressDetection(progress, confidence, "vertical progress detected")
+
+
+
+def detect_shake_prompt(
+    frame: Image.Image,
+    region: NormalizedRegion,
+    template: Image.Image,
+    *,
+    minimum_confidence: float = 0.94,
+    stride: int = 2,
+) -> ShakePromptDetection:
+    """Locate a user-supplied shake-prompt template inside a calibrated ROI.
+
+    This is deliberately exact-scale grayscale template matching. The template
+    must be cropped from the same UI scale and similar visual state. It does not
+    assume a universal prompt design, and it never triggers input itself.
+    """
+    if not 0.0 <= minimum_confidence <= 1.0:
+        raise ValueError("minimum_confidence must be between 0 and 1")
+    if stride < 1:
+        raise ValueError("stride must be at least 1")
+    search = region.crop(frame).convert("L")
+    needle = template.convert("L")
+    tw, th = needle.size
+    sw, sh = search.size
+    if tw <= 0 or th <= 0:
+        return ShakePromptDetection(False, None, 0.0, "shake template is empty")
+    if tw > sw or th > sh:
+        return ShakePromptDetection(False, None, 0.0, "shake template is larger than search region")
+
+    best_error = float("inf")
+    best_xy = None
+    xs = list(range(0, sw - tw + 1, stride))
+    ys = list(range(0, sh - th + 1, stride))
+    if not xs or xs[-1] != sw - tw:
+        xs.append(sw - tw)
+    if not ys or ys[-1] != sh - th:
+        ys.append(sh - th)
+    for y in ys:
+        for x in xs:
+            candidate = search.crop((x, y, x + tw, y + th))
+            difference = ImageChops.difference(candidate, needle)
+            error = ImageStat.Stat(difference).mean[0] / 255.0
+            if error < best_error:
+                best_error, best_xy = error, (x, y)
+
+    confidence = max(0.0, min(1.0, 1.0 - best_error))
+    if confidence < minimum_confidence or best_xy is None:
+        return ShakePromptDetection(False, None, confidence, "shake prompt template not confidently matched")
+
+    x, y = best_xy
+    left = int(region.x * frame.width) + x
+    top = int(region.y * frame.height) + y
+    return ShakePromptDetection(
+        True, (left, top, left + tw, top + th), confidence,
+        "shake prompt template matched",
+    )
