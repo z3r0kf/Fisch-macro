@@ -70,7 +70,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         ttk.Checkbutton(pause_row, text="PAUSE ALL (stops active automation and releases owned inputs)",
             variable=self.pause_all_var, command=self._save_pause_preference).pack(anchor="w")
         for key, name, detail in (
-            ("auto_fishing", "Auto Fishing", "Runs the calibrated standard-rod engine. Requires screen monitoring, Roblox foreground focus and complete active-rod calibration."),
+            ("auto_fishing", "Auto Fishing", "Runs the calibrated standard-rod engine. Equip the selected rod and aim at water first; requires screen monitoring, Roblox foreground focus and complete active-rod calibration."),
             ("auto_reel", "Auto Reel", "The full Auto Fishing loop currently reels automatically; this separate toggle is reserved for future standalone reel control."),
             ("perfect_cast", "Perfect Cast", "The Auto Fishing loop currently targets the green cast zone automatically; this separate toggle is reserved for future independent cast control."),
         ):
@@ -438,7 +438,12 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if feature == "auto_fishing":
             if enabled:
                 try:
-                    self._start_fisch_automation()
+                    started = self._start_fisch_automation()
+                    if not started:
+                        self.automation_vars[feature].set(False)
+                        self.automation_prefs.set_enabled(feature, False)
+                        self.feature_store.save(self.automation_prefs, self.keybinds)
+                        return
                 except Exception as exc:
                     self.automation_vars[feature].set(False)
                     self.automation_prefs.set_enabled(feature, False)
@@ -473,6 +478,17 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 profile, calibration, detectors, self.template_store, inputs,
                 screen_origin=(self.region["left"], self.region["top"]),
             )
+            confirmed = messagebox.askyesno(
+                "Start Auto Fishing?",
+                "Before starting, equip the rod matching the active profile and aim at open water.\n\n"
+                "Zero Client will send mouse/keyboard inputs while Roblox is focused. "
+                "F7 or Stop Monitor releases owned inputs immediately.\n\n"
+                "Start Auto Fishing now?",
+                parent=self.root,
+            )
+            if not confirmed:
+                inputs.close()
+                return False
             engine.start()
         except Exception:
             inputs.close()
@@ -483,6 +499,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.automation_status_label.configure(
                 text="RUNNING · CHECK_READY · visible-screen automation armed.",
                 fg="#50d890")
+        return True
 
     def _stop_fisch_automation(self, *, persist=True):
         engine, inputs = self.automation_engine, self.automation_inputs
