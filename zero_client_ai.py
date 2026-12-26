@@ -13,7 +13,7 @@ from typing import Any
 SERVICE_NAME = "ZeroClient"
 ACCOUNT_NAME = "openai-api-key"
 API_URL = "https://api.openai.com/v1/responses"
-DEFAULT_MODEL = "gpt-4.1-mini"
+DEFAULT_MODEL = "gpt-6.3-astra"
 
 
 class AIConfigurationError(RuntimeError):
@@ -111,7 +111,9 @@ class OpenAIAssistant:
                 "prefer reliable sources, cite sources in your answer, and distinguish facts "
                 "from uncertainty. Never claim to have performed actions you did not perform."
             ),
-            "tools": [{"type": "web_search"}],
+            "tools": [{"type": "web_search", "search_context_size": "high"}],
+            "max_tool_calls": 4,
+            "reasoning": {"effort": "high"},
             "input": clean_history,
         }
         request = urllib.request.Request(
