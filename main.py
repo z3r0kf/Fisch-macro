@@ -745,6 +745,8 @@ class ZeroClient(ZeroClientEnhancements):
             return
         self.closing = True
         self._stop()
+        if hasattr(self, "_set_aquarium_reminder"):
+            self._set_aquarium_reminder(False)
         if keyboard is not None:
             for binding in (self.hotkey, self.start_hotkey, *self.feature_hotkeys):
                 if binding is not None:
