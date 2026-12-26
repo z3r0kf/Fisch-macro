@@ -22,11 +22,13 @@ from fisch_templates import FischTemplateStore
 @dataclass(frozen=True)
 class FischFrameSignals:
     cast: BarDetection
+    cast_ui: TemplateDetection
     shake: ShakePromptDetection
     bite: TemplateDetection
     minigame: TemplateDetection
     reel: ReelDetection
     progress: ProgressDetection
+    progress_ui: TemplateDetection
     catch: TemplateDetection
 
 
@@ -46,11 +48,13 @@ class FischFrameAnalyzer:
             missing_template = lambda: TemplateDetection(False, None, 0.0, reason)
             return FischFrameSignals(
                 cast=BarDetection(None, 0.0, reason),
+                cast_ui=missing_template(),
                 shake=ShakePromptDetection(False, None, 0.0, reason),
                 bite=missing_template(),
                 minigame=missing_template(),
                 reel=ReelDetection(None, 0.0, reason),
                 progress=ProgressDetection(None, 0.0, reason),
+                progress_ui=missing_template(),
                 catch=missing_template(),
             )
         regions = self.calibration.regions
@@ -67,6 +71,7 @@ class FischFrameAnalyzer:
         else:
             cast = BarDetection(None, 0.0, "cast ROI or HSV calibration is missing")
 
+        cast_ui = self.templates.detect(frame, "cast").detection
         shake_result = self.templates.detect(frame, "shake").detection
         shake = ShakePromptDetection(
             shake_result.detected, shake_result.bounds,
@@ -96,8 +101,10 @@ class FischFrameAnalyzer:
             progress = ProgressDetection(
                 None, 0.0, "progress ROI or HSV calibration is missing")
 
+        progress_ui = self.templates.detect(frame, "progress").detection
         catch = self.templates.detect(frame, "catch").detection
         return FischFrameSignals(
-            cast=cast, shake=shake, bite=bite, minigame=minigame,
-            reel=reel, progress=progress, catch=catch,
+            cast=cast, cast_ui=cast_ui, shake=shake, bite=bite,
+            minigame=minigame, reel=reel, progress=progress,
+            progress_ui=progress_ui, catch=catch,
         )
