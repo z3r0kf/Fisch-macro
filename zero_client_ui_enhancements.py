@@ -91,6 +91,9 @@ class ZeroClientEnhancements:
         ttk.Button(head, text="×", width=3, command=self._hide_drawer).pack(side="right")
         tk.Label(self.drawer, text="KEYBINDS", bg="#171321", fg="#b58cff",
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(4, 8))
+        self.hotkey_var.set(self.keybinds.emergency_stop)
+        if hasattr(self, "emergency_footer"):
+            self.emergency_footer.configure(text=self.keybinds.emergency_stop + "  EMERGENCY STOP")
         self.keybind_vars = {}
         key_labels = (
             ("start_stop", "Start / Stop"),
@@ -144,6 +147,8 @@ class ZeroClientEnhancements:
         self.settings_store.update(emergency_hotkey=updated.emergency_stop)
         self.feature_store.save(self.automation_prefs, self.keybinds)
         self.hotkey_var.set(updated.emergency_stop)
+        if hasattr(self, "emergency_footer"):
+            self.emergency_footer.configure(text=updated.emergency_stop + "  EMERGENCY STOP")
         self._register_hotkey()
         messagebox.showinfo("Keybinds", "All six keybinds were saved. Conflicts were checked.")
 
