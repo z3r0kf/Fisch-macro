@@ -330,6 +330,16 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         ttk.Button(head, text="×", width=3, command=self._hide_drawer).pack(side="right")
         self._build_drawer_automation_controls()
         self._build_drawer_rod_profiles()
+        if self.automation_prefs.hourly_reports:
+            try:
+                if self.discord_webhook_store.get():
+                    self._set_hourly_reports(True)
+                else:
+                    self.automation_prefs.set_enabled("hourly_reports", False)
+                    self.feature_store.save(self.automation_prefs, self.keybinds)
+            except DiscordConfigurationError:
+                self.automation_prefs.set_enabled("hourly_reports", False)
+                self.feature_store.save(self.automation_prefs, self.keybinds)
         if self.automation_prefs.aquarium_reminder:
             self.root.after(1000, lambda: self._set_aquarium_reminder(True))
         tk.Label(self.drawer, text="KEYBINDS", bg="#171321", fg="#b58cff",
@@ -761,6 +771,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.feature_store.save(self.automation_prefs, self.keybinds)
         if feature == "aquarium_reminder":
             self._set_aquarium_reminder(enabled)
+        if feature == "hourly_reports":
+            self._set_hourly_reports(enabled)
         if self.automation_engine is not None:
             if feature == "auto_shake":
                 self.automation_engine.set_auto_shake_enabled(enabled)
@@ -1050,6 +1062,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             return
         if "discord_catch_alerts" in self.automation_vars:
             self.automation_vars["discord_catch_alerts"].set(False)
+        if "hourly_reports" in self.automation_vars:
+            self.automation_vars["hourly_reports"].set(False)
         self.automation_prefs.set_enabled("discord_catch_alerts", False)
         self.automation_prefs.set_enabled("hourly_reports", False)
         self._set_hourly_reports(False)
