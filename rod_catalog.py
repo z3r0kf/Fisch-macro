@@ -166,7 +166,14 @@ def capability_report(catalogue: RodCatalogue = DEFAULT_ROD_CATALOGUE,
     registry = handlers or MinigameHandlerRegistry()
     report = []
     for spec in catalogue.all():
-        status = registry.resolve(spec)
+        if spec.handler == HandlerKind.STANDARD:
+            # Standard fishing is implemented by FischAutomationEngine rather
+            # than the custom handler registry.
+            status = HandlerStatus(
+                True, None,
+                f"{spec.name} uses the integrated standard fishing engine.")
+        else:
+            status = registry.resolve(spec)
         report.append({
             "rod": spec.name,
             "handler": spec.handler.value,
