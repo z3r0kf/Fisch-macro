@@ -59,6 +59,15 @@ The setup guide also says Auto Appraiser is locked to Memory Reading mode. Zero 
 
 The Auto Aquarium guide describes feeding and rebuying fish food on an hourly cadence, but says the macro does not claim hourly aquarium rewards. A Zero Client reminder can help with the cadence without pretending to perform unsupported inventory or menu actions. Source: https://exopanda.com/guides/fisch/auto-aquarium-setup
 
+## ExoPanda detection-mode feature matrix
+
+The December 2026 setup guide describes the feature split this way:
+- **Image / Color:** normal rods, 16 custom rods, Perfect Cast and Auto Aquarium.
+- **AI (Beta):** normal rods, Auto Aquarium and Auto Totem.
+- **Memory Reading:** all features, including Auto Potions and Auto Appraiser.
+
+This is a useful roadmap signal, not a mandate to copy every feature. Zero Client stays on visible-screen recognition and ordinary OS input. It will not add a Roblox memory-reading mode. In particular, Auto Appraiser must remain unimplemented unless a safe visible-screen-only interaction can be independently validated and made opt-in. Source: https://exopanda.com/guides/fisch/setup
+
 ## Fisch Wiki checks for the optional systems
 
 The additional ideas above are grounded in current wiki pages, with important guardrails:
