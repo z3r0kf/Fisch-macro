@@ -1,4 +1,5 @@
-import time\nimport unittest
+import time
+import unittest
 
 from zero_client_input import SafeInputController
 
