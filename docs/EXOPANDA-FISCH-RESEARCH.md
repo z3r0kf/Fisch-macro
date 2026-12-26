@@ -5,7 +5,7 @@ Research checked: 26 December 2026. This document records public behaviour and p
 ## Verified Fisch loop
 
 The current Fisch Wiki describes:
-- Cast charge: hold the cast control and release while the moving indicator is inside the green target to obtain the longest cast.
+- Cast charge: hold the cast control and release while the moving indicator is inside the green target to obtain the longest cast. The Wiki says cast quality changes line distance, not luck or fish catchability; Perfect Cast should therefore be described as a distance/consistency feature, not a luck multiplier.
 - Shake prompts: appear at random screen positions after casting; pressing them reduces lure time. They are helpful, but not mandatory in every build/rod setup.
 - Bite: an exclamation indicator and sound signal a hooked fish.
 - Reel minigame: the fish marker moves across the minigame. The player moves the control rectangle by holding left-click/Space; release moves it back. Keep the fish marker inside the control rectangle while the lower progress meter fills.
@@ -22,7 +22,7 @@ The wiki describes the broad game loop. Zero Client must preserve the user's exp
 ## Fisch mechanics that matter to an adaptive controller
 
 The current Fisch Wiki's stats page distinguishes several mechanics that should not be collapsed into one generic "difficulty" setting:
-- **Lure Speed** changes how quickly the fish hooks; shake prompts subtract lure time.
+- **Lure Speed** changes how quickly the fish hooks; shake prompts subtract lure time. At 100% effective lure speed, the Wiki says the hook can happen as soon as the bobber touches the water, so a shake prompt may not be needed in that situation. Do not infer a rod's no-shake profile from a generic assumption; require explicit profile configuration or verified UI behaviour.
 - **Control** changes the width of the player's control bar.
 - **Resilience** affects fish movement frequency, speed and distance.
 - **Progress Speed** changes how quickly the catch-progress meter fills; sufficiently negative values can make progress run backwards.
