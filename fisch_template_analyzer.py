@@ -29,6 +29,7 @@ class FischTemplateAnalyzer:
         self.calibration = calibration
         self.templates = templates
         self.stride = stride
+        self._template_cache: dict[str, Image.Image] = {}
 
     def detect(self, frame: Image.Image, stage: SignalStage) -> FischSignal:
         if not isinstance(stage, str) or stage not in _STAGES:
@@ -42,11 +43,14 @@ class FischTemplateAnalyzer:
         if region is None:
             return FischSignal(stage, TemplateDetection(
                 False, None, 0.0, f"{stage} region has not been calibrated"))
-        try:
-            template = self.templates.load(self.calibration.rod_name, stage)
-        except FileNotFoundError:
-            return FischSignal(stage, TemplateDetection(
-                False, None, 0.0, f"{stage} template has not been captured"))
+        template = self._template_cache.get(stage)
+        if template is None:
+            try:
+                template = self.templates.load(self.calibration.rod_name, stage)
+                self._template_cache[stage] = template.copy()
+            except FileNotFoundError:
+                return FischSignal(stage, TemplateDetection(
+                    False, None, 0.0, f"{stage} template has not been captured"))
         threshold = getattr(self.calibration.thresholds, f"{stage}_confidence")
         result = detect_visual_template(
             frame, region, template,
