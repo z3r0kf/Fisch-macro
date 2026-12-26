@@ -1,6 +1,6 @@
 # Automation safety contract
 
-All five potentially costly Fisch automations (Aquarium, Totems, Potions, Appraisal and Treasure Appraisal) are independent features and default OFF. Each has a separate per-action currency cap, per-session currency cap, per-action item cap, per-session item cap, and confirmation requirement.
+All five potentially costly Fisch automations (Aquarium, Totems, Potions, Appraisal and Treasure Appraisal) are independent features and default OFF. Each has a separate per-action currency cap, persistent budget-period currency cap, per-action item cap, persistent budget-period item cap, and confirmation requirement.
 
 The transaction guard is fail-closed:
 - An action is blocked while its feature is off.
