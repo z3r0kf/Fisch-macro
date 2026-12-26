@@ -188,6 +188,12 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(states[-3], FishingState.CAST_VERIFY)
         self.assertEqual(states[-2], FishingState.CAST_VERIFY)
         self.assertEqual(states[-1], FishingState.CAST_VERIFY)
+        self.assertEqual(engine.metrics.casts_started, 2)
+        self.assertEqual(engine.metrics.casts_verified, 1)
+        self.assertEqual(engine.metrics.bites_detected, 1)
+        self.assertEqual(engine.metrics.minigames_started, 1)
+        self.assertEqual(engine.metrics.catches_confirmed, 1)
+        self.assertEqual(engine.metrics.recoveries, 0)
         self.assertIn(("click_at", 20, 30), self.backend.events)
 
     def test_cast_is_not_verified_when_cast_ui_never_appears(self):
@@ -341,6 +347,7 @@ class AutomationEngineTests(unittest.TestCase):
         self.clock.advance(1.0)
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.CHECK_READY)
+        self.assertEqual(engine.metrics.recoveries, 1)
 
     def test_recovery_does_not_recast_while_minigame_ui_remains_visible(self):
         minigame = td(True, (10, 10, 90, 70))
