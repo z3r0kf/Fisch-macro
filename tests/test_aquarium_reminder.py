@@ -39,6 +39,7 @@ class AquariumReminderTests(unittest.TestCase):
         client.automation_prefs = SimpleNamespace(aquarium_reminder=enabled)
         client.automation_engine = engine
         client.aquarium_reminder_status = FakeStatus()
+        client.automation_status_label = FakeStatus()
         client._aquarium_reminder_after_id = None
         return client
 
