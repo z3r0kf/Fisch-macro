@@ -229,12 +229,12 @@ def detect_shake_prompt(
             if error < best_error:
                 best_error, best_xy = error, (x, y)
 
-    # A coarse stride can land between pixels of a small prompt. Refine the
-    # neighbourhood around the best coarse match at single-pixel resolution.
-    if best_xy is not None and stride > 1:
-        coarse_x, coarse_y = best_xy
-        for y in range(max(0, coarse_y - stride + 1), min(sh - th, coarse_y + stride) + 1):
-            for x in range(max(0, coarse_x - stride + 1), min(sw - tw, coarse_x + stride) + 1):
+    # Small prompts can be missed by a coarse stride, especially against a
+    # mostly uniform background. If no exact match was sampled, do a complete
+    # pixel-resolution pass so the stride never sacrifices detection accuracy.
+    if best_error > 0.0:
+        for y in range(sh - th + 1):
+            for x in range(sw - tw + 1):
                 candidate = search.crop((x, y, x + tw, y + th))
                 difference = ImageChops.difference(candidate, needle)
                 error = ImageStat.Stat(difference).mean[0] / 255.0
