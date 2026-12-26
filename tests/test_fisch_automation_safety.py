@@ -86,6 +86,7 @@ class CostProtectionTests(unittest.TestCase):
 
     def test_invalid_costs_fail_closed(self):
         settings = CostProtectionSettings()
+        settings.budgets["auto_aquarium"].enabled = True
         self.assertEqual(settings.authorize("auto_aquarium", currency_cost=-1, item_count=0).status, TransactionStatus.INVALID_COST)
         self.assertEqual(settings.authorize("auto_aquarium", currency_cost=0, item_count=True).status, TransactionStatus.INVALID_COST)
 
