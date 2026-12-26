@@ -1,0 +1,98 @@
+"""Persistent, testable automation preferences and keybind validation."""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+AUTOMATION_NAMES = ("auto_fishing", "auto_reel", "perfect_cast")
+
+
+@dataclass
+class AutomationPreferences:
+    auto_fishing: bool = False
+    auto_reel: bool = False
+    perfect_cast: bool = False
+    pause_all: bool = False
+
+    def is_active(self, name: str) -> bool:
+        if name not in AUTOMATION_NAMES:
+            raise KeyError(name)
+        return bool(getattr(self, name)) and not self.pause_all
+
+    def set_enabled(self, name: str, enabled: bool) -> None:
+        if name not in AUTOMATION_NAMES:
+            raise KeyError(name)
+        setattr(self, name, bool(enabled))
+
+    def set_pause_all(self, paused: bool) -> None:
+        self.pause_all = bool(paused)
+
+    def release_required(self, name: str, previous_active: bool) -> bool:
+        """Signal the input owner to release immediately when a feature becomes inactive."""
+        return previous_active and not self.is_active(name)
+
+
+@dataclass
+class Keybinds:
+    start_stop: str = "F6"
+    emergency_stop: str = "F7"
+    pause_all: str = "F8"
+    toggle_auto_fishing: str = "F9"
+    toggle_auto_reel: str = "F10"
+    toggle_perfect_cast: str = "F11"
+
+    def normalized(self) -> dict[str, str]:
+        return {key: value.strip().upper() for key, value in asdict(self).items()}
+
+    def validate(self) -> dict[str, str]:
+        values = self.normalized()
+        if any(not value for value in values.values()):
+            raise ValueError("Every keybind must have a key assigned.")
+        reverse: dict[str, str] = {}
+        for action, key in values.items():
+            if key in reverse:
+                raise ValueError(f"{key} is assigned to both {reverse[key]} and {action}.")
+            reverse[key] = action
+        return values
+
+
+class FeatureSettingsStore:
+    def __init__(self, path: Path):
+        self.path = path
+        self.data = self._read()
+
+    def _read(self):
+        try:
+            value = json.loads(self.path.read_text(encoding="utf-8"))
+            return value if isinstance(value, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def save(self, automations: AutomationPreferences, keybinds: Keybinds) -> None:
+        normalized = keybinds.validate()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "automations": asdict(automations),
+            "keybinds": normalized,
+        }
+        temp = self.path.with_suffix(self.path.suffix + ".tmp")
+        temp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        temp.replace(self.path)
+
+    def load(self) -> tuple[AutomationPreferences, Keybinds]:
+        automation_data = self.data.get("automations", {})
+        keybind_data = self.data.get("keybinds", {})
+        automations = AutomationPreferences()
+        for name in AUTOMATION_NAMES + ("pause_all",):
+            if name in automation_data:
+                setattr(automations, name, bool(automation_data[name]))
+        keybinds = Keybinds()
+        for name in asdict(keybinds):
+            if name in keybind_data:
+                setattr(keybinds, name, str(keybind_data[name]).strip().upper())
+        try:
+            keybinds.validate()
+        except ValueError:
+            keybinds = Keybinds()
+        return automations, keybinds
