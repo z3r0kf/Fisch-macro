@@ -218,6 +218,16 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(result.state, FishingState.ERROR)
         self.assertFalse(self.inputs.armed)
 
+    def test_capture_dimensions_change_immediately_disarms_engine(self):
+        engine = self.make_engine([empty_signals()])
+        engine.start()
+        engine.process_frame(self.frame)
+        wrong_size = Image.new("RGB", (200, 160), "#101010")
+        result = engine.process_frame(wrong_size)
+        self.assertEqual(result.state, FishingState.ERROR)
+        self.assertFalse(self.inputs.armed)
+        self.assertFalse(self.inputs.held_inputs)
+
     def test_custom_minigame_profile_is_not_silently_automated(self):
         profile = RodProfile("Test Rod", minigame_type="custom", minigame_name="Wave")
         with self.assertRaises(ValueError):
