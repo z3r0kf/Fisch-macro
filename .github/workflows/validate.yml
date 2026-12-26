@@ -40,6 +40,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
           $installer = Get-ChildItem "dist/installer/ZeroClient-Setup-*.exe" | Select-Object -First 1
           if (!$installer -or $installer.Length -lt 1000000) { throw "Installer missing or unexpectedly small" }
+      - name: Install and uninstall Windows installer smoke test
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "dist/installer/ZeroClient-Setup-*.exe" | Select-Object -First 1
+          if (!$installer) { throw "Installer executable not found for smoke test" }
+          $installDir = Join-Path $env:RUNNER_TEMP "ZeroClientInstallSmoke"
+          & $installer.FullName /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$installDir"
+          if ($LASTEXITCODE -ne 0) { throw "Silent installer smoke test failed with exit code $LASTEXITCODE" }
+          $installedExe = Join-Path $installDir "ZeroClient.exe"
+          if (!(Test-Path $installedExe)) { throw "Installer did not place ZeroClient.exe in the selected directory" }
+          $uninstaller = Join-Path $installDir "unins000.exe"
+          if (!(Test-Path $uninstaller)) { throw "Installer did not create its uninstaller" }
+          & $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          if ($LASTEXITCODE -ne 0) { throw "Silent uninstall smoke test failed with exit code $LASTEXITCODE" }
+          if (Test-Path $installedExe) { throw "Uninstall smoke test left the application executable behind" }
       - name: Upload Windows installer and portable executable
         uses: actions/upload-artifact@v4
         with:
