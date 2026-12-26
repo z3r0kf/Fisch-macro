@@ -41,7 +41,25 @@ class FischFrameAnalyzer:
         self.detectors = detectors
         self.templates = FischTemplateAnalyzer(calibration, templates, stride=stride)
 
-    def detect(self, frame: Image.Image) -> FischFrameSignals:
+    def detect(self, frame: Image.Image, *,
+               stages: set[str] | frozenset[str] | None = None) -> FischFrameSignals:
+        """Analyze only requested signals; None runs the full calibration test."""
+        allowed = {
+            "cast", "cast_ui", "shake", "bite", "minigame",
+            "reel", "progress", "progress_ui", "catch",
+        }
+        if stages is None:
+            requested = allowed
+        else:
+            if isinstance(stages, str):
+                raise ValueError("stages must be a collection of signal names")
+            requested = set(stages)
+            unknown = requested - allowed
+            if unknown:
+                raise ValueError("unknown Fisch analysis stages: " + ", ".join(sorted(unknown)))
+
+        regions = self.calibration.regions
+        thresholds = self.calibration.thresholds
         if (self.calibration.capture_size is not None
                 and frame.size != self.calibration.capture_size):
             reason = "capture dimensions changed; recalibrate this rod's regions and templates"
@@ -57,52 +75,66 @@ class FischFrameAnalyzer:
                 progress_ui=missing_template(),
                 catch=missing_template(),
             )
-        regions = self.calibration.regions
-        thresholds = self.calibration.thresholds
 
-        if (regions.cast is not None and self.detectors.cast_target is not None
-                and self.detectors.cast_indicator is not None):
-            cast = detect_cast_bar(
-                frame, regions.cast,
-                target_color=self.detectors.cast_target,
-                indicator_color=self.detectors.cast_indicator,
-                minimum_confidence=thresholds.cast_confidence,
-            )
+        def missing_template(stage: str) -> TemplateDetection:
+            return TemplateDetection(False, None, 0.0, f"{stage} not requested this frame")
+
+        if "cast" in requested and regions.cast is not None:
+            if self.detectors.cast_target is not None and self.detectors.cast_indicator is not None:
+                cast = detect_cast_bar(
+                    frame, regions.cast,
+                    target_color=self.detectors.cast_target,
+                    indicator_color=self.detectors.cast_indicator,
+                    minimum_confidence=thresholds.cast_confidence,
+                )
+            else:
+                cast = BarDetection(None, 0.0, "cast HSV calibration is missing")
         else:
-            cast = BarDetection(None, 0.0, "cast ROI or HSV calibration is missing")
+            cast = BarDetection(None, 0.0, "cast not requested or ROI missing")
 
-        cast_ui = self.templates.detect(frame, "cast").detection
-        shake_result = self.templates.detect(frame, "shake").detection
-        shake = ShakePromptDetection(
-            shake_result.detected, shake_result.bounds,
-            shake_result.confidence, shake_result.reason,
-        )
-        bite = self.templates.detect(frame, "bite").detection
-        minigame = self.templates.detect(frame, "reel").detection
-
-        if (regions.reel is not None and self.detectors.reel_rectangle is not None
-                and self.detectors.reel_target is not None):
-            reel = detect_reel_controls(
-                frame, regions.reel,
-                rectangle_color=self.detectors.reel_rectangle,
-                target_color=self.detectors.reel_target,
-                minimum_confidence=thresholds.reel_confidence,
-            )
+        cast_ui = (self.templates.detect(frame, "cast").detection
+                   if "cast_ui" in requested else missing_template("cast UI"))
+        if "shake" in requested:
+            shake_result = self.templates.detect(frame, "shake").detection
+            shake = ShakePromptDetection(
+                shake_result.detected, shake_result.bounds,
+                shake_result.confidence, shake_result.reason)
         else:
-            reel = ReelDetection(None, 0.0, "reel ROI or HSV calibration is missing")
+            shake = ShakePromptDetection(False, None, 0.0, "shake not requested this frame")
+        bite = (self.templates.detect(frame, "bite").detection
+                if "bite" in requested else missing_template("bite"))
+        minigame = (self.templates.detect(frame, "reel").detection
+                    if "minigame" in requested else missing_template("minigame"))
 
-        if regions.progress is not None and self.detectors.progress_fill is not None:
-            progress = detect_vertical_progress(
-                frame, regions.progress,
-                fill_color=self.detectors.progress_fill,
-                minimum_confidence=thresholds.progress_confidence,
-            )
+        if "reel" in requested and regions.reel is not None:
+            if self.detectors.reel_rectangle is not None and self.detectors.reel_target is not None:
+                reel = detect_reel_controls(
+                    frame, regions.reel,
+                    rectangle_color=self.detectors.reel_rectangle,
+                    target_color=self.detectors.reel_target,
+                    minimum_confidence=thresholds.reel_confidence,
+                )
+            else:
+                reel = ReelDetection(None, 0.0, "reel HSV calibration is missing")
         else:
-            progress = ProgressDetection(
-                None, 0.0, "progress ROI or HSV calibration is missing")
+            reel = ReelDetection(None, 0.0, "reel not requested or ROI missing")
 
-        progress_ui = self.templates.detect(frame, "progress").detection
-        catch = self.templates.detect(frame, "catch").detection
+        if "progress" in requested and regions.progress is not None:
+            if self.detectors.progress_fill is not None:
+                progress = detect_vertical_progress(
+                    frame, regions.progress,
+                    fill_color=self.detectors.progress_fill,
+                    minimum_confidence=thresholds.progress_confidence,
+                )
+            else:
+                progress = ProgressDetection(None, 0.0, "progress HSV calibration is missing")
+        else:
+            progress = ProgressDetection(None, 0.0, "progress not requested or ROI missing")
+
+        progress_ui = (self.templates.detect(frame, "progress").detection
+                       if "progress_ui" in requested else missing_template("progress UI"))
+        catch = (self.templates.detect(frame, "catch").detection
+                 if "catch" in requested else missing_template("catch"))
         return FischFrameSignals(
             cast=cast, cast_ui=cast_ui, shake=shake, bite=bite,
             minigame=minigame, reel=reel, progress=progress,
