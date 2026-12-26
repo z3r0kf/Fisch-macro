@@ -193,6 +193,15 @@ class SafeInputTests(unittest.TestCase):
         self.controller.tick()
         self.assertEqual(self.backend.events, ["press_left", "release_left"])
 
+    def test_explicit_rearm_resets_watchdog_trip_latch(self):
+        self.controller.arm()
+        self.controller.hold_left()
+        self.clock.advance(.3)
+        self.controller.tick()
+        self.assertTrue(self.controller.watchdog_tripped)
+        self.controller.arm()
+        self.assertFalse(self.controller.watchdog_tripped)
+
     def test_close_always_disarms(self):
         self.controller.arm()
         self.controller.hold_space()
