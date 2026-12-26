@@ -129,7 +129,11 @@ def identify_rod_profile(
     """
     from fisch_detection import detect_visual_template
 
-    if not 0.5 <= minimum_confidence <= 1.0 or not 0.0 <= minimum_margin <= 0.5:
+    import math
+    if (isinstance(minimum_confidence, bool) or not isinstance(minimum_confidence, (int, float))
+            or not math.isfinite(minimum_confidence) or not 0.5 <= minimum_confidence <= 1.0
+            or isinstance(minimum_margin, bool) or not isinstance(minimum_margin, (int, float))
+            or not math.isfinite(minimum_margin) or not 0.0 <= minimum_margin <= 0.5):
         raise ValueError("invalid rod identification confidence settings")
     if not hasattr(frame, "size") or len(frame.size) != 2:
         return RodIdentification("unknown", None, 0.0, "No valid screen frame was supplied.")
