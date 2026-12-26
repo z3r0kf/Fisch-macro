@@ -161,8 +161,8 @@ class SafeInputController:
 
     def click_at(self, x: int, y: int) -> None:
         """Click a detected screen coordinate only while armed and Roblox-focused."""
-        if type(x) is not int or type(y) is not int or not (0 <= x <= 32767 and 0 <= y <= 32767):
-            raise ValueError("click coordinates must be integer screen pixels from 0 to 32767")
+        if type(x) is not int or type(y) is not int or not (-32768 <= x <= 32767 and -32768 <= y <= 32767):
+            raise ValueError("click coordinates must be signed integer screen pixels from -32768 to 32767")
         with self._lock:
             self._check_ready()
             try:
