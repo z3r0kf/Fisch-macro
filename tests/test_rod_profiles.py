@@ -3,7 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rod_profiles import RodProfile, RodProfileStore
+from PIL import Image
+
+from fisch_calibration import FischCalibration, FischCalibrationStore, RegionSet
+from fisch_detection import NormalizedRegion
+from fisch_templates import FischTemplateStore
+from rod_profiles import RodProfile, RodProfileStore, identify_rod_profile
 
 
 class RodProfileTests(unittest.TestCase):
@@ -58,6 +63,75 @@ class RodProfileTests(unittest.TestCase):
             store = RodProfileStore(Path(directory) / "rod-profiles.json")
             with self.assertRaises(ValueError):
                 store.save([RodProfile("Rod A"), RodProfile("rod a")])
+
+    def test_automatic_identification_uses_saved_screen_template(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            frame = Image.new("RGB", (100, 60), "#111111")
+            template = Image.new("RGB", (12, 12))
+            for y in range(12):
+                for x in range(12):
+                    value = (x * 31 + y * 17 + x * y * 7) % 256
+                    template.putpixel((x, y), (value, (value * 3) % 256, (value * 7) % 256))
+            frame.paste(template, (35, 22))
+            profile = RodProfile("Rod A")
+            calibration_store = FischCalibrationStore(root / "calibrations")
+            calibration = FischCalibration(
+                rod_name=profile.name,
+                regions=RegionSet(rod_identity=NormalizedRegion(0, 0, 1, 1)),
+                capture_size=frame.size,
+            )
+            calibration_store.save(calibration)
+            template_store = FischTemplateStore(root / "templates")
+            template_store.save(profile.name, "rod_identity", template)
+            result = identify_rod_profile(frame, [profile], calibration_store, template_store)
+            self.assertEqual(result.status, "identified")
+            self.assertEqual(result.profile, profile)
+
+    def test_automatic_identification_keeps_manual_fallback_when_ambiguous(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            frame = Image.new("RGB", (100, 60), "#111111")
+            template = Image.new("RGB", (12, 12))
+            for y in range(12):
+                for x in range(12):
+                    value = (x * 31 + y * 17 + x * y * 7) % 256
+                    template.putpixel((x, y), (value, (value * 3) % 256, (value * 7) % 256))
+            frame.paste(template, (35, 22))
+            profiles = [RodProfile("Rod A"), RodProfile("Rod B")]
+            calibration_store = FischCalibrationStore(root / "calibrations")
+            template_store = FischTemplateStore(root / "templates")
+            for profile in profiles:
+                calibration_store.save(FischCalibration(
+                    rod_name=profile.name,
+                    regions=RegionSet(rod_identity=NormalizedRegion(0, 0, 1, 1)),
+                    capture_size=frame.size,
+                ))
+                template_store.save(profile.name, "rod_identity", template)
+            result = identify_rod_profile(frame, profiles, calibration_store, template_store)
+            self.assertEqual(result.status, "ambiguous")
+            self.assertIsNone(result.profile)
+
+    def test_automatic_identification_rejects_capture_size_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            frame = Image.new("RGB", (100, 60), "#111111")
+            profile = RodProfile("Rod A")
+            calibration_store = FischCalibrationStore(root / "calibrations")
+            calibration_store.save(FischCalibration(
+                rod_name=profile.name,
+                regions=RegionSet(rod_identity=NormalizedRegion(0, 0, 1, 1)),
+                capture_size=(200, 120),
+            ))
+            template_store = FischTemplateStore(root / "templates")
+            result = identify_rod_profile(frame, [profile], calibration_store, template_store)
+            self.assertEqual(result.status, "unknown")
+            self.assertIsNone(result.profile)
+
+    def test_automatic_identification_rejects_invalid_confidence_threshold(self):
+        with self.assertRaises(ValueError):
+            identify_rod_profile(Image.new("RGB", (10, 10)), [], None, None,
+                                 minimum_confidence=float("nan"))
 
     def test_corrupt_storage_uses_safe_default(self):
         with tempfile.TemporaryDirectory() as directory:

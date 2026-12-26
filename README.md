@@ -21,6 +21,7 @@
 - Rotating diagnostic log with an **OPEN LOG** shortcut.
 - Local extension discovery (extensions are not executed automatically).
 - Versioned per-rod calibration profile storage with normalized screen regions and confidence thresholds.
+- Optional screen-based rod identification from user-captured hotbar templates, with confidence/margin checks, ambiguity rejection and automatic fallback to the saved manual profile.
 - Disarmed-by-default input safety adapter with foreground checks, independent heartbeat watchdog, bounded holds and release cleanup.
 - Unit-tested cast-charge, shake-prompt click and reel hold/release controllers built on the safe input adapter.
 - Interactive per-rod screen-region selection, visual-template capture and HSV colour sampling from live frames in Rod Profiles.
@@ -29,6 +30,8 @@
 - State-selective Fisch frame analyzer for calibrated cast, shake, bite, minigame, reel, progress and catch signals; templates are cached in memory and stale capture dimensions disable all detections.
 - Custom minigame handler registry contract with lifecycle validation; no rod-specific handlers are registered yet, so custom profiles remain safely disabled instead of falling back to the standard reel handler.
 - Opt-in hourly Personal Aquarium reminder while Zero Client is open; reminder only, no game inputs and no reward claiming.
+- Per-feature, fail-closed item/currency budgets for Aquarium, Totems, Potions, Appraisal and Treasure Appraisal, with separate per-action and persistent budget-period caps, explicit confirmation by default, and usage counters that survive restarts until manually reset. These are safety controls only; unfinished game actions remain unavailable.
+- Deterministic, unit-tested planning rules for hourly Aquarium timing, condition/inventory-aware Totem selection, allowlisted inventory-only Potion use, fish-identity-safe appraisal goals, bounded Treasure Appraisal stop conditions, stable weather readings and opt-in bounded reconnect backoff. These planners do not interact with the game; visible-state adapters and transaction-guard integration are still required.
 - Calibration-gated standard-rod automation engine wired to the Auto Fishing toggle, with timeouts, bounded recovery, state history, foreground checks and emergency-stop cleanup. Real-game calibration and end-to-end testing are still required.
 - Game registry foundation, currently with Fisch registered.
 - GitHub latest-release checker; it only reports release metadata and never silently installs updates.
@@ -61,6 +64,8 @@ The assistant requires the user's own OpenAI API key. API usage can incur separa
 Auto Fishing is connected to the guarded standard-rod orchestration engine and can send ordinary mouse/keyboard input after the user completes per-rod calibration and confirms the start prompt. The engine has unit-tested cast, shake, bite, minigame, reel, catch-confirmation, timeout, recovery and emergency-stop paths. However, no real Fisch capture set has been supplied or validated in this repository, so detection accuracy and end-to-end catch reliability are not established. Do not treat a green calibration checklist as proof of accuracy: use the read-only frame test and verify every stage carefully before enabling automation. Auto Shake, Auto Reel and Perfect Cast are live engine settings, not separate engines. The Discord connection, Zero Client account, community URL and support portal are placeholders.
 
 The mascot is now an original smiling monkey wearing purple sunglasses, drawn in the app's purple/black palette. It is a fresh interpretation of the requested style, not a copy of the unavailable reference image.
+
+Potentially costly automation safety settings are available in Automations. All five protected features default OFF; zero or unknown budgets block spending/consumption, and a confirmation is required by default. The transaction guard must be called by each future game-action handler before every transaction; this does not mean Aquarium, Totems, Potions or Appraisal automation is implemented.
 
 The pixel-change meter measures visual differences between successive frames. It does not identify a fish, detect a shake prompt, interpret the reeling bar, or determine whether a catch succeeded. This is an in-progress screen-based automation client, not a release-validated fishing bot. The standard-rod engine can send input, but real-game calibration, replay-based false-positive/false-negative evaluation, and repeated end-to-end Windows trials remain outstanding. Custom rod minigames and automated aquarium/totem/appraisal systems are not implemented; an hourly, reminder-only Personal Aquarium prompt is available.
 

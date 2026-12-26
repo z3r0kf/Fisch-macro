@@ -15,6 +15,7 @@ from rod_profiles import RodProfile, RodProfileStore
 from zero_client_calibration_ui import CalibrationToolsMixin
 from fisch_automation_engine import FischAutomationEngine
 from zero_client_input import SafeInputController, PynputBackend, roblox_is_foreground
+from fisch_automation_safety import CostProtectionSettings, CostProtectionStore, PROTECTED_FEATURES
 
 
 class ZeroClientEnhancements(CalibrationToolsMixin):
@@ -22,6 +23,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.ai_key_store = AIKeyStore()
         self.ai_assistant = OpenAIAssistant(self.ai_key_store)
         self.feature_store = FeatureSettingsStore(Path.home() / ".zero-client" / "feature-settings.json")
+        self.cost_protection_store = CostProtectionStore(Path.home() / ".zero-client" / "cost-protection.json")
+        self.cost_protection = self.cost_protection_store.load()
         self.automation_prefs, self.keybinds = self.feature_store.load()
         # Never restore a live input session after a crash or application restart.
         if self.automation_prefs.auto_fishing:
@@ -58,18 +61,48 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if not self.ai_setup_marker.exists():
             self.root.after(700, self._first_run_ai_choice)
 
-        self.automations_page = tk.Frame(self.pages, bg="#0b0a12")
+        self.automations_container = tk.Frame(self.pages, bg="#0b0a12")
+        self.automations_canvas = tk.Canvas(
+            self.automations_container, bg="#0b0a12",
+            highlightthickness=0, borderwidth=0)
+        self.automations_scrollbar = ttk.Scrollbar(
+            self.automations_container, orient="vertical",
+            command=self.automations_canvas.yview)
+        self.automations_canvas.configure(yscrollcommand=self.automations_scrollbar.set)
+        self.automations_canvas.pack(side="left", fill="both", expand=True)
+        self.automations_scrollbar.pack(side="right", fill="y")
+        self.automations_page = tk.Frame(self.automations_canvas, bg="#0b0a12")
+        self._automations_window_id = self.automations_canvas.create_window(
+            (0, 0), window=self.automations_page, anchor="nw")
+        self.automations_page.bind(
+            "<Configure>",
+            lambda _event: self.automations_canvas.configure(
+                scrollregion=self.automations_canvas.bbox("all")))
+        self.automations_canvas.bind(
+            "<Configure>",
+            lambda event: self.automations_canvas.itemconfigure(
+                self._automations_window_id, width=event.width))
         self.statistics_page = tk.Frame(self.pages, bg="#0b0a12")
         self.logs_page = tk.Frame(self.pages, bg="#0b0a12")
         self.rod_profiles_page = tk.Frame(self.pages, bg="#0b0a12")
-        self.pages.add(self.automations_page, text="Automations")
+        self.pages.add(self.automations_container, text="Automations")
         self.pages.add(self.statistics_page, text="Statistics")
         self.pages.add(self.logs_page, text="Logs")
         self.pages.add(self.rod_profiles_page, text="Rod profiles")
-        self.pages.insert(1, self.automations_page)
+        self.pages.insert(1, self.automations_container)
 
         self._page_heading(self.automations_page, "Automations",
             "Set Auto Shake, Auto Reel and Perfect Cast before starting. F10 and F11 can toggle Auto Reel and Perfect Cast while Roblox stays focused.")
+        protection_card = tk.Frame(self.automations_page, bg="#211a2d", padx=16, pady=12)
+        protection_card.pack(fill="x", pady=(0, 10))
+        tk.Label(protection_card, text="ITEM & SPENDING PROTECTION", bg="#211a2d",
+                 fg="#b58cff", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        tk.Label(protection_card,
+                 text="Aquarium, Totems, Potions and both Appraisal automations must have separate budgets and confirmation. Unknown costs are blocked. These are safety settings; unfinished game actions remain unavailable.",
+                 bg="#211a2d", fg="#edf2f7", wraplength=650, justify="left",
+                 font=("Segoe UI", 9)).pack(anchor="w", pady=(5, 8))
+        ttk.Button(protection_card, text="CONFIGURE ITEM & SPENDING LIMITS",
+                   command=self._open_cost_protection).pack(anchor="w")
         pause_row = tk.Frame(self.automations_page, bg="#282035", padx=14, pady=11)
         pause_row.pack(fill="x", pady=(0, 10))
         self.pause_all_var = tk.BooleanVar(value=self.automation_prefs.pause_all)
@@ -120,6 +153,46 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             bg="#171321", fg="#9ba8b8", font=("Segoe UI", 8),
             wraplength=650, justify="left")
         self.aquarium_reminder_status.pack(anchor="w", pady=(7, 0))
+
+        # Grouped feature catalogue. Unfinished controls remain visibly locked so
+        # saved preferences cannot be mistaken for working game automation.
+        optional_groups = (
+            ("GAME AUTOMATIONS", (
+                ("auto_aquarium", "Auto Aquarium", "Hourly food feed/replenishment; reward claiming stays manual."),
+                ("auto_totems", "Auto Totems", "User-selected totem rotation with weather/day-night and usage limits."),
+                ("auto_potions", "Auto Potions", "Explicit potion allowlist, inventory-only use and duration checks."),
+                ("auto_appraiser", "Auto Appraisal", "Selected fish identity, weight/mutation/attribute goals and hard spend/attempt limits."),
+                ("auto_treasure_appraiser", "Treasure Appraisal", "Target multiplier with attempt and currency caps."),
+            )),
+            ("WEATHER & SESSION", (
+                ("weather_assist", "Weather Assistance", "Stable screen recognition before any weather-triggered action."),
+                ("disconnect_alerts", "Disconnect Alerts", "Alert only after a stable, high-confidence disconnect signal."),
+                ("auto_reconnect", "Auto Reconnect", "Opt-in reconnect with bounded retries and exponential backoff."),
+            )),
+        )
+        for group_title, entries in optional_groups:
+            group = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=12)
+            group.pack(fill="x", pady=(0, 9))
+            tk.Label(group, text=group_title, bg="#171321", fg="#b58cff",
+                     font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(0, 5))
+            for key, label, detail in entries:
+                variable = self.automation_vars.get(key)
+                if variable is None:
+                    variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
+                    self.automation_vars[key] = variable
+                control = ttk.Checkbutton(
+                    group, text=label + " · LOCKED", variable=variable,
+                    command=lambda feature=key: self._save_automation_preference(feature),
+                    state="disabled",
+                )
+                control.pack(anchor="w", pady=(3, 0))
+                tk.Label(group, text=detail, bg="#171321", fg="#9ba8b8",
+                         font=("Segoe UI", 8), wraplength=650,
+                         justify="left").pack(anchor="w", padx=(22, 0))
+            tk.Label(group,
+                     text="Planning rules and safety limits are being built. Game controls stay locked until screen interaction and live validation are complete.",
+                     bg="#171321", fg="#f2c66d", font=("Segoe UI", 8),
+                     wraplength=650, justify="left").pack(anchor="w", pady=(7, 0))
 
         automation_status = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=12)
         automation_status.pack(fill="x", pady=(6, 0))
@@ -219,6 +292,96 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.menu_button.place(relx=1.0, x=-14, y=12, anchor="ne")
         self.root.bind("<Escape>", lambda _event: self._hide_drawer())
 
+
+
+    def _open_cost_protection(self):
+        """Edit per-feature transaction caps; this does not enable unfinished game actions."""
+        existing = getattr(self, "_cost_protection_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            return
+        window = tk.Toplevel(self.root)
+        self._cost_protection_window = window
+        window.title("Zero Client · Item & Spending Protection")
+        window.geometry("760x510")
+        window.minsize(700, 450)
+        window.configure(bg="#0b0a12")
+        tk.Label(window, text="ITEM & SPENDING PROTECTION", bg="#0b0a12",
+                 fg="#edf2f7", font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=18, pady=(16, 4))
+        tk.Label(window,
+                 text="All features start OFF. Zero limits mean no spending/consumption is permitted. Confirmation is ON by default. Usage counters persist across restarts and reset only when you explicitly choose Reset usage.",
+                 bg="#0b0a12", fg="#f2c66d", wraplength=710, justify="left",
+                 font=("Segoe UI", 9)).pack(anchor="w", padx=18, pady=(0, 12))
+        canvas = tk.Canvas(window, bg="#0b0a12", highlightthickness=0)
+        scrollbar = ttk.Scrollbar(window, orient="vertical", command=canvas.yview)
+        body = tk.Frame(canvas, bg="#0b0a12")
+        body.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=body, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side="left", fill="both", expand=True, padx=(18, 0), pady=(0, 12))
+        scrollbar.pack(side="right", fill="y", padx=(0, 12), pady=(0, 12))
+        fields = {}
+        labels = {
+            "auto_aquarium": "Auto Aquarium",
+            "auto_totems": "Auto Totems",
+            "auto_potions": "Auto Potions",
+            "auto_appraiser": "Auto Appraisal",
+            "auto_treasure_appraiser": "Auto Treasure Appraisal",
+        }
+        headers = ("Feature", "Enabled", "Confirm", "Max coins/action", "Max coins/period", "Max items/action", "Max items/period")
+        for col, header in enumerate(headers):
+            tk.Label(body, text=header, bg="#171321", fg="#b58cff",
+                     font=("Segoe UI", 8, "bold"), padx=5, pady=7).grid(row=0, column=col, sticky="w")
+        for row, feature in enumerate(PROTECTED_FEATURES, start=1):
+            budget = self.cost_protection.budgets[feature]
+            tk.Label(body, text=labels[feature], bg="#0b0a12", fg="#edf2f7",
+                     font=("Segoe UI", 8), padx=5).grid(row=row, column=0, sticky="w", pady=5)
+            enabled = tk.BooleanVar(value=budget.enabled)
+            confirm = tk.BooleanVar(value=budget.require_confirmation)
+            ttk.Checkbutton(body, variable=enabled).grid(row=row, column=1, padx=5)
+            ttk.Checkbutton(body, variable=confirm).grid(row=row, column=2, padx=5)
+            row_fields = {"enabled": enabled, "require_confirmation": confirm}
+            for col, key in enumerate(("max_currency_per_action", "max_currency_per_session", "max_items_per_action", "max_items_per_session"), start=3):
+                value = tk.StringVar(value=str(getattr(budget, key)))
+                ttk.Entry(body, textvariable=value, width=9).grid(row=row, column=col, padx=4, pady=4)
+                row_fields[key] = value
+            fields[feature] = row_fields
+        def save():
+            try:
+                for feature, row_fields in fields.items():
+                    budget = self.cost_protection.budgets[feature]
+                    budget.enabled = bool(row_fields["enabled"].get())
+                    budget.require_confirmation = bool(row_fields["require_confirmation"].get())
+                    for key in ("max_currency_per_action", "max_currency_per_session", "max_items_per_action", "max_items_per_session"):
+                        raw = row_fields[key].get().strip()
+                        if not raw.isdigit():
+                            raise ValueError(f"{labels[feature]}: {key.replace('_', ' ')} must be a whole number.")
+                        setattr(budget, key, int(raw))
+                    budget.validate()
+                self.cost_protection_store.save(self.cost_protection)
+            except (ValueError, OSError) as exc:
+                messagebox.showerror("Invalid protection settings", str(exc), parent=window)
+                return
+            messagebox.showinfo("Protection saved",
+                "Your separate budgets and confirmation requirements have been saved. Game actions that are not implemented remain unavailable.",
+                parent=window)
+            window.destroy()
+        footer = tk.Frame(window, bg="#0b0a12")
+        footer.pack(fill="x", padx=18, pady=(0, 14))
+        def reset_usage():
+            if not messagebox.askyesno("Reset usage counters",
+                    "This clears recorded currency and item usage for all five protected automations. Only do this when you intentionally want to begin a new budget period.",
+                    parent=window):
+                return
+            self.cost_protection.reset_session_usage()
+            try:
+                self.cost_protection_store.save(self.cost_protection)
+            except OSError as exc:
+                messagebox.showerror("Could not reset usage", str(exc), parent=window)
+                return
+            messagebox.showinfo("Usage reset", "Protected automation usage counters have been reset.", parent=window)
+        ttk.Button(footer, text="RESET USAGE", command=reset_usage).pack(side="left")
+        ttk.Button(footer, text="SAVE PROTECTION SETTINGS", command=save).pack(side="right")
 
     def _build_drawer_automation_controls(self):
         """Expose connected controls and visibly disable unfinished feature switches."""
@@ -571,9 +734,25 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             raise RuntimeError("Pause All is active. Disable it before starting Auto Fishing.")
         if not self.running or self.last_frame is None or self.region is None:
             raise RuntimeError("Start the screen monitor first (F6) and wait for a live frame.")
-        profile = next(
-            (item for item in self.rod_profiles
-             if item.name == self.active_rod_profile_name), None)
+        # Prefer a confident screen-template rod match; otherwise retain the user's
+        # saved manual selection. Ambiguous/missing templates never guess.
+        from rod_profiles import identify_rod_profile
+        rod_match = identify_rod_profile(
+            self.last_frame, self.rod_profiles,
+            self.calibration_store, self.template_store)
+        if rod_match.status == "identified":
+            profile = rod_match.profile
+            if profile.name != self.active_rod_profile_name:
+                self.active_rod_profile_name = profile.name
+                if hasattr(self, "active_rod_profile_var"):
+                    self.active_rod_profile_var.set(profile.name)
+                self.rod_profile_selection_path.parent.mkdir(parents=True, exist_ok=True)
+                self.rod_profile_selection_path.write_text(profile.name, encoding="utf-8")
+                self._refresh_rod_profiles_summary()
+        else:
+            profile = next(
+                (item for item in self.rod_profiles
+                 if item.name == self.active_rod_profile_name), None)
         if profile is None:
             raise RuntimeError("The selected rod profile no longer exists.")
         calibration = self._get_or_create_calibration()
@@ -594,8 +773,11 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             )
             confirmed = messagebox.askyesno(
                 "Start Auto Fishing?",
-                "Before starting, equip the rod matching the active profile and aim at open water.\n\n"
-                "Zero Client uses visible-screen detection and ordinary mouse/keyboard input. "
+                "Before starting, equip the rod matching the active profile and aim at open water.\n"
+                + (f"Screen-based rod identification selected {profile.name} (confidence {rod_match.confidence:.2f}).\n\n"
+                   if rod_match.status == "identified"
+                   else f"Rod auto-identification: {rod_match.status} — {rod_match.reason}\nManual fallback selected: {profile.name}. Confirm the rod is correct.\n\n")
+                + "Zero Client uses visible-screen detection and ordinary mouse/keyboard input. "
                 "Use automation only if allowed by Fisch/Roblox rules; macros can carry account risk. "
                 "For best coordinate accuracy, use 100% Windows display scaling on the Roblox monitor. "
                 "After clicking Yes, switch back to Roblox. Zero waits up to 5 seconds for Roblox to be "

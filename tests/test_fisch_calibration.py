@@ -54,6 +54,17 @@ class CalibrationTests(unittest.TestCase):
             self.assertEqual(loaded_detectors, detectors)
             self.assertEqual(store.list_names(), ["Example Rod"])
 
+    def test_rod_identity_region_round_trips_without_becoming_required_for_fishing(self):
+        identity = NormalizedRegion(.7, .8, .1, .1)
+        profile = FischCalibration(
+            "Identity Rod", shake_required=False,
+            regions=RegionSet(rod_identity=identity),
+            capture_size=(1280, 720),
+        )
+        restored, _ = calibration_from_dict(calibration_to_dict(profile))
+        self.assertEqual(restored.regions.rod_identity, identity)
+        self.assertTrue(restored.is_calibrated is False)
+
     def test_rejects_string_boolean_for_shake_requirement(self):
         with self.assertRaises(ValueError):
             FischCalibration("Rod", shake_required="false")
