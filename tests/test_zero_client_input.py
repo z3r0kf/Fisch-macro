@@ -32,6 +32,35 @@ class SafeInputTests(unittest.TestCase):
     def tearDown(self):
         self.controller.close()
 
+    def test_watchdog_recovers_partial_press_when_initial_release_fails(self):
+        class PartialPressBackend(FakeBackend):
+            def __init__(self):
+                super().__init__()
+                self.release_attempts = 0
+            def press_left(self):
+                self.events.append("press_left")
+                raise RuntimeError("press result uncertain")
+            def release_left(self):
+                self.release_attempts += 1
+                if self.release_attempts == 1:
+                    raise RuntimeError("temporary release failure")
+                self.events.append("release_left")
+
+        backend = PartialPressBackend()
+        controller = SafeInputController(
+            backend, focus_check=lambda: True, max_hold_seconds=.5)
+        try:
+            controller.arm()
+            with self.assertRaises(RuntimeError):
+                controller.hold_left()
+            self.assertIn("left", controller.held_inputs)
+            time.sleep(.08)
+            self.assertFalse(controller.held_inputs)
+            self.assertEqual(backend.events, ["press_left", "release_left"])
+            self.assertFalse(controller.armed)
+        finally:
+            controller.close()
+
     def test_watchdog_retries_failed_release_until_input_is_cleared(self):
         class FlakyBackend(FakeBackend):
             def __init__(self):
