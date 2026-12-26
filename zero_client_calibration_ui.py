@@ -118,18 +118,28 @@ class CalibrationToolsMixin:
                     text="Create a profile for the exact rod you have equipped. Set whether the rod requires the shake stage and choose Standard or Custom for its minigame. Custom profiles are saved separately, but automation stays disabled until that custom handler is implemented and registered.",
                     bg="#0b0a12", fg="#9ba8b8", wraplength=590, justify="left",
                     font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 12))
-                tk.Label(body, text="Current active profile: " + self.active_rod_profile_name,
-                         bg="#171321", fg="#b58cff", padx=12, pady=9).pack(anchor="w", pady=(0, 10))
+                active_profile_label = tk.Label(
+                    body, text="Current active profile: " + self.active_rod_profile_name,
+                    bg="#171321", fg="#b58cff", padx=12, pady=9)
+                active_profile_label.pack(anchor="w", pady=(0, 10))
                 action_button(body, "MANAGE ROD PROFILES", self._open_rod_profiles_manager)
+                action_button(body, "REFRESH ACTIVE PROFILE", lambda: active_profile_label.configure(
+                    text="Current active profile: " + self.active_rod_profile_name))
             elif step[0] == 1:
                 tk.Label(body,
                     text="Start the screen monitor first. Select each stage, mark the smallest stable region containing that UI element, then capture a visual template from a frame where it is visible. Required stages depend on the active profile; standard rods need cast, shake, bite, reel, progress and catch. Rods that skip shaking do not need a shake template.",
                     bg="#0b0a12", fg="#9ba8b8", wraplength=590, justify="left",
                     font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 12))
+                active_profile = next(
+                    (profile for profile in self.rod_profiles
+                     if profile.name == self.active_rod_profile_name), None)
+                stages = ["cast"]
+                if active_profile is None or active_profile.shake_required:
+                    stages.append("shake")
+                stages.extend(("bite", "reel", "progress", "catch"))
                 self.calibration_stage_var.set("cast")
                 ttk.Combobox(body, textvariable=self.calibration_stage_var, state="readonly",
-                    values=("cast", "shake", "bite", "reel", "progress", "catch"),
-                    width=18).pack(anchor="w", pady=(0, 10))
+                    values=tuple(stages), width=18).pack(anchor="w", pady=(0, 10))
                 action_button(body, "1 · SELECT REGION FROM LIVE FRAME", self._open_calibration_selector)
                 action_button(body, "2 · CAPTURE VISUAL TEMPLATE", self._open_template_selector)
                 tk.Label(body,
