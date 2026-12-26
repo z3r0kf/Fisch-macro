@@ -35,6 +35,7 @@ class FishingTimeouts:
     reeling: float = 180.0
     catch_confirmation: float = 10.0
     recovery_delay: float = 1.0
+    recovery_clear_timeout: float = 15.0
 
     def __post_init__(self):
         for name, value in self.__dict__.items():
@@ -151,6 +152,7 @@ class FischAutomationEngine:
         self.recovery_count = 0
         self._cast_absent_frames = 0
         self._catch_absent_frames = 0
+        self._recovery_clear_frames = 0
 
     @property
     def state(self) -> FishingState:
@@ -175,6 +177,7 @@ class FischAutomationEngine:
         self.shake_controller.reset()
         self._cast_absent_frames = 0
         self._catch_absent_frames = 0
+        self._recovery_clear_frames = 0
 
     def start(self) -> EngineUpdate:
         if self.state not in {FishingState.IDLE, FishingState.STOPPED}:
@@ -251,6 +254,7 @@ class FischAutomationEngine:
             self.reel_controller.stop()
             self.inputs.release_all()
             self._reset_gates()
+            self._recovery_clear_frames = 0
             self._transition(FishingState.RECOVERY, reason)
         except Exception as exc:
             self._enter_error(f"recovery failed: {exc}")
@@ -278,11 +282,15 @@ class FischAutomationEngine:
                 FishingState.WAITING_FOR_MINIGAME: {"minigame"},
                 FishingState.REELING: {"reel", "progress", "catch"},
                 FishingState.CATCH_CONFIRMATION: {"catch", "minigame"},
-                FishingState.RECOVERY: set(),
+                FishingState.RECOVERY: {"cast_ui", "minigame", "catch"},
             }.get(self.state, set())
             signals = self.analyzer.detect(frame, stages=analysis_stages)
             elapsed = self.clock() - self.state_started_at
             timeout = self._timeout_for(self.state)
+            if (self.state == FishingState.RECOVERY
+                    and elapsed > self.timeouts.recovery_clear_timeout):
+                self._enter_error("recovery UI did not clear; stopped to avoid an unsafe recast")
+                return EngineUpdate(self.state, self.last_reason, signals)
             if timeout is not None and elapsed > timeout:
                 reason = f"{self.state.value.lower()} timed out after {elapsed:.1f}s"
                 if self.state == FishingState.CATCH_CONFIRMATION:
@@ -340,11 +348,21 @@ class FischAutomationEngine:
                     self.recovery_count = 0
                     self._transition(FishingState.CHECK_READY, "catch confirmed; starting next cycle")
             elif self.state == FishingState.RECOVERY:
-                if elapsed >= self.timeouts.recovery_delay:
+                ui_still_visible = (
+                    signals.cast_ui.detected
+                    or signals.minigame.detected
+                    or signals.catch.detected
+                )
+                if ui_still_visible:
+                    self._recovery_clear_frames = 0
+                else:
+                    self._recovery_clear_frames += 1
+                if (elapsed >= self.timeouts.recovery_delay
+                        and self._recovery_clear_frames >= 2):
                     previous = self.machine.state
                     self.machine.recover()
                     self.state_started_at = self.clock()
-                    self.last_reason = "recovery delay complete; retrying"
+                    self.last_reason = "recovery delay complete and game UI clear; retrying"
                     self.state_history.append(FishingStateEvent(
                         self.state_started_at, previous, self.machine.state, self.last_reason))
             return EngineUpdate(self.state, self.last_reason, signals)
