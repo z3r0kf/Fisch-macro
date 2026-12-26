@@ -61,11 +61,31 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if not self.ai_setup_marker.exists():
             self.root.after(700, self._first_run_ai_choice)
 
-        self.automations_page = tk.Frame(self.pages, bg="#0b0a12")
+        self.automations_container = tk.Frame(self.pages, bg="#0b0a12")
+        self.automations_canvas = tk.Canvas(
+            self.automations_container, bg="#0b0a12",
+            highlightthickness=0, borderwidth=0)
+        self.automations_scrollbar = ttk.Scrollbar(
+            self.automations_container, orient="vertical",
+            command=self.automations_canvas.yview)
+        self.automations_canvas.configure(yscrollcommand=self.automations_scrollbar.set)
+        self.automations_canvas.pack(side="left", fill="both", expand=True)
+        self.automations_scrollbar.pack(side="right", fill="y")
+        self.automations_page = tk.Frame(self.automations_canvas, bg="#0b0a12")
+        self._automations_window_id = self.automations_canvas.create_window(
+            (0, 0), window=self.automations_page, anchor="nw")
+        self.automations_page.bind(
+            "<Configure>",
+            lambda _event: self.automations_canvas.configure(
+                scrollregion=self.automations_canvas.bbox("all")))
+        self.automations_canvas.bind(
+            "<Configure>",
+            lambda event: self.automations_canvas.itemconfigure(
+                self._automations_window_id, width=event.width))
         self.statistics_page = tk.Frame(self.pages, bg="#0b0a12")
         self.logs_page = tk.Frame(self.pages, bg="#0b0a12")
         self.rod_profiles_page = tk.Frame(self.pages, bg="#0b0a12")
-        self.pages.add(self.automations_page, text="Automations")
+        self.pages.add(self.automations_container, text="Automations")
         self.pages.add(self.statistics_page, text="Statistics")
         self.pages.add(self.logs_page, text="Logs")
         self.pages.add(self.rod_profiles_page, text="Rod profiles")
