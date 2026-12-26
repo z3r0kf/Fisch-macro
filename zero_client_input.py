@@ -124,17 +124,20 @@ class SafeInputController:
                 # tick() releases the key after max_hold_seconds.
                 self._last_heartbeat[name] = now
                 return
+            # Track ownership before sending the press: a backend may deliver
+            # the physical press and then raise while reporting its result.
+            self._held.add(name)
+            self._last_heartbeat[name] = now
             try:
                 getattr(self.backend, "press_" + name)()
             except Exception:
-                # A backend may have partially delivered a press before raising.
+                self._armed = False
                 try:
-                    getattr(self.backend, "release_" + name)()
-                finally:
-                    self._armed = False
+                    self._release(name)
+                except Exception:
+                    # Keep the input tracked so the independent watchdog retries.
+                    pass
                 raise
-            self._held.add(name)
-            self._last_heartbeat[name] = now
 
     def _release(self, name: str) -> None:
         if name not in self._held:
