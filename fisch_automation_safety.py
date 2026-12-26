@@ -10,7 +10,6 @@ from dataclasses import asdict, dataclass, field
 from enum import Enum
 import json
 from pathlib import Path
-from typing import Callable
 
 
 PROTECTED_FEATURES = (
@@ -154,8 +153,11 @@ class CostProtectionStore:
             if not isinstance(raw, dict):
                 return CostProtectionSettings()
             budgets = {}
+            raw_budgets = raw.get("budgets", {})
+            if not isinstance(raw_budgets, dict):
+                return CostProtectionSettings()
             for name in PROTECTED_FEATURES:
-                entry = raw.get("budgets", {}).get(name, {})
+                entry = raw_budgets.get(name, {})
                 if isinstance(entry, dict):
                     allowed = {key: value for key, value in entry.items() if key in FeatureBudget.__dataclass_fields__}
                     try:
