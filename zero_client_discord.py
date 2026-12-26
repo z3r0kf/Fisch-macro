@@ -29,6 +29,7 @@ def validate_webhook_url(value: str) -> str:
     value = value.strip()
     try:
         parsed = urlsplit(value)
+        port = parsed.port
         parts = [part for part in parsed.path.split("/") if part]
     except ValueError as exc:
         raise DiscordConfigurationError("Discord webhook URL is invalid.") from exc
@@ -37,7 +38,7 @@ def validate_webhook_url(value: str) -> str:
         or parsed.hostname not in {"discord.com", "discordapp.com"}
         or parsed.username is not None
         or parsed.password is not None
-        or parsed.port not in (None, 443)
+        or port not in (None, 443)
         or parsed.query
         or parsed.fragment
         or len(parts) != 4
