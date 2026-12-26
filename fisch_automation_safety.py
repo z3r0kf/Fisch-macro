@@ -16,8 +16,8 @@ PROTECTED_FEATURES = (
     "auto_aquarium",
     "auto_totems",
     "auto_potions",
-    "auto_appraisal",
-    "auto_treasure_appraisal",
+    "auto_appraiser",
+    "auto_treasure_appraiser",
 )
 
 
