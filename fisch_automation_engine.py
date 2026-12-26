@@ -245,6 +245,10 @@ class FischAutomationEngine:
             self._enter_error("input controller unexpectedly disarmed")
             return EngineUpdate(self.state, self.last_reason)
         try:
+            if frame.size != self.calibration.capture_size:
+                self._enter_error(
+                    "screen capture dimensions changed; automation disarmed and calibration must be repeated")
+                return EngineUpdate(self.state, self.last_reason)
             signals = self.analyzer.detect(frame)
             elapsed = self.clock() - self.state_started_at
             timeout = self._timeout_for(self.state)
