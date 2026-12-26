@@ -40,6 +40,15 @@ Feature ideas worth considering, in this order:
 
 These are research candidates, not implemented features. Do not expose toggles that imply a feature is working before its handler, tests and UI status are complete.
 
+## Fisch Wiki checks for the optional systems
+
+The additional ideas above are grounded in current wiki pages, with important guardrails:
+- **Personal Aquarium:** rewards are collected hourly; fish food can alter C$/XP/item rates. This makes an hourly reminder/status helper a safer first feature than attempting to rearrange fish automatically. Source: https://fisch.wiki/wiki/personal-aquarium/
+- **Day/night and totems:** the wiki describes an approximately 25-minute day/night cycle, and Sundial Totems accelerate the cycle. Totems can affect other players and time-sensitive activities, so any scheduler must be opt-in, respect cooldowns, and show the intended action before using one. Sources: https://fisch.wiki/wiki/server-events/ and https://fisch.wiki/wiki/sundial-totem/
+- **Aurora Totem:** the wiki lists a C$500,000 purchase cost and a server-wide Aurora Borealis effect. This is an expensive, consequential action and should never be triggered by an unattended default. Source: https://fisch.wiki/wiki/aurora-totem/
+- **Appraiser:** the Moosewood Appraiser charges a variable fee and can increase or decrease weight or change a fish's mutation. The wiki says Shiny and Sparkling persist, while other mutations can be lost. An appraiser helper must require a selected fish, show the estimated/cost risk where known, and stop on uncertain UI; never reroll automatically without explicit confirmation. Sources: https://fisch.wiki/wiki/appraiser/ and https://fisch.wiki/wiki/mutations/
+- **Newer Appraiser variant:** the Drowned Appraiser in Tidefall has different fees and mutation/weight behaviour, so it must be treated as a separate NPC/workflow rather than reusing Moosewood settings. Source: https://fisch.wiki/wiki/tidefall/
+
 ## Safety and implementation boundaries
 
 ExoPanda's own public FAQ describes screen-based image/color/AI recognition and ordinary OS input. It also describes a memory-reading mode. Zero Client will stay on the visible-screen + normal OS input route: no Roblox process memory reading/writing, DLL injection, hooks, file modification, stealth, anti-cheat evasion or concealment. No macro can promise zero ban risk; users must check Fisch/Roblox rules.
