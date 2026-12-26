@@ -71,8 +71,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             variable=self.pause_all_var, command=self._save_pause_preference).pack(anchor="w")
         for key, name, detail in (
             ("auto_fishing", "Auto Fishing", "Runs the calibrated standard-rod engine. Requires screen monitoring, Roblox foreground focus and complete active-rod calibration."),
-            ("auto_reel", "Auto Reel", "The Auto Fishing engine currently handles reeling as part of its full catch loop; this separate toggle remains a saved preference."),
-            ("perfect_cast", "Perfect Cast", "The standard engine currently aims for the green cast zone automatically; this separate toggle remains a saved preference."),
+            ("auto_reel", "Auto Reel", "The full Auto Fishing loop currently reels automatically; this separate toggle is reserved for future standalone reel control."),
+            ("perfect_cast", "Perfect Cast", "The Auto Fishing loop currently targets the green cast zone automatically; this separate toggle is reserved for future independent cast control."),
         ):
             card = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=13)
             card.pack(fill="x", pady=(0, 9))
