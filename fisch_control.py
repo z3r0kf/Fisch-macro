@@ -73,11 +73,20 @@ class ReelController:
                  clock=time.monotonic):
         if control not in {"left", "space"}:
             raise ValueError("control must be left or space")
-        if not 0.0 <= startup_lock_seconds <= 5.0:
-            raise ValueError("startup_lock_seconds must be between 0 and 5")
-        if not 0.0 <= unlock_progress_threshold <= 1.0:
+        if (isinstance(startup_lock_seconds, bool)
+                or not isinstance(startup_lock_seconds, (int, float))
+                or not math.isfinite(startup_lock_seconds)
+                or not 0.0 <= startup_lock_seconds <= 5.0):
+            raise ValueError("startup_lock_seconds must be finite and between 0 and 5")
+        if (isinstance(unlock_progress_threshold, bool)
+                or not isinstance(unlock_progress_threshold, (int, float))
+                or not math.isfinite(unlock_progress_threshold)
+                or not 0.0 <= unlock_progress_threshold <= 1.0):
             raise ValueError("unlock_progress_threshold must be between 0 and 1")
-        if not 0.5 <= minimum_progress_confidence <= 1.0:
+        if (isinstance(minimum_progress_confidence, bool)
+                or not isinstance(minimum_progress_confidence, (int, float))
+                or not math.isfinite(minimum_progress_confidence)
+                or not 0.5 <= minimum_progress_confidence <= 1.0):
             raise ValueError("minimum_progress_confidence must be between 0.5 and 1")
         self.inputs = inputs
         self.control = control
@@ -101,11 +110,15 @@ class ReelController:
         if progress is not None:
             if not isinstance(progress, ProgressDetection):
                 raise TypeError("progress must be a ProgressDetection result")
-            if (not math.isfinite(progress.confidence)
+            if (isinstance(progress.confidence, bool)
+                    or not isinstance(progress.confidence, (int, float))
+                    or not math.isfinite(progress.confidence)
                     or not 0.0 <= progress.confidence <= 1.0):
                 raise ValueError("progress confidence must be normalized")
             if (progress.progress is not None
-                    and (not math.isfinite(progress.progress)
+                    and (isinstance(progress.progress, bool)
+                         or not isinstance(progress.progress, (int, float))
+                         or not math.isfinite(progress.progress)
                          or not 0.0 <= progress.progress <= 1.0)):
                 raise ValueError("progress value must be normalized")
         if self.started_at is None:
