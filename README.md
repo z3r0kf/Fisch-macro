@@ -46,8 +46,18 @@
    py main.py
    ```
 
-## Optional executable
-Double-click build_exe.bat. The output is `dist\\ZeroClient.exe`. GitHub Actions also builds this executable on Windows and uploads it as the `ZeroClient-Windows` workflow artifact when the build passes.
+## Windows installer (new)
+The rebuild branch now includes an Inno Setup installer definition. On Windows, install Inno Setup 6 and double-click `build_installer.bat`. It builds both:
+- Portable executable: `dist\\ZeroClient.exe`
+- Windows setup wizard: `dist\\installer\\ZeroClient-Setup-0.1.0.exe`
+
+The installer adds a Start Menu shortcut and offers an optional desktop shortcut. It deliberately keeps
+`%USERPROFILE%\\.zero-client` (settings, profiles, captures and logs) when the application is
+upgraded or uninstalled. GitHub Actions is being updated to build and upload both files.
+
+The installer is packaging work, not evidence that the desktop redesign or Fisch automation is complete.
+See [the rebuild quality gates](docs/REBUILD-QUALITY-GATES.md) for the criteria that must pass before
+features are called working.
 
 ## Profiles and settings
 Settings and statistics are stored in `%USERPROFILE%\\.zero-client`. Capture profiles are stored in its profiles subfolder. The original capture-region compatibility file remains at `%USERPROFILE%\\.zero-client-fisch.json`. The optional AI key is stored separately in the Windows credential store. The AI setup marker and saved automation preferences are also stored under `.zero-client`.
