@@ -184,8 +184,9 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertLess(states.index(FishingState.DETECTING_BITE), states.index(FishingState.WAITING_FOR_MINIGAME))
         self.assertLess(states.index(FishingState.WAITING_FOR_MINIGAME), states.index(FishingState.REELING))
         self.assertLess(states.index(FishingState.REELING), states.index(FishingState.CATCH_CONFIRMATION))
-        self.assertEqual(states[-4], FishingState.CHECK_READY)
-        self.assertEqual(states[-3], FishingState.CAST_CHARGE)
+        self.assertEqual(states[-5], FishingState.CHECK_READY)
+        self.assertEqual(states[-4], FishingState.CAST_CHARGE)
+        self.assertEqual(states[-3], FishingState.CAST_VERIFY)
         self.assertEqual(states[-2], FishingState.CAST_VERIFY)
         self.assertEqual(states[-1], FishingState.CAST_VERIFY)
         self.assertIn(("click_at", 20, 30), self.backend.events)
@@ -220,6 +221,7 @@ class AutomationEngineTests(unittest.TestCase):
         sequence = [
             empty_signals(),
             with_signals(cast=BarDetection(cast, .99, "cast")),
+            with_signals(cast_ui=td(True, (20, 10, 30, 20))),
             empty_signals(), empty_signals(),
             with_signals(shake=shake), with_signals(shake=shake),
             with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
@@ -325,6 +327,8 @@ class AutomationEngineTests(unittest.TestCase):
         engine.start()
         states = [engine.process_frame(self.frame).state for _ in sequence]
         self.assertEqual(states[-1], FishingState.REELING)
+        self.backend.events.clear()  # Ignore the earlier cast hold and release.
+        engine.process_frame(self.frame)
         self.assertNotIn("press_left", self.backend.events)
         self.assertNotIn("press_space", self.backend.events)
 
