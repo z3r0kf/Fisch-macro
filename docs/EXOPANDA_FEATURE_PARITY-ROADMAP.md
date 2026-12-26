@@ -131,3 +131,25 @@ Sources rechecked:
 - https://exopanda.com/guides/fisch/auto-appraisal
 - https://exopanda.com/p/exopanda/fisch/releases/1.3.8
 
+
+## Recheck of current public ExoPanda guides — 2026-12-26
+
+The setup guide currently says Image/Color mode supports normal rods, 16 custom rods, Perfect Cast and Auto Aquarium; AI Beta supports normal rods, Auto Aquarium and Auto Totem; Memory Reading unlocks Auto Potions and Auto Appraiser. It also says the dashboard has rod selection and Aquarium, with Totems/Potions/Appraiser in Automations. The public custom-rod overview page, however, still says "roughly two" custom rods. These public pages conflict on the current custom-rod count, so Zero Client must not hard-code a guessed list; verify each rod from the current product dropdown/release notes and real captures.
+
+Current setup source: https://exopanda.com/guides/fisch/setup
+Current custom-rod overview: https://exopanda.com/guides/fisch/custom-rods
+
+The Auto Appraisal guide was updated 22 Dec 2026. It says the fish's weight and mutation are rerolled, the fee is charged each time, and the outcome can be worse; Shiny and Sparkling are retained. The guide says the feature is restricted to Memory Reading mode in ExoPanda, but Zero Client will not use Roblox memory reading. A future Zero Client screen-only appraiser is possible only if the visible NPC dialogue, selected fish identity, fee and result can be reliably detected and tested. Until then it remains a planned screen-only feature, not implemented.
+
+Source: https://exopanda.com/guides/fisch/auto-appraisal
+
+The current Auto Aquarium guide says the automation feeds and replenishes the three food types hourly, while reward claiming remains manual. The Auto Totem guide describes a Sundial/Aurora day/night cycle and confirms totems are consumed; any Zero Client scheduler must be user-allowlisted and budget-capped.
+
+Sources:
+- https://exopanda.com/guides/fisch/auto-aquarium
+- https://exopanda.com/guides/fisch/auto-totems
+
+The support FAQ describes screen-based AI, image and color detection separately from memory reading. Zero Client remains screen-only. Features whose public competitor implementation requires memory mode are not copied through memory access; they must be independently proven possible through visible UI, or marked unsupported.
+
+Source: https://exopanda.com/faq
+
