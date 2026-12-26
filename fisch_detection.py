@@ -194,6 +194,43 @@ class TemplateDetection:
     reason: str
 
 
+class TemplateStabilityGate:
+    """Require repeated high-confidence matches at the same bounds."""
+    def __init__(self, required_frames: int = 2, minimum_confidence: float = 0.94):
+        if type(required_frames) is not int or not 1 <= required_frames <= 60:
+            raise ValueError("required_frames must be an integer from 1 to 60")
+        if (isinstance(minimum_confidence, bool)
+                or not isinstance(minimum_confidence, (int, float))
+                or not 0.5 <= minimum_confidence <= 1.0):
+            raise ValueError("minimum_confidence must be between 0.5 and 1")
+        self.required_frames = required_frames
+        self.minimum_confidence = float(minimum_confidence)
+        self._bounds: tuple[int, int, int, int] | None = None
+        self._consecutive = 0
+
+    def update(self, detection: TemplateDetection) -> bool:
+        if (not detection.detected or detection.bounds is None
+                or not isinstance(detection.confidence, (int, float))
+                or isinstance(detection.confidence, bool)
+                or not 0.0 <= detection.confidence <= 1.0
+                or detection.confidence < self.minimum_confidence
+                or not isinstance(detection.bounds, tuple)
+                or len(detection.bounds) != 4
+                or any(type(value) is not int for value in detection.bounds)):
+            self.reset()
+            return False
+        if detection.bounds != self._bounds:
+            self._bounds = detection.bounds
+            self._consecutive = 1
+        else:
+            self._consecutive += 1
+        return self._consecutive >= self.required_frames
+
+    def reset(self) -> None:
+        self._bounds = None
+        self._consecutive = 0
+
+
 def detect_visual_template(
     frame: Image.Image,
     region: NormalizedRegion,
