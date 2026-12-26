@@ -36,6 +36,7 @@ class ZeroClientEnhancements:
         self.pages.add(self.statistics_page, text="Statistics")
         self.pages.add(self.logs_page, text="Logs")
         self.pages.add(self.rod_profiles_page, text="Rod profiles")
+        self.pages.insert(1, self.automations_page)
 
         self._page_heading(self.automations_page, "Automations",
             "The controls are reserved for the Fisch automation engine. Nothing starts automatically.")
