@@ -237,7 +237,7 @@ def detect_visual_template(
     template: Image.Image,
     *,
     minimum_confidence: float = 0.94,
-    stride: int = 6,
+    stride: int = 24,
 ) -> TemplateDetection:
     """Find a same-scale user-supplied UI template with coarse-to-fine matching.
 
@@ -247,8 +247,8 @@ def detect_visual_template(
     """
     if not 0.0 <= minimum_confidence <= 1.0:
         raise ValueError("minimum_confidence must be between 0 and 1")
-    if stride < 1 or stride > 16:
-        raise ValueError("stride must be between 1 and 16")
+    if stride < 1 or stride > 32:
+        raise ValueError("stride must be between 1 and 32")
     search = region.crop(frame).convert("L")
     needle = template.convert("L")
     tw, th = needle.size
