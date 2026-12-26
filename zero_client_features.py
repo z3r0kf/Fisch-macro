@@ -56,12 +56,18 @@ class Keybinds:
     toggle_perfect_cast: str = "F11"
 
     def normalized(self) -> dict[str, str]:
-        return {key: value.strip().upper() for key, value in asdict(self).items()}
+        values = asdict(self)
+        if any(not isinstance(value, str) for value in values.values()):
+            raise ValueError("Every keybind must be text.")
+        return {key: value.strip().upper() for key, value in values.items()}
 
     def validate(self) -> dict[str, str]:
         values = self.normalized()
         if any(not value for value in values.values()):
             raise ValueError("Every keybind must have a key assigned.")
+        if any(len(value) > 24 or any(ord(char) < 32 for char in value)
+               for value in values.values()):
+            raise ValueError("Keybinds must be short key names without control characters.")
         reverse: dict[str, str] = {}
         for action, key in values.items():
             if key in reverse:
@@ -97,9 +103,12 @@ class FeatureSettingsStore:
         automation_data = self.data.get("automations", {})
         keybind_data = self.data.get("keybinds", {})
         automations = AutomationPreferences()
+        # Never coerce arbitrary persisted values with bool(): e.g. the string
+        # "false" is truthy in Python and could unexpectedly arm an automation.
+        # Invalid settings fall back to OFF, while valid user choices round-trip.
         for name in AUTOMATION_NAMES + ("pause_all",):
-            if name in automation_data:
-                setattr(automations, name, bool(automation_data[name]))
+            if name in automation_data and type(automation_data[name]) is bool:
+                setattr(automations, name, automation_data[name])
         keybinds = Keybinds()
         for name in asdict(keybinds):
             if name in keybind_data:
