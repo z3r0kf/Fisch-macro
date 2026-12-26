@@ -31,6 +31,15 @@ class DesktopShellSmokeTests(unittest.TestCase):
             )
             self.assertIsNotNone(app.nav_frame)
             self.assertIsNotNone(app.drawer)
+            nav_labels = [
+                child.cget("text") for child in app.nav_frame.winfo_children()
+                if isinstance(child, ttk.Button)
+            ]
+            self.assertEqual(
+                nav_labels[:7],
+                ["DASHBOARD", "AUTOMATIONS", "CAPTURE", "SETTINGS",
+                 "STATISTICS", "LOGS", "ROD PROFILES"],
+            )
 
             app.rod_profiles = [RodProfile("No Shake Test Rod", shake_required=False)]
             app.rod_profile_store.save(app.rod_profiles)
