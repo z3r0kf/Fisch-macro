@@ -45,7 +45,7 @@ The Windows build and deterministic tests verify the software logic, not live-ga
 Do not mark the client release-ready until:
 - [ ] At least one standard rod completes repeated catches without false clicks or unsafe recasts.
 - [ ] A no-shake profile completes its exact cast → bite → minigame → catch sequence.
-- [ ] Auto Shake, Auto Reel and Perfect Cast toggles behave correctly while running.
+- [ ] Auto Shake setting is respected from startup; F10/F11 toggle Auto Reel and Perfect Cast without taking Roblox out of foreground.
 - [ ] F6/F7, focus loss, shutdown and watchdog release tests pass on the actual Windows machine.
 - [ ] Logs contain no unhandled errors and Statistics match the observed catches.
 
