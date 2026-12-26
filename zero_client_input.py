@@ -115,6 +115,7 @@ class SafeInputController:
         self.clock = clock
         self._lock = threading.RLock()
         self._armed = False
+        self._closing = False
         self._watchdog_tripped = False
         self._held: set[str] = set()
         self._last_heartbeat: dict[str, float] = {}
@@ -139,6 +140,8 @@ class SafeInputController:
 
     def arm(self) -> None:
         with self._lock:
+            if self._closing:
+                raise RuntimeError("input controller is closing and cannot be re-armed")
             if not self.focus_check():
                 raise RuntimeError("Roblox must be the foreground window before arming")
             self._watchdog_tripped = False
@@ -270,6 +273,7 @@ class SafeInputController:
                 self._armed = False
 
     def close(self) -> None:
+        self._closing = True
         release_error = None
         try:
             try:
