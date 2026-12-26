@@ -21,7 +21,7 @@
 - Local extension discovery (extensions are not executed automatically).
 - Versioned per-rod calibration profile storage with normalized screen regions and confidence thresholds.
 - Disarmed-by-default input safety adapter with foreground checks, independent heartbeat watchdog, bounded holds and release cleanup.
-- Unit-tested cast-charge and reel hold/release controllers built on the safe input adapter.
+- Unit-tested cast-charge, shake-prompt click and reel hold/release controllers built on the safe input adapter.
 - Interactive per-rod screen-region selection from a live capture in Rod Profiles.
 - Reusable coarse-to-fine template matching for user-provided visual samples, including shake prompts.
 - Local per-rod visual template capture and storage for cast, shake, bite, reel, progress and catch UI elements.
