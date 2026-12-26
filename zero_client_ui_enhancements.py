@@ -771,7 +771,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 self.aquarium_reminder_status.configure(
                     text="Reminder shown · Next reminder in about 60 minutes.",
                     fg="#50d890")
-        self._set_aquarium_reminder(True)
+        # Reschedule without overwriting a persistent DUE status.
+        self._aquarium_reminder_after_id = self.root.after(
+            60 * 60 * 1000, self._show_aquarium_reminder)
 
     def _save_pause_preference(self):
         self.automation_prefs.set_pause_all(self.pause_all_var.get())
