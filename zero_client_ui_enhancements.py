@@ -23,6 +23,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.ai_assistant = OpenAIAssistant(self.ai_key_store)
         self.feature_store = FeatureSettingsStore(Path.home() / ".zero-client" / "feature-settings.json")
         self.automation_prefs, self.keybinds = self.feature_store.load()
+        # Never restore a live input session after a crash or application restart.
+        if self.automation_prefs.auto_fishing:
+            self.automation_prefs.set_enabled("auto_fishing", False)
+            self.feature_store.save(self.automation_prefs, self.keybinds)
         self.rod_profile_store = RodProfileStore(Path.home() / ".zero-client" / "rod-profiles.json")
         self.rod_profiles = self.rod_profile_store.load()
         self.rod_profile_selection_path = Path.home() / ".zero-client" / "active-rod-profile.txt"
