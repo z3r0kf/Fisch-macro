@@ -5,7 +5,8 @@ import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-AUTOMATION_NAMES = ("auto_fishing", "auto_reel", "perfect_cast")
+AUTOMATION_NAMES = ("auto_fishing", "perfect_cast", "auto_shake", "auto_reel", "auto_aquarium", "auto_totems", "auto_potions", "auto_appraiser", "auto_treasure_appraiser", "weather_assist", "discord_catch_alerts", "rare_catch_alerts", "hourly_reports", "disconnect_alerts", "auto_reconnect")
+ENGINE_READY_NAMES = frozenset()
 
 
 @dataclass
@@ -13,12 +14,24 @@ class AutomationPreferences:
     auto_fishing: bool = False
     auto_reel: bool = False
     perfect_cast: bool = False
+    auto_shake: bool = False
+    auto_aquarium: bool = False
+    auto_totems: bool = False
+    auto_potions: bool = False
+    auto_appraiser: bool = False
+    auto_treasure_appraiser: bool = False
+    weather_assist: bool = False
+    discord_catch_alerts: bool = False
+    rare_catch_alerts: bool = False
+    hourly_reports: bool = False
+    disconnect_alerts: bool = False
+    auto_reconnect: bool = False
     pause_all: bool = False
 
     def is_active(self, name: str) -> bool:
         if name not in AUTOMATION_NAMES:
             raise KeyError(name)
-        return bool(getattr(self, name)) and not self.pause_all
+        return name in ENGINE_READY_NAMES and bool(getattr(self, name)) and not self.pause_all
 
     def set_enabled(self, name: str, enabled: bool) -> None:
         if name not in AUTOMATION_NAMES:
