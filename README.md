@@ -27,6 +27,7 @@
 - Reusable coarse-to-fine template matching for user-provided visual samples, including shake prompts, with same-location temporal stability gates for bite/catch signals.
 - State-selective Fisch frame analyzer for calibrated cast, shake, bite, minigame, reel, progress and catch signals; templates are cached in memory and stale capture dimensions disable all detections.
 - Custom minigame handler registry contract with lifecycle validation; no rod-specific handlers are registered yet, so custom profiles remain safely disabled instead of falling back to the standard reel handler.
+- Opt-in hourly Personal Aquarium reminder while Zero Client is open; reminder only, no game inputs and no reward claiming.
 - Calibration-gated standard-rod automation engine wired to the Auto Fishing toggle, with timeouts, bounded recovery, state history, foreground checks and emergency-stop cleanup. Real-game calibration and end-to-end testing are still required.
 - Game registry foundation, currently with Fisch registered.
 - GitHub latest-release checker; it only reports release metadata and never silently installs updates.
