@@ -93,11 +93,19 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.pages.add(self.logs_page, text="Logs")
         self.pages.add(self.rod_profiles_page, text="Rod profiles")
         self.pages.insert(1, self.automations_container)
-        for label, page in (("AUTOMATIONS", self.automations_container), ("STATISTICS", self.statistics_page), ("LOGS", self.logs_page), ("ROD PROFILES", self.rod_profiles_page)):
+        primary_pages = (
+            ("DASHBOARD", self.dashboard_page),
+            ("AUTOMATIONS", self.automations_container),
+            ("CAPTURE", self.capture_page),
+            ("SETTINGS", self.settings_page),
+            ("STATISTICS", self.statistics_page),
+            ("LOGS", self.logs_page),
+            ("ROD PROFILES", self.rod_profiles_page),
+        )
+        for label, page in primary_pages:
             ttk.Button(self.nav_frame, text=label, style="Nav.TButton",
                        command=lambda target=page: self.pages.select(target)).pack(
                            fill="x", padx=10, pady=3)
-
         self._page_heading(self.automations_page, "Automations",
             "Set Auto Shake, Auto Reel and Perfect Cast before starting. F10 and F11 can toggle Auto Reel and Perfect Cast while Roblox stays focused.")
         protection_card = tk.Frame(self.automations_page, bg="#211a2d", padx=16, pady=12)
