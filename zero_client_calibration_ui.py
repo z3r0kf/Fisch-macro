@@ -10,6 +10,7 @@ from PIL import ImageTk
 from fisch_calibration import FischCalibration, FischCalibrationStore, NormalizedRegion
 from fisch_templates import FischTemplateStore
 from fisch_frame_analyzer import FischFrameAnalyzer
+from fisch_color_calibration import sample_hsv_range
 
 
 class CalibrationToolsMixin:
@@ -40,6 +41,18 @@ class CalibrationToolsMixin:
                    command=self._clear_calibration_region).pack(side="left", padx=(8, 0))
         ttk.Button(row, text="REFRESH STATUS",
                    command=self._refresh_calibration_status).pack(side="left", padx=(8, 0))
+        color_row = tk.Frame(section, bg="#171321")
+        color_row.pack(fill="x", pady=(8, 0))
+        tk.Label(color_row, text="HSV COLOUR:", bg="#171321", fg="#9ba8b8",
+                 font=("Segoe UI", 8, "bold")).pack(side="left")
+        self.calibration_color_var = tk.StringVar(value="cast_target")
+        ttk.Combobox(
+            color_row, textvariable=self.calibration_color_var, state="readonly",
+            values=("cast_target", "cast_indicator", "reel_rectangle",
+                    "reel_target", "progress_fill"), width=18,
+        ).pack(side="left", padx=(6, 8))
+        ttk.Button(color_row, text="SAMPLE HSV COLOUR",
+                   command=self._open_color_selector).pack(side="left")
         self.calibration_status_label = tk.Label(
             section, text="", bg="#171321", fg="#f2c66d",
             font=("Segoe UI", 8), justify="left", anchor="w")
@@ -99,6 +112,97 @@ class CalibrationToolsMixin:
         except Exception as exc:
             self.calibration_status_label.configure(
                 text="Calibration unavailable: " + str(exc), fg="#ff667d")
+
+    def _open_color_selector(self):
+        if self.last_frame is None:
+            messagebox.showinfo("Live frame required",
+                "Start screen monitoring and show the Fisch UI element first.",
+                parent=self.root)
+            return
+        try:
+            profile = self._get_or_create_calibration()
+            if (profile.capture_size is not None
+                    and self.last_frame.size != profile.capture_size):
+                raise ValueError("Capture dimensions changed. Re-mark the calibration regions first.")
+            profile, detectors = self.calibration_store.load(profile.rod_name)
+        except Exception as exc:
+            messagebox.showerror("HSV calibration", str(exc), parent=self.root)
+            return
+
+        stage = self.calibration_color_var.get()
+        frame = self.last_frame.copy().convert("RGB")
+        original_width, original_height = frame.size
+        scale = min(1.0, 920 / original_width, 620 / original_height)
+        shown_width = max(1, int(original_width * scale))
+        shown_height = max(1, int(original_height * scale))
+        window = tk.Toplevel(self.root)
+        window.title(f"Zero Client · Sample {stage}")
+        window.configure(bg="#0b0a12")
+        tk.Label(window,
+            text=f"Drag a tight box over a solid part of the {stage} colour. Avoid edges and text.",
+            bg="#0b0a12", fg="#edf2f7", font=("Segoe UI", 9),
+            wraplength=900).pack(anchor="w", padx=12, pady=10)
+        canvas = tk.Canvas(window, width=shown_width, height=shown_height,
+            bg="#08070d", highlightthickness=1, highlightbackground="#49336a")
+        canvas.pack(padx=12, pady=(0, 8))
+        photo = ImageTk.PhotoImage(frame.resize((shown_width, shown_height)))
+        canvas.create_image(0, 0, image=photo, anchor="nw")
+        canvas.image = photo
+        selection = {"start": None, "end": None, "rect": None}
+
+        def down(event):
+            x, y = max(0, min(shown_width, event.x)), max(0, min(shown_height, event.y))
+            selection["start"] = (x, y)
+            selection["end"] = (x, y)
+            if selection["rect"] is not None:
+                canvas.delete(selection["rect"])
+            selection["rect"] = canvas.create_rectangle(
+                x, y, x + 1, y + 1, outline="#50d890", width=2)
+
+        def move(event):
+            if selection["start"] is None:
+                return
+            x, y = max(0, min(shown_width, event.x)), max(0, min(shown_height, event.y))
+            selection["end"] = (x, y)
+            canvas.coords(selection["rect"], *selection["start"], x, y)
+
+        def save():
+            if selection["start"] is None or selection["end"] is None:
+                messagebox.showwarning("Select a colour", "Drag a sample rectangle first.", parent=window)
+                return
+            x0, y0 = selection["start"]
+            x1, y1 = selection["end"]
+            left, right = sorted((x0, x1))
+            top, bottom = sorted((y0, y1))
+            left_px = round(left / shown_width * original_width)
+            right_px = round(right / shown_width * original_width)
+            top_px = round(top / shown_height * original_height)
+            bottom_px = round(bottom / shown_height * original_height)
+            try:
+                sampled = sample_hsv_range(frame.crop(
+                    (left_px, top_px, right_px, bottom_px)))
+                updated = replace(detectors, **{stage: sampled})
+                self.calibration_store.save(profile, updated)
+            except Exception as exc:
+                messagebox.showerror("HSV calibration", str(exc), parent=window)
+                return
+            window.destroy()
+            messagebox.showinfo(
+                "HSV colour saved",
+                f"Saved {stage}: H {sampled.hue_min}–{sampled.hue_max}, "
+                f"S ≥ {sampled.saturation_min}, V {sampled.value_min}–{sampled.value_max}.",
+                parent=self.root,
+            )
+
+        canvas.bind("<Button-1>", down)
+        canvas.bind("<B1-Motion>", move)
+        actions = tk.Frame(window, bg="#0b0a12")
+        actions.pack(fill="x", padx=12, pady=(0, 10))
+        ttk.Button(actions, text="SAVE HSV RANGE", command=save).pack(side="left")
+        ttk.Button(actions, text="CANCEL", command=window.destroy).pack(side="left", padx=8)
+        window.geometry(f"{min(shown_width + 36, 980)}x{min(shown_height + 105, 760)}")
+        window.transient(self.root)
+        window.grab_set()
 
     def _test_current_frame(self):
         if self.last_frame is None:
