@@ -40,9 +40,9 @@ This report separates code that has been added from features that are genuinely 
 - The UI still needs manual Windows interaction testing at different display scales and window sizes.
 
 ## Next engineering priorities
-1. Collect current Fisch screenshots for cast, shake, reel, and catch-confirmation states; create labelled fixtures from them.
-3. Calibrate detector profiles against genuine Fisch captures, then add shape/temporal validation and false-positive tests.
-4. Add capture annotation tools for target rectangles, bar bounds, prompt regions and confidence labels so every detector change can be regression-tested.
-5. Connect only validated detections to the OS-level input adapter; wire emergency stop, focus-loss handling and app shutdown to release/disarm it.
-6. Implement catch confirmation and recovery before enabling continuous fishing.
-7. Replace the temporary mascot only when the exact user-approved sunglasses-monkey reference is available; finish manual UI/accessibility testing.
+1. When available, collect current Fisch captures for cast, shake, bite, reel and catch-confirmation states; the calibration/template tools can now save these locally.
+2. Calibrate detector profiles against genuine captures, then add shape/temporal validation and false-positive tests.
+3. Add replay evaluation UI for per-stage precision, recall and false-positive review.
+4. Connect only validated detections to the OS-level input adapter; wire emergency stop, focus-loss handling and app shutdown to release/disarm it.
+5. Implement custom minigame handlers and catch confirmation/recovery before enabling continuous fishing.
+6. Finish manual Windows UI, display-scaling, accessibility and end-to-end testing.
