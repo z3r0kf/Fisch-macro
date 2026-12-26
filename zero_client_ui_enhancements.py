@@ -25,6 +25,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.feature_store = FeatureSettingsStore(Path.home() / ".zero-client" / "feature-settings.json")
         self.cost_protection_store = CostProtectionStore(Path.home() / ".zero-client" / "cost-protection.json")
         self.cost_protection = self.cost_protection_store.load()
+        # Budgets are per application session; never carry prior-session spend forward.
+        self.cost_protection.reset_session_usage()
+        self.cost_protection_store.save(self.cost_protection)
         self.automation_prefs, self.keybinds = self.feature_store.load()
         # Never restore a live input session after a crash or application restart.
         if self.automation_prefs.auto_fishing:
