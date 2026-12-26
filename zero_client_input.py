@@ -8,9 +8,9 @@ It does not interact with Roblox internals or attempt to conceal automation.
 from __future__ import annotations
 
 import ctypes
+import ntpath
 import threading
 import time
-from pathlib import Path
 from typing import Callable, Protocol
 
 
@@ -57,7 +57,7 @@ def is_roblox_player_process(image_path: str) -> bool:
     """Accept the Roblox Player executable, never Roblox Studio or a title match."""
     if not isinstance(image_path, str) or not image_path.strip():
         return False
-    executable = Path(image_path).name.casefold()
+    executable = ntpath.basename(image_path).casefold()
     return executable in {"robloxplayerbeta.exe", "robloxplayer.exe"}
 
 
