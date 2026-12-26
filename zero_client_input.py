@@ -1,0 +1,166 @@
+"""Fail-safe, foreground-only OS input adapter for Zero Client.
+
+This adapter is intentionally disarmed by default. It sends ordinary mouse/key
+events only after explicit arming, verifies the Roblox window remains focused,
+bounds every hold, and releases all owned inputs on stop/error/close.
+It does not interact with Roblox internals or attempt to conceal automation.
+"""
+from __future__ import annotations
+
+import threading
+import time
+from typing import Callable, Protocol
+
+
+class InputBackend(Protocol):
+    def press_left(self) -> None: ...
+    def release_left(self) -> None: ...
+    def press_space(self) -> None: ...
+    def release_space(self) -> None: ...
+
+
+class PynputBackend:
+    """Optional backend; pynput is imported only when this class is constructed."""
+    def __init__(self) -> None:
+        from pynput.keyboard import Controller as KeyboardController
+        from pynput.keyboard import Key
+        from pynput.mouse import Button, Controller as MouseController
+        self._keyboard = KeyboardController()
+        self._mouse = MouseController()
+        self._space = Key.space
+        self._left = Button.left
+
+    def press_left(self) -> None:
+        self._mouse.press(self._left)
+
+    def release_left(self) -> None:
+        self._mouse.release(self._left)
+
+    def press_space(self) -> None:
+        self._keyboard.press(self._space)
+
+    def release_space(self) -> None:
+        self._keyboard.release(self._space)
+
+
+def roblox_is_foreground() -> bool:
+    """Fail closed unless the foreground window title identifies Roblox."""
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return False
+        length = user32.GetWindowTextLengthW(hwnd)
+        if length <= 0:
+            return False
+        buffer = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, buffer, length + 1)
+        title = buffer.value.casefold()
+        return "roblox" in title
+    except Exception:
+        return False
+
+
+class SafeInputController:
+    def __init__(self, backend: InputBackend, *,
+                 focus_check: Callable[[], bool] = roblox_is_foreground,
+                 max_hold_seconds: float = 0.22,
+                 clock: Callable[[], float] = time.monotonic):
+        if not 0.02 <= max_hold_seconds <= 0.5:
+            raise ValueError("max_hold_seconds must be between 0.02 and 0.5")
+        self.backend = backend
+        self.focus_check = focus_check
+        self.max_hold_seconds = max_hold_seconds
+        self.clock = clock
+        self._lock = threading.RLock()
+        self._armed = False
+        self._held: set[str] = set()
+        self._pressed_at: dict[str, float] = {}
+
+    @property
+    def armed(self) -> bool:
+        return self._armed
+
+    @property
+    def held_inputs(self) -> frozenset[str]:
+        return frozenset(self._held)
+
+    def arm(self) -> None:
+        with self._lock:
+            if not self.focus_check():
+                raise RuntimeError("Roblox must be the foreground window before arming")
+            self._armed = True
+
+    def _check_ready(self) -> None:
+        if not self._armed:
+            raise RuntimeError("input controller is disarmed")
+        if not self.focus_check():
+            self.release_all()
+            self._armed = False
+            raise RuntimeError("Roblox lost foreground focus; inputs released and controller disarmed")
+
+    def _press(self, name: str) -> None:
+        with self._lock:
+            self._check_ready()
+            now = self.clock()
+            if name in self._held:
+                if now - self._pressed_at[name] >= self.max_hold_seconds:
+                    self._release(name)
+                    raise RuntimeError("maximum input hold exceeded; input released")
+                return
+            getattr(self.backend, "press_" + name)()
+            self._held.add(name)
+            self._pressed_at[name] = now
+
+    def _release(self, name: str) -> None:
+        if name not in self._held:
+            return
+        try:
+            getattr(self.backend, "release_" + name)()
+        finally:
+            self._held.discard(name)
+            self._pressed_at.pop(name, None)
+
+    def hold_left(self) -> None:
+        self._press("left")
+
+    def hold_space(self) -> None:
+        self._press("space")
+
+    def release_left(self) -> None:
+        with self._lock:
+            self._release("left")
+
+    def release_space(self) -> None:
+        with self._lock:
+            self._release("space")
+
+    def tick(self) -> None:
+        """Call from the control loop; releases a key if its bounded hold elapsed."""
+        with self._lock:
+            now = self.clock()
+            for name, started in tuple(self._pressed_at.items()):
+                if now - started >= self.max_hold_seconds:
+                    self._release(name)
+
+    def release_all(self) -> None:
+        with self._lock:
+            errors = []
+            for name in tuple(self._held):
+                try:
+                    self._release(name)
+                except Exception as exc:
+                    errors.append(exc)
+            if errors:
+                raise RuntimeError("one or more held inputs could not be released") from errors[0]
+
+    def disarm(self) -> None:
+        with self._lock:
+            try:
+                self.release_all()
+            finally:
+                self._armed = False
+
+    def close(self) -> None:
+        self.disarm()
