@@ -25,9 +25,6 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.feature_store = FeatureSettingsStore(Path.home() / ".zero-client" / "feature-settings.json")
         self.cost_protection_store = CostProtectionStore(Path.home() / ".zero-client" / "cost-protection.json")
         self.cost_protection = self.cost_protection_store.load()
-        # Budgets are per application session; never carry prior-session spend forward.
-        self.cost_protection.reset_session_usage()
-        self.cost_protection_store.save(self.cost_protection)
         self.automation_prefs, self.keybinds = self.feature_store.load()
         # Never restore a live input session after a crash or application restart.
         if self.automation_prefs.auto_fishing:
@@ -252,7 +249,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         tk.Label(window, text="ITEM & SPENDING PROTECTION", bg="#0b0a12",
                  fg="#edf2f7", font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=18, pady=(16, 4))
         tk.Label(window,
-                 text="All features start OFF. Zero limits mean no spending/consumption is permitted. Confirmation is ON by default. Session usage is reset when a new Zero Client session starts.",
+                 text="All features start OFF. Zero limits mean no spending/consumption is permitted. Confirmation is ON by default. Usage counters persist across restarts and reset only when you explicitly choose Reset usage.",
                  bg="#0b0a12", fg="#f2c66d", wraplength=710, justify="left",
                  font=("Segoe UI", 9)).pack(anchor="w", padx=18, pady=(0, 12))
         canvas = tk.Canvas(window, bg="#0b0a12", highlightthickness=0)
@@ -309,7 +306,22 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 "Your separate budgets and confirmation requirements have been saved. Game actions that are not implemented remain unavailable.",
                 parent=window)
             window.destroy()
-        ttk.Button(window, text="SAVE PROTECTION SETTINGS", command=save).pack(anchor="e", padx=18, pady=(0, 14))
+        footer = tk.Frame(window, bg="#0b0a12")
+        footer.pack(fill="x", padx=18, pady=(0, 14))
+        def reset_usage():
+            if not messagebox.askyesno("Reset usage counters",
+                    "This clears recorded currency and item usage for all five protected automations. Only do this when you intentionally want to begin a new budget period.",
+                    parent=window):
+                return
+            self.cost_protection.reset_session_usage()
+            try:
+                self.cost_protection_store.save(self.cost_protection)
+            except OSError as exc:
+                messagebox.showerror("Could not reset usage", str(exc), parent=window)
+                return
+            messagebox.showinfo("Usage reset", "Protected automation usage counters have been reset.", parent=window)
+        ttk.Button(footer, text="RESET USAGE", command=reset_usage).pack(side="left")
+        ttk.Button(footer, text="SAVE PROTECTION SETTINGS", command=save).pack(side="right")
 
     def _build_drawer_automation_controls(self):
         """Expose connected controls and visibly disable unfinished feature switches."""
