@@ -67,12 +67,14 @@ ExoPanda's own public FAQ describes screen-based image/color/AI recognition and 
 ## Current Zero Client engineering additions
 
 - `fisch_calibration.py`: versioned, per-rod calibration records, normalized screen regions, thresholds and optional HSV detector settings. An empty profile is deliberately not considered calibrated; legacy calibration filenames migrate safely.
+- `fisch_color_calibration.py`: median-based HSV colour sampling with hue wraparound support and low-saturation handling for white/grey UI elements.
 - `fisch_templates.py`: validated local-only visual template storage per rod and stage.
 - `fisch_detection.py`: coarse-to-fine template matching with quarter-resolution search for larger samples, pixel-level local refinement, low-detail rejection, ambiguous-match rejection and same-location temporal stability gates.
 - `fisch_template_analyzer.py`: profile-driven loading of each rod's saved template and calibrated search region for cast, shake, bite, reel, progress and catch signals; it reports detections but does not issue inputs.
 - `fisch_frame_analyzer.py`: one-frame aggregator for cast, shake, bite, minigame, reel geometry, progress and catch. If capture dimensions differ from calibration, every signal fails closed.
 - The Rod Profiles calibration panel can crop local per-rod templates, sample HSV colours for cast/reel/progress detectors, and run a read-only test against the current live frame; it reports detector confidence/reasons and never sends input.
 - `fisch_minigames.py`: explicit standard/custom handler registry; a custom rod with no registered handler is rejected rather than being sent through the standard reel controller.
+- `fisch_automation_engine.py`: calibration-gated standard-rod state orchestration with the user's cast → shake (profile-dependent) → bite → minigame → catch sequence, per-stage timeouts, limited recovery and emergency-stop cleanup. It is an engine foundation and is not yet connected to the main Auto Fishing toggle.
 - `zero_client_input.py`: disarmed-by-default input adapter, Roblox foreground check, independent heartbeat watchdog, bounded holds, focus-loss disarm, guarded screen-coordinate clicks and retryable release-all cleanup (including uncertain/partial backend presses). It supports negative virtual-desktop coordinates for secondary monitors.
 - `fisch_control.py`: independently tested cast-charge, stable shake-prompt click and reel controllers. Shake clicks require repeated high-confidence detections at the same location and account for the capture region's screen origin. These controls are not yet connected to the live fishing UI/state loop.
 - `tests/test_fisch_calibration.py` and `tests/test_zero_client_input.py`: deterministic tests using temporary files and a fake input backend.
