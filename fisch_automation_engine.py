@@ -305,7 +305,7 @@ class FischAutomationEngine:
                 FishingState.CHECK_READY: set(),
                 FishingState.CAST_CHARGE: {"cast"},
                 FishingState.CAST_VERIFY: {"cast_ui"},
-                FishingState.SHAKING: {"shake", "bite"},
+                FishingState.SHAKING: ({"shake", "bite"} if self.auto_shake_enabled else {"bite"}),
                 FishingState.DETECTING_BITE: {"bite"},
                 FishingState.WAITING_FOR_MINIGAME: {"minigame"},
                 FishingState.REELING: ({"reel", "progress", "catch"} if self.auto_reel_enabled else {"catch"}),
