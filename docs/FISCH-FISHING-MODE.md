@@ -6,17 +6,30 @@ Status: **planned; not implemented**. This document defines the acceptance crite
 
 Provide a clearly visible, user-started Fishing Mode that can run the fishing cycle and stop immediately on request. The design must prioritize avoiding missed bites and lost catches over speed. The app must never claim a catch succeeded unless the game UI provides positive evidence.
 
-## User-described fishing mechanics
+## User-described fishing mechanics and rod-specific sequences
 
-The initial target flow is based on the user's description of the current Fisch interface and must be verified against real gameplay before release:
+The fishing order is deliberately profile-dependent. Do not force every rod through a shake prompt.
 
-1. **Cast charge:** holding left mouse button opens a vertical cast-power bar to the right of the avatar. A green target section appears near the top. The intended action is to release the mouse button when the power indicator reaches the target section, then confirm that the rod actually casts.
-2. **Bite signal:** after casting, an exclamation mark appears above the avatar. Detect this specific signal rather than treating unrelated screen changes as a bite.
-3. **Reeling minigame:** a progress bar rises from the bottom and displays progress speed. A moving line/target travels through the minigame, while the player controls a rectangle using left mouse button or Space.
-4. **Rectangle control:** confirmed control behaviour from the user: **holding left-click/Space moves the rectangle in one direction; releasing moves it back the other way.** This is a continuous hold/release control, not a one-time toggle. The controller must observe the rectangle and target positions and adjust press/release state based on measured movement, including input latency and direction changes.
-5. **Catch completion:** when the progress bar fills, the catch should be complete. Still require positive success/reset evidence before starting another cast.
+**Standard rod sequence:**
 
-The exact visual layout, movement direction, bar fill direction, timing, and any rod-specific differences are not yet independently verified. Treat these as calibration inputs, not hard-coded assumptions.
+1. **Cast:** perform the cast charge/release and verify that the rod actually casts.
+2. **Shake:** handle the shake prompt.
+3. **Detect bite:** only after the shake stage, look for the bite signal (the user described an exclamation mark above the avatar).
+4. **Wait for minigame:** after bite detection, wait for the reel minigame to appear.
+5. **Minigame and catch confirmation:** complete the minigame, then positively confirm the catch before another cast.
+
+**Rod profile with no shake step:**
+
+1. **Cast** and verify it.
+2. **Detect bite** directly; do not wait for or require a shake prompt.
+3. **Minigame:** enter the rod's configured minigame handler as soon as that minigame is detected.
+4. **Catch:** positively confirm the result before another cast.
+
+The rod profile decides whether the shake stage is required. The state machine must reject skipping the shake stage for a shake-required profile and reject entering it for a profile that skips shaking. Bite detection must never be moved before shaking on standard profiles.
+
+For every minigame, a progress bar rises from the bottom and a moving line/target is controlled by a rectangle using left mouse button or Space (where applicable). Confirmed control behaviour from the user: **holding left-click/Space moves the rectangle one direction; releasing moves it back the other way.** This is a continuous hold/release control, not a one-time toggle. Observe rectangle and target positions and adjust from measured movement, including input latency and direction changes.
+
+The exact visual layout, movement direction, bar fill, timing, and rod-specific mechanics still require real-game calibration. Treat them as profile inputs, not universal hard-coded assumptions.
 
 ## Rod adaptability
 
@@ -37,18 +50,20 @@ The exact visual layout, movement direction, bar fill direction, timing, and any
 - Never use stealth, randomized human-like timing, anti-cheat bypasses, or attempts to conceal automation.
 - Do not promise a zero-loss rate. Detection and game/network conditions can make a missed catch possible; report measured reliability and known limitations honestly.
 
-## Proposed state machine
+## Guarded state machine
 
-1. **IDLE** — waiting for the user to start.
-2. **CHECK_READY** — confirm the correct game window and supported fishing UI are visible.
-3. **CAST_CHARGE** — hold the cast input and track the power indicator relative to the detected green target zone.
-4. **CAST_RELEASE / CAST_VERIFY** — release at the selected target point and confirm that a cast occurred.
-5. **WAIT_FOR_BITE** — monitor for the validated exclamation-mark bite signal; use a bounded timeout and never infer a bite from generic pixel movement.
-6. **BITE_CONFIRMED** — require a validated detection (and, where appropriate, consecutive-frame confirmation) before proceeding.
-7. **REELING** — track the moving line and controlled rectangle; control the rectangle with bounded hold/release intervals, continuously reevaluating their relative positions and velocities.
-8. **CATCH_CONFIRMATION** — when progress appears full, wait for positive catch-success evidence. Do not immediately cast again.
-9. **RECOVERY** — on uncertain state, timeout, focus loss, or inconsistent visual evidence, stop automation and show a clear recovery prompt.
-10. **STOPPED / ERROR** — release any held input, cancel pending actions, and return control to the user.
+The core now models explicit states: IDLE, CHECK_READY, CAST_CHARGE, CAST_VERIFY, SHAKING, DETECTING_BITE, WAITING_FOR_MINIGAME, REELING, CATCH_CONFIRMATION, RECOVERY, STOPPED and ERROR.
+
+- After CAST_VERIFY, a shake-required rod can enter only SHAKING (or a safe recovery/stop/error state).
+- After CAST_VERIFY, a rod configured to skip shaking can enter only DETECTING_BITE (or a safe recovery/stop/error state).
+- SHAKING must lead to DETECTING_BITE.
+- DETECTING_BITE must lead to WAITING_FOR_MINIGAME.
+- WAITING_FOR_MINIGAME must lead to REELING.
+- REELING must lead to CATCH_CONFIRMATION before another cast.
+
+A RodProfile stores the shake rule and whether the minigame is standard or custom. Custom minigames receive their own named profile entry for independent future calibration/handlers. This profile configuration and the state-machine guard are implemented and unit-tested; screen recognition, rod identification, and live minigame handlers are not yet connected.
+
+All transitions must be logged with timestamp, state, detection result, and reason. Inputs must be bounded, released in cleanup paths, and cancelled on Stop or window close. The controller must never leave left-click or Space held after stopping or encountering an error.
 
 Every transition must be logged with timestamp, state, detection result, and reason. Inputs must be bounded, released in cleanup paths, and cancelled on Stop or window close. The controller must never leave left-click or Space held after stopping or encountering an error.
 
