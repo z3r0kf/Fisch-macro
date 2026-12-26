@@ -117,10 +117,12 @@ class CalibrationToolsMixin:
                           "Calibration does not enable automation.")
                 if missing_regions:
                     detail += f" Missing regions: {', '.join(missing_regions)}."
+                if missing_templates:
+                    detail += f" Missing templates: {', '.join(missing_templates)}."
                 self.calibration_status_label.configure(
                     text=f"{profile.rod_name}: CUSTOM PROFILE ONLY · {detail}",
                     fg="#f2c66d")
-            elif missing_regions or missing_colours:
+            elif missing_regions or missing_colours or missing_templates:
                 parts = []
                 if missing_regions:
                     parts.append("regions: " + ", ".join(missing_regions))
