@@ -11,6 +11,7 @@ class FakeBackend:
     def release_left(self): self.events.append("release_left")
     def press_space(self): self.events.append("press_space")
     def release_space(self): self.events.append("release_space")
+    def click_at(self, x, y): self.events.append(("click_at", x, y))
 
 
 class FakeClock:
@@ -42,6 +43,29 @@ class SafeInputTests(unittest.TestCase):
             self.assertFalse(controller.held_inputs)
         finally:
             controller.close()
+
+    def test_click_requires_armed_roblox_foreground(self):
+        with self.assertRaises(RuntimeError):
+            self.controller.click_at(120, 240)
+        self.controller.arm()
+        self.controller.click_at(120, 240)
+        self.assertEqual(self.backend.events, [("click_at", 120, 240)])
+
+    def test_click_rejects_invalid_coordinates(self):
+        self.controller.arm()
+        with self.assertRaises(ValueError):
+            self.controller.click_at(-1, 10)
+        with self.assertRaises(ValueError):
+            self.controller.click_at(10.5, 20)
+        self.assertEqual(self.backend.events, [])
+
+    def test_click_focus_loss_disarms(self):
+        self.controller.arm()
+        self.focus[0] = False
+        with self.assertRaises(RuntimeError):
+            self.controller.click_at(10, 20)
+        self.assertFalse(self.controller.armed)
+        self.assertEqual(self.backend.events, [])
 
     def test_disarmed_by_default(self):
         with self.assertRaises(RuntimeError):
