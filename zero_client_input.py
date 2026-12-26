@@ -77,6 +77,11 @@ class SafeInputController:
         self._armed = False
         self._held: set[str] = set()
         self._last_heartbeat: dict[str, float] = {}
+        self._watchdog_stop = threading.Event()
+        self._watchdog_thread = threading.Thread(
+            target=self._watchdog_loop, name="ZeroClientInputWatchdog", daemon=True
+        )
+        self._watchdog_thread.start()
 
     @property
     def armed(self) -> bool:
@@ -111,7 +116,15 @@ class SafeInputController:
                 # tick() releases the key after max_hold_seconds.
                 self._last_heartbeat[name] = now
                 return
-            getattr(self.backend, "press_" + name)()
+            try:
+                getattr(self.backend, "press_" + name)()
+            except Exception:
+                # A backend may have partially delivered a press before raising.
+                try:
+                    getattr(self.backend, "release_" + name)()
+                finally:
+                    self._armed = False
+                raise
             self._held.add(name)
             self._last_heartbeat[name] = now
 
@@ -146,6 +159,21 @@ class SafeInputController:
                 if now - heartbeat >= self.max_hold_seconds:
                     self._release(name)
 
+    def _watchdog_loop(self) -> None:
+        interval = min(0.02, self.max_hold_seconds / 4)
+        while not self._watchdog_stop.wait(interval):
+            try:
+                self.tick()
+            except Exception:
+                # If release fails, disarm immediately and make one best-effort
+                # attempt to release every input owned by this controller.
+                with self._lock:
+                    self._armed = False
+                    try:
+                        self.release_all()
+                    except Exception:
+                        pass
+
     def release_all(self) -> None:
         with self._lock:
             errors = []
@@ -165,4 +193,9 @@ class SafeInputController:
                 self._armed = False
 
     def close(self) -> None:
-        self.disarm()
+        try:
+            self.disarm()
+        finally:
+            self._watchdog_stop.set()
+            if threading.current_thread() is not self._watchdog_thread:
+                self._watchdog_thread.join(timeout=0.5)
