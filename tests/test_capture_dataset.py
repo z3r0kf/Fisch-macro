@@ -1,0 +1,39 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+from zero_client_capture import CaptureDataset, SAMPLE_LABELS
+
+
+class CaptureDatasetTests(unittest.TestCase):
+    def test_saves_image_and_metadata_locally(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = CaptureDataset(Path(folder) / "captures")
+            image = Image.new("RGB", (64, 48), (90, 30, 150))
+            image_path, metadata_path = store.save_sample(
+                image, "reel_minigame",
+                {"left": 10, "top": 20, "width": 64, "height": 48})
+            self.assertTrue(image_path.is_file())
+            self.assertTrue(metadata_path.is_file())
+            self.assertEqual(store.count(), 1)
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            self.assertEqual(metadata["label"], "reel_minigame")
+            self.assertEqual(metadata["storage"], "local_only")
+            self.assertEqual(metadata["image_size"], [64, 48])
+            with Image.open(image_path) as saved:
+                self.assertEqual(saved.size, (64, 48))
+
+    def test_rejects_unknown_label_and_invalid_region(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = CaptureDataset(Path(folder))
+            image = Image.new("RGB", (8, 8))
+            with self.assertRaises(ValueError):
+                store.save_sample(image, "made_up", {"left": 0, "top": 0, "width": 8, "height": 8})
+            with self.assertRaises(ValueError):
+                store.save_sample(image, SAMPLE_LABELS[0], {"left": 0, "top": 0, "width": 0, "height": 8})
+
+
+if __name__ == "__main__":
+    unittest.main()
