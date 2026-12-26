@@ -3,6 +3,8 @@
 This report separates code that has been added from features that are genuinely complete and tested.
 
 ## Implemented in the application code
+- The three-line settings drawer now exposes persistent, independent toggles for Auto Fishing, Perfect Cast, Auto Shake, Auto Reel, Aquarium, Totems, Potions, Appraiser, Treasure Appraise, Weather Assist, Discord Catch Alerts, Rare Catch Alerts, Hourly Reports, Disconnect Alerts and Auto Reconnect, plus Pause All. These are preference controls only; unfinished engines remain inactive.
+- ExoPanda is not named or branded anywhere in the Zero Client interface; external product research remains confined to internal development documentation.
 - Seven Notebook navigation areas in the requested order: Dashboard, Automations, Capture, Settings, Statistics, Logs, Rod profiles.
 - Right-side settings/account drawer with three-line menu control, close button, Escape support and animated slide.
 - All six keybinds are editable in the drawer, persisted, normalized and collision-checked; defaults are F6, F7, F8, F9, F10 and F11.
