@@ -222,8 +222,8 @@ class ZeroClientEnhancements:
             messagebox.showerror("AI setup", str(exc))
             return
         secret = None
-        messagebox.showinfo("AI configured",
-            "Your key was saved in secure credential storage. AI requests use OpenAI web search and may incur usage charges.")
+        messagebox.showinfo("AI key saved",
+            "Your key was saved in secure credential storage. It will be checked when you send your first message. AI requests use web research and may incur usage charges.")
 
     def _open_assistant(self):
         window = tk.Toplevel(self.root)
@@ -258,6 +258,9 @@ class ZeroClientEnhancements:
         entry.pack(side="left", fill="x", expand=True, ipady=7)
         send = ttk.Button(composer, text="SEND")
         send.pack(side="left", padx=(8, 0))
+        activity = tk.Label(window, text="", bg="#0b0a12", fg="#b58cff",
+                            font=("Segoe UI", 8))
+        activity.pack(anchor="w", padx=14, pady=(0, 8))
 
         def append(value):
             transcript.configure(state="normal")
@@ -279,7 +282,7 @@ class ZeroClientEnhancements:
             entry.delete(0, "end")
             append("YOU: " + question)
             send.configure(state="disabled")
-            append("ZERO: Researching…")
+            activity.configure(text="Researching the web…")
             previous = list(history)
             history.append({"role": "user", "content": question})
 
@@ -299,6 +302,7 @@ class ZeroClientEnhancements:
                 def finish():
                     try:
                         append(output)
+                        activity.configure(text="")
                         send.configure(state="normal")
                     except tk.TclError:
                         pass
