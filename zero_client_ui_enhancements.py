@@ -79,7 +79,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             ("auto_fishing", "Auto Fishing", "Runs the experimental standard-rod engine. Requires screen monitoring, Roblox foreground focus and complete active-rod calibration."),
             ("auto_shake", "Auto Shake", "When enabled, clicks each confidently detected shake prompt. When disabled, you can click prompts manually."),
             ("auto_reel", "Auto Reel", "When enabled, controls the reel minigame. When disabled, you can reel manually while Zero watches for the catch."),
-            ("perfect_cast", "Perfect Cast", "When enabled, releases inside the calibrated green zone. When disabled, releases slightly before it for a normal cast."),
+            ("perfect_cast", "Perfect Cast", "When enabled, releases inside the calibrated green zone. When disabled, releases slightly before it for a normal cast. Cast quality affects line distance, not luck. Fisch Wiki notes cast quality affects line distance, not luck."),
         ):
             card = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=13)
             card.pack(fill="x", pady=(0, 9))
