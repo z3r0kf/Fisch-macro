@@ -18,13 +18,19 @@ class RodProfile:
     minigame_name: str = ""
 
     def __post_init__(self) -> None:
+        if not isinstance(self.name, str):
+            raise ValueError("Rod profile name must be text.")
         name = self.name.strip()
         if not name or len(name) > 48:
             raise ValueError("Rod profile name must contain 1–48 characters.")
         if any(ord(char) < 32 for char in name):
             raise ValueError("Rod profile name contains unsupported control characters.")
-        if self.minigame_type not in {"standard", "custom"}:
+        if not isinstance(self.shake_required, bool):
+            raise ValueError("Shake requirement must be a boolean.")
+        if not isinstance(self.minigame_type, str) or self.minigame_type not in {"standard", "custom"}:
             raise ValueError("Minigame type must be 'standard' or 'custom'.")
+        if not isinstance(self.minigame_name, str):
+            raise ValueError("Custom minigame name must be text.")
         if len(self.minigame_name) > 64:
             raise ValueError("Custom minigame name must be 64 characters or fewer.")
         if self.minigame_type == "custom" and not self.minigame_name.strip():
@@ -66,10 +72,10 @@ class RodProfileStore:
                     continue
                 try:
                     profile = RodProfile(
-                        name=str(item.get("name", "")),
-                        shake_required=bool(item.get("shake_required", True)),
-                        minigame_type=str(item.get("minigame_type", "standard")),
-                        minigame_name=str(item.get("minigame_name", "")),
+                        name=item.get("name", ""),
+                        shake_required=item.get("shake_required", True),
+                        minigame_type=item.get("minigame_type", "standard"),
+                        minigame_name=item.get("minigame_name", ""),
                     )
                 except (TypeError, ValueError):
                     continue
