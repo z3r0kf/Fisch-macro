@@ -111,3 +111,23 @@ Research sources (public documentation checked 2026-12-26):
 
 ## Current project status at time of writing
 The repository has a testable state-machine and rectangle-controller core, plus unit tests. These are decision primitives only: there is not yet a live Fisch visual detector, input adapter, rod model, catch verifier, or end-to-end auto-fishing implementation. The roadmap is research and planning, not a claim of feature parity.
+
+## Supplemental product audit — 2026-12-26
+
+The official setup and feature guides were rechecked on 2026-12-26. They describe three detection modes: image/color, AI vision, and memory reading. Zero Client will keep its external screen-only design and will not add process-memory reading, injection, hooks, patching or anti-cheat evasion. AI vision is a possible future screen-based detector, not a reason to weaken the existing confidence gates.
+
+Additional details to preserve in the independent implementation:
+- The current ExoPanda custom-rod guide describes a rod selector and a small supported-rod list (roughly two in the guide); support is rod-specific, not a generic claim that every custom rod works.
+- The Auto Aquarium guide describes hourly feeding/re-buying of fish food, and explicitly says reward claiming is not automated. Zero Client should keep food purchase/consumption separate from reward claiming and keep claiming manual unless the user explicitly opts in later.
+- The Auto Appraisal guide warns that weight and mutation are rerolled and can become worse, while the fee is charged on each roll. Zero Client must require a selected fish slot, at least one explicit goal, a per-roll confirmation policy, hard currency caps, and stop immediately if the selected slot/item identity changes or the goals are met.
+- The current setup guide groups Aquarium on the dashboard and Totems/Potions/Appraiser in Automations; Zero Client will keep its requested grouped Automations page rather than copying the competitor's layout.
+- ExoPanda describes Discord catch/rare-catch/hourly/disconnect notifications and weather changes in its release notes. The user's current scope selects weather assistance, disconnect alerts and reconnect; Discord notifications are not selected for this implementation phase.
+
+Sources rechecked:
+- https://exopanda.com/guides/fisch
+- https://exopanda.com/guides/fisch/setup
+- https://exopanda.com/guides/fisch/custom-rods
+- https://exopanda.com/guides/fisch/auto-aquarium
+- https://exopanda.com/guides/fisch/auto-appraisal
+- https://exopanda.com/p/exopanda/fisch/releases/1.3.8
+
