@@ -40,7 +40,7 @@ This report separates code that has been added from features that are genuinely 
 - AI key format is checked before storage; actual validity is determined by the first API request. API use can cost money.
 - Automated tests mock the API and credential store; no real user key or live billable API request has been used.
 - The input session remains disarmed until the user confirms and returns focus to Roblox; the UI waits up to five seconds, and the engine stops on focus loss even when no key is held. The independent watchdog also disarms after a stalled hold.
-- The UI still needs manual Windows interaction testing at different display scales and window sizes. Per-session fishing metrics now report cast attempts, verified casts, bites, minigames, confirmed catches, recoveries and errors. The latest Windows CI run is still required to verify the consolidated custom-handler registry and persistent catch-stat tests.
+- The UI still needs manual Windows interaction testing at different display scales and window sizes. Per-session fishing metrics now report cast attempts, verified casts, bites, minigames, confirmed catches, recoveries and errors. Windows CI run 51889089822 passed Python compilation, all unit tests, Windows executable build, executable verification and artifact upload. It includes the consolidated custom-handler registry, persistent catch-stat tests, Aquarium reminder tests and deferred Roblox-focus arming tests. Subsequent changes have been documentation or UI copy only.
 
 ## Next engineering priorities
 1. When available, collect current Fisch captures for cast, shake, bite, reel and catch-confirmation states; the calibration/template tools can now save these locally.
