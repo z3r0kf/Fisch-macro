@@ -39,6 +39,10 @@ class SettingsStore:
  def save(self): CONFIG_FILE.write_text(json.dumps(self.data,indent=2),encoding="utf-8")
  def get_settings(self):
   values={k:v for k,v in self.data.items() if k in Settings.__dataclass_fields__}
+  # F6 is now reserved for Start/Stop; migrate the previous default emergency binding.
+  if str(values.get("emergency_hotkey", "")).upper() == "F6":
+   values["emergency_hotkey"] = "F7"
+   self.update(emergency_hotkey="F7")
   return Settings(**{**asdict(Settings()),**values})
  def update(self,**values):
   self.data.update({k:v for k,v in values.items() if k in Settings.__dataclass_fields__}); self.save()
