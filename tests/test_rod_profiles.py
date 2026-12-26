@@ -112,6 +112,27 @@ class RodProfileTests(unittest.TestCase):
             self.assertEqual(result.status, "ambiguous")
             self.assertIsNone(result.profile)
 
+    def test_automatic_identification_rejects_capture_size_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            frame = Image.new("RGB", (100, 60), "#111111")
+            profile = RodProfile("Rod A")
+            calibration_store = FischCalibrationStore(root / "calibrations")
+            calibration_store.save(FischCalibration(
+                rod_name=profile.name,
+                regions=RegionSet(rod_identity=NormalizedRegion(0, 0, 1, 1)),
+                capture_size=(200, 120),
+            ))
+            template_store = FischTemplateStore(root / "templates")
+            result = identify_rod_profile(frame, [profile], calibration_store, template_store)
+            self.assertEqual(result.status, "unknown")
+            self.assertIsNone(result.profile)
+
+    def test_automatic_identification_rejects_invalid_confidence_threshold(self):
+        with self.assertRaises(ValueError):
+            identify_rod_profile(Image.new("RGB", (10, 10)), [], None, None,
+                                 minimum_confidence=float("nan"))
+
     def test_corrupt_storage_uses_safe_default(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "rod-profiles.json"
