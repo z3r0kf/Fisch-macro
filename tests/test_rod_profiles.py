@@ -1,0 +1,47 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from rod_profiles import RodProfile, RodProfileStore
+
+
+class RodProfileTests(unittest.TestCase):
+    def test_standard_profile_requires_shake_and_standard_minigame(self):
+        profile = RodProfile("Standard Rod")
+        self.assertTrue(profile.shake_required)
+        self.assertEqual(profile.minigame_type, "standard")
+
+    def test_custom_minigame_requires_its_own_name_and_can_skip_shake(self):
+        with self.assertRaises(ValueError):
+            RodProfile("Custom rod", shake_required=False, minigame_type="custom")
+        profile = RodProfile("Custom rod", shake_required=False,
+                             minigame_type="custom", minigame_name="Wave minigame")
+        self.assertFalse(profile.shake_required)
+        self.assertEqual(profile.minigame_name, "Wave minigame")
+
+    def test_profiles_round_trip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = RodProfileStore(Path(directory) / "rod-profiles.json")
+            profiles = [
+                RodProfile("Standard Rod"),
+                RodProfile("Example Custom", False, "custom", "Special Reel"),
+            ]
+            store.save(profiles)
+            self.assertEqual(store.load(), profiles)
+
+    def test_duplicate_names_are_rejected_case_insensitively(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = RodProfileStore(Path(directory) / "rod-profiles.json")
+            with self.assertRaises(ValueError):
+                store.save([RodProfile("Rod A"), RodProfile("rod a")])
+
+    def test_corrupt_storage_uses_safe_default(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "rod-profiles.json"
+            path.write_text("{broken", encoding="utf-8")
+            store = RodProfileStore(path)
+            self.assertEqual(store.load(), [RodProfile("Standard Rod")])
+
+
+if __name__ == "__main__":
+    unittest.main()
