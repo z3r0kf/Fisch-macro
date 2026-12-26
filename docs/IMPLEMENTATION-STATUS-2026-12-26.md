@@ -20,8 +20,8 @@ This report separates code that has been added from features that are genuinely 
 - API keys are stored via Windows Credential Manager through keyring, not in project settings or logs; the app refuses insecure/non-Windows keyring backends.
 - AI can be disabled and a saved key removed.
 - F6 is the master Start/Stop automation hotkey: it starts the monitor and then Auto Fishing, or stops both. The on-screen monitor button can still start monitoring alone; F7 is the emergency stop default. Legacy saved F6 emergency bindings migrate to F7.
-- F8-F11 toggle Pause All / Auto Fishing / Auto Reel / Perfect Cast. Auto Fishing starts/stops the calibrated engine; Pause All stops it and releases inputs. Auto Reel now switches between automatic reel control and manual player reeling; Perfect Cast remains a saved preference.
-- Auto Fishing is a calibration-gated live engine toggle. Auto Reel is a live option inside Auto Fishing (manual or automatic reeling); Perfect Cast now selects green-zone timing or an earlier standard cast release.
+- F8-F11 toggle Pause All / Auto Fishing / Auto Reel / Perfect Cast. Auto Fishing starts/stops the calibrated engine; Pause All stops it and releases inputs. Auto Shake, Auto Reel and Perfect Cast are live engine settings and can be changed while running.
+- Auto Fishing is a calibration-gated live engine toggle. Auto Shake controls prompt clicks, Auto Reel switches between automatic and manual reeling, and Perfect Cast selects green-zone timing or earlier standard-cast timing. The UI shows all three active modes.
 - Windows executable build scripts now collect keyring, pynput and NumPy resources.
 
 - Shake-required profiles cannot skip the shake state; no-shake profiles cannot enter it. Bite detection and minigame waiting remain ordered after that profile-specific branch. Unit tests cover both paths.
@@ -31,19 +31,19 @@ This report separates code that has been added from features that are genuinely 
 - Live fishing is not release-ready. The standard-rod engine now connects the live frame analyzer, state machine, cast/shake/reel controllers and safe OS input; it is wired to the Auto Fishing toggle. However, no real Fisch capture set has been calibrated or manually tested end-to-end.
 - The app now draws an original smiling monkey wearing purple sunglasses in the black/purple palette. It is a fresh approximation of the user's requested mascot style; exact visual matching to the original reference still needs the reference image.
 - The main app still uses a left navigation rail and notebook tabs; it is not yet a fully custom polished navigation shell.
-- Keybinds are editable and collision-checked. The F8-F11 automation shortcuts only change saved preference states; they do not control Fisch until an automation engine exists.
+- Keybinds are editable and collision-checked. F8-F11 now control Pause All, Auto Fishing, Auto Reel and Perfect Cast.
 - Discord connection, account information, official community link and support portal are placeholders.
 - Auto Fishing currently supports calibrated standard minigames only. It enforces the corrected rod-specific order: cast → shake → detect bite → wait for minigame → reel → confirm catch when shaking is required; profiles that skip shaking go cast → detect bite → wait for minigame → reel → confirm catch. It has per-stage timeouts, limited recovery, a foreground check, a watchdog trip stop and an emergency stop. Custom minigames and automatic rod identification are not finished.
 - No real-game calibration or end-to-end Fisch automation test has been possible from repository-only changes. Generic template matching is now coarse-to-fine (pixel-refined locally) rather than an expensive full-screen pixel scan.
 - AI key format is checked before storage; actual validity is determined by the first API request. API use can cost money.
 - Automated tests mock the API and credential store; no real user key or live billable API request has been used.
-- The Windows validation workflow has passed unit tests and built/uploaded a Windows executable for the tested commit. Later changes to the detector and input watchdog require a fresh run before the latest source can be called CI-verified.
-- The UI still needs manual Windows interaction testing at different display scales and window sizes.
+- The Windows validation workflow passed compilation, all unit tests and executable build/upload for the core fishing-metrics/watchdog commit. A later run is validating the custom-handler registry additions; only call the latest source CI-verified after that run completes.
+- The UI still needs manual Windows interaction testing at different display scales and window sizes. Per-session fishing metrics now report cast attempts, verified casts, bites, minigames, confirmed catches, recoveries and errors.
 
 ## Next engineering priorities
 1. When available, collect current Fisch captures for cast, shake, bite, reel and catch-confirmation states; the calibration/template tools can now save these locally.
 2. Calibrate detector profiles against genuine captures, then add shape/temporal validation and false-positive tests.
 3. Add replay evaluation UI for per-stage precision, recall and false-positive review.
-4. Connect only validated detections to the OS-level input adapter; wire emergency stop, focus-loss handling and app shutdown to release/disarm it.
-5. Implement custom minigame handlers and catch confirmation/recovery before enabling continuous fishing.
+4. Keep the visible-screen input adapter under the independent watchdog; continue testing emergency stop, focus loss, application shutdown and release retries on Windows.
+5. Implement and test rod-specific custom minigame handlers, automatic rod identification, and replay-based detector evaluation.
 6. Finish manual Windows UI, display-scaling, accessibility and end-to-end testing.
