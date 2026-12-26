@@ -33,6 +33,11 @@ class FischTemplateAnalyzer:
     def detect(self, frame: Image.Image, stage: SignalStage) -> FischSignal:
         if not isinstance(stage, str) or stage not in _STAGES:
             raise ValueError("unsupported Fisch signal stage")
+        if (self.calibration.capture_size is not None
+                and frame.size != self.calibration.capture_size):
+            return FischSignal(stage, TemplateDetection(
+                False, None, 0.0,
+                "capture dimensions changed; recalibrate this rod's regions and templates"))
         region = getattr(self.calibration.regions, stage)
         if region is None:
             return FischSignal(stage, TemplateDetection(
