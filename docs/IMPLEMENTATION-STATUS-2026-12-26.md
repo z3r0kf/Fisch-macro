@@ -35,8 +35,9 @@ This report separates code that has been added from features that are genuinely 
 
 ## Next engineering priorities
 1. Collect current Fisch screenshots for cast, shake, reel, and catch-confirmation states; create labelled fixtures from them.
-3. Calibrate and evaluate the HSV segmentation against those fixtures, then add shape/temporal validation and false-positive tests.
+2. Build a replay evaluation runner that reports detector outcomes against labelled frames; do not infer accuracy from synthetic tests.
+3. Calibrate detector profiles against genuine Fisch captures, then add shape/temporal validation and false-positive tests.
 4. Add capture annotation tools for target rectangles, bar bounds, prompt regions and confidence labels so every detector change can be regression-tested.
 5. Connect only validated detections to a transparent, cancellable OS-level input adapter with guaranteed release on stop, focus loss, exceptions, and shutdown.
 6. Implement catch confirmation and recovery before enabling continuous fishing.
-6. Replace the temporary mascot only when the exact user-approved sunglasses-monkey reference is available; finish manual UI/accessibility testing.
+7. Replace the temporary mascot only when the exact user-approved sunglasses-monkey reference is available; finish manual UI/accessibility testing.
