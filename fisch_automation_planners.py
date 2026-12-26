@@ -58,6 +58,16 @@ class TotemRule:
     max_uses: int = 0
     uses: int = 0
 
+    def __post_init__(self):
+        if not isinstance(self.item_id, str) or not self.item_id.strip():
+            raise ValueError("Totem item_id must be non-empty text.")
+        if type(self.enabled) is not bool:
+            raise ValueError("Totem enabled must be boolean.")
+        if any(not isinstance(v, str) or not v.strip() for v in self.allowed_weather + self.allowed_periods):
+            raise ValueError("Totem weather/period conditions must be non-empty text.")
+        if type(self.max_uses) is not int or type(self.uses) is not int or self.max_uses < 0 or self.uses < 0:
+            raise ValueError("Totem use limits must be non-negative integers.")
+
 
 def choose_totem(
     rules: Iterable[TotemRule],
@@ -98,6 +108,19 @@ class PotionRule:
     refresh_before_seconds: float = 0.0
     allow_purchase: bool = False
 
+    def __post_init__(self):
+        if not isinstance(self.item_id, str) or not self.item_id.strip():
+            raise ValueError("Potion item_id must be non-empty text.")
+        if type(self.enabled) is not bool or type(self.allow_purchase) is not bool:
+            raise ValueError("Potion flags must be booleans.")
+        if type(self.max_uses) is not int or type(self.uses) is not int or self.max_uses < 0 or self.uses < 0:
+            raise ValueError("Potion use limits must be non-negative integers.")
+        if (isinstance(self.refresh_before_seconds, bool)
+                or not isinstance(self.refresh_before_seconds, (int, float))
+                or not math.isfinite(self.refresh_before_seconds)
+                or self.refresh_before_seconds < 0):
+            raise ValueError("Potion refresh threshold must be finite and non-negative.")
+
 
 def potion_use_decision(
     rule: PotionRule,
@@ -132,6 +155,19 @@ class AppraisalGoal:
     require_shiny: bool = False
     require_sparkling: bool = False
     require_alpha: bool = False
+
+    def __post_init__(self):
+        if self.minimum_weight is not None and (
+            isinstance(self.minimum_weight, bool)
+            or not isinstance(self.minimum_weight, (int, float))
+            or not math.isfinite(self.minimum_weight)
+            or self.minimum_weight < 0
+        ):
+            raise ValueError("Minimum appraisal weight must be finite and non-negative.")
+        if any(not isinstance(v, str) or not v.strip() for v in self.accepted_mutations):
+            raise ValueError("Accepted mutations must be non-empty text.")
+        if any(type(v) is not bool for v in (self.require_shiny, self.require_sparkling, self.require_alpha)):
+            raise ValueError("Appraisal goal flags must be booleans.")
 
     def has_goal(self) -> bool:
         return (
@@ -194,7 +230,10 @@ def treasure_appraisal_decision(
     numeric = (target_multiplier, currency_spent, max_currency)
     if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in numeric):
         return PlanDecision(PlanStatus.UNKNOWN, "Target or budget value is invalid.")
-    if target_multiplier <= 0 or max_attempts <= 0 or attempts < 0 or currency_spent < 0 or max_currency < 0:
+    if (target_multiplier <= 0 or type(max_attempts) is not int or max_attempts <= 0
+            or type(attempts) is not int or attempts < 0
+            or type(currency_spent) is not int or currency_spent < 0
+            or type(max_currency) is not int or max_currency < 0):
         return PlanDecision(PlanStatus.BLOCKED, "Target, attempts or budget is outside valid limits.")
     if observed_multiplier is None:
         return PlanDecision(PlanStatus.UNKNOWN, "Observed multiplier is unknown.")
@@ -220,7 +259,7 @@ class ReconnectBackoff:
     def next_delay(self) -> PlanDecision | float:
         if not self.enabled:
             return PlanDecision(PlanStatus.BLOCKED, "Automatic reconnect is disabled.")
-        if type(self.max_attempts) is not int or self.max_attempts < 0 or type(self.attempts) is not int or self.attempts < 0:
+        if type(self.max_attempts) is not int or not 0 <= self.max_attempts <= 20 or type(self.attempts) is not int or not 0 <= self.attempts <= self.max_attempts:
             return PlanDecision(PlanStatus.BLOCKED, "Reconnect attempt limits are invalid.")
         if self.attempts >= self.max_attempts:
             return PlanDecision(PlanStatus.BLOCKED, "Reconnect attempt limit reached.")
@@ -244,11 +283,14 @@ def stable_weather_match(
     required_frames: int = 3,
 ) -> PlanDecision:
     """Require consecutive, confident screen readings before weather-triggered actions."""
-    if not expected_weather.strip() or not 0 <= minimum_confidence <= 1 or required_frames < 1:
+    if (not isinstance(expected_weather, str) or not expected_weather.strip()
+            or isinstance(minimum_confidence, bool) or not isinstance(minimum_confidence, (int, float))
+            or not math.isfinite(minimum_confidence) or not 0 <= minimum_confidence <= 1
+            or type(required_frames) is not int or required_frames < 1):
         return PlanDecision(PlanStatus.BLOCKED, "Weather matching configuration is invalid.")
     count = 0
     for weather, confidence in readings:
-        if (weather is None or weather.casefold() != expected_weather.casefold()
+        if (not isinstance(weather, str) or weather.casefold() != expected_weather.casefold()
                 or isinstance(confidence, bool) or not isinstance(confidence, (int, float))
                 or not math.isfinite(confidence) or confidence < minimum_confidence):
             count = 0
