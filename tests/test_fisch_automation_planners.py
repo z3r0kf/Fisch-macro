@@ -18,6 +18,8 @@ class PlannerTests(unittest.TestCase):
         rules = [TotemRule("Aurora", enabled=True, allowed_weather=("Aurora",),
                            allowed_periods=("Night",), max_uses=2)]
         self.assertEqual(choose_totem(rules, weather=None, period="Night", inventory={"Aurora"}).status, PlanStatus.UNKNOWN)
+        self.assertEqual(choose_totem(rules, weather=123, period="Night", inventory={"Aurora"}).status, PlanStatus.UNKNOWN)
+        self.assertEqual(choose_totem(rules, weather="Aurora", period="Night", inventory=None).status, PlanStatus.UNKNOWN)
         self.assertEqual(choose_totem(rules, weather="Clear", period="Night", inventory={"Aurora"}).status, PlanStatus.WAIT)
         self.assertEqual(choose_totem(rules, weather="Aurora", period="Night", inventory={"Aurora"}).status, PlanStatus.READY)
         self.assertEqual(choose_totem(rules, weather="Aurora", period="Night", inventory=set()).status, PlanStatus.WAIT)
