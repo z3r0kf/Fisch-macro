@@ -198,6 +198,7 @@ class AutomationEngineTests(unittest.TestCase):
         self.clock.advance(4.1)
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
         self.clock.advance(1.0)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.CHECK_READY)
 
     def test_emergency_stop_releases_held_input_and_disarms(self):
