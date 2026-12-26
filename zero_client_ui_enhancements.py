@@ -468,12 +468,22 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             return
         self._toggle_automation_from_hotkey("auto_fishing")
 
-    def _start_fisch_automation_after_monitor(self):
-        if self.running and self.automation_engine is None:
-            variable = self.automation_vars.get("auto_fishing")
-            if variable is not None and not variable.get():
-                variable.set(True)
-                self._save_automation_preference("auto_fishing")
+    def _start_fisch_automation_after_monitor(self, attempts=0):
+        if not self.running or self.automation_engine is not None:
+            return
+        if self.last_frame is None:
+            if attempts < 20:
+                self.root.after(
+                    100, lambda: self._start_fisch_automation_after_monitor(attempts + 1))
+            elif self.automation_status_label is not None:
+                self.automation_status_label.configure(
+                    text="Monitor started, but no frame arrived. Check the capture region and retry F6.",
+                    fg="#ff667d")
+            return
+        variable = self.automation_vars.get("auto_fishing")
+        if variable is not None and not variable.get():
+            variable.set(True)
+            self._save_automation_preference("auto_fishing")
 
     def _start_fisch_automation(self):
         if self.automation_engine is not None:
