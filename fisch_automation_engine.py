@@ -151,6 +151,7 @@ class FischAutomationEngine:
         self.last_reason = "engine created"
         self.recovery_count = 0
         self._cast_absent_frames = 0
+        self._cast_ui_seen = False
         self._catch_absent_frames = 0
         self._recovery_clear_frames = 0
 
@@ -176,6 +177,7 @@ class FischAutomationEngine:
         self.catch_gate.reset()
         self.shake_controller.reset()
         self._cast_absent_frames = 0
+        self._cast_ui_seen = False
         self._catch_absent_frames = 0
         self._recovery_clear_frames = 0
 
@@ -313,14 +315,17 @@ class FischAutomationEngine:
                         self._recover(result.reason)
             elif self.state == FishingState.CAST_VERIFY:
                 if signals.cast_ui.detected:
+                    self._cast_ui_seen = True
                     self._cast_absent_frames = 0
-                else:
+                elif self._cast_ui_seen:
                     self._cast_absent_frames += 1
-                if self._cast_absent_frames >= 2:
+                # A missing prompt is not proof that a cast happened. Require
+                # positive evidence that the cast UI appeared, then cleared.
+                if self._cast_ui_seen and self._cast_absent_frames >= 2:
                     next_state = (
                         FishingState.SHAKING if self.profile.shake_required
                         else FishingState.DETECTING_BITE)
-                    self._transition(next_state, "cast UI cleared; cast verified")
+                    self._transition(next_state, "cast UI appeared and cleared; cast verified")
             elif self.state == FishingState.SHAKING:
                 if self.bite_gate.update(signals.bite):
                     self.shake_controller.reset()
