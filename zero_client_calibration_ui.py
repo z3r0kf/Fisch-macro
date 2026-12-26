@@ -31,7 +31,7 @@ class CalibrationToolsMixin:
         tk.Label(section, text="SCREEN CALIBRATION", bg="#171321", fg="#b58cff",
                  font=("Segoe UI", 9, "bold")).pack(anchor="w")
         tk.Label(section,
-                 text="Mark each UI area from a live capture. Regions are saved per rod; this does not claim colour detection is calibrated.",
+                 text="Setup: start the monitor (not Auto Fishing), select a stage, mark its region, then capture its visual template. Sample the HSV colours below and use TEST CURRENT FRAME before enabling Auto Fishing. Everything is saved locally per rod.",
                  bg="#171321", fg="#9ba8b8", wraplength=700, justify="left",
                  font=("Segoe UI", 8)).pack(anchor="w", pady=(5, 9))
         row = tk.Frame(section, bg="#171321")
