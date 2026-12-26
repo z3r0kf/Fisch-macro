@@ -113,7 +113,7 @@ class AutomationEngineTests(unittest.TestCase):
         self.temp.cleanup()
 
     def make_engine(self, sequence, *, profile=None, calibration=None, timeouts=None,
-                    auto_reel_enabled=True):
+                    auto_reel_enabled=True, perfect_cast_enabled=True):
         return FischAutomationEngine(
             profile or self.profile,
             calibration or self.calibration,
@@ -124,6 +124,7 @@ class AutomationEngineTests(unittest.TestCase):
             clock=self.clock,
             timeouts=timeouts or FishingTimeouts(),
             auto_reel_enabled=auto_reel_enabled,
+            perfect_cast_enabled=perfect_cast_enabled,
         )
 
     def test_standard_rod_runs_shake_bite_minigame_reel_and_catch_sequence(self):
@@ -191,6 +192,12 @@ class AutomationEngineTests(unittest.TestCase):
         self.clock.advance(3.1)
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
         self.assertFalse(self.inputs.held_inputs)
+
+    def test_perfect_cast_setting_updates_live_cast_controller(self):
+        engine = self.make_engine([], perfect_cast_enabled=False)
+        self.assertFalse(engine.cast_controller.perfect_cast_enabled)
+        engine.set_perfect_cast_enabled(True)
+        self.assertTrue(engine.cast_controller.perfect_cast_enabled)
 
     def test_auto_reel_off_leaves_reel_minigame_to_the_player(self):
         cast = BarReading(.3, .2, .4, .99)
