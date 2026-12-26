@@ -1,13 +1,13 @@
-name: Validate Python and Windows build
+name: Validate Python and Windows installer
 on:
   push:
   pull_request:
   workflow_dispatch:
 
-# Keep the newest validation run for each branch; older builds are superseded by later commits.
 concurrency:
   group: validate-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   checks:
     runs-on: windows-latest
@@ -25,11 +25,26 @@ jobs:
       - name: Build Windows executable
         run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name ZeroClient --collect-all mss --collect-all PIL --collect-all keyring --collect-all pynput --collect-all numpy main.py
       - name: Verify executable exists
-        run: if (!(Test-Path "dist/ZeroClient.exe")) { throw "Windows executable was not produced" }
         shell: pwsh
-      - name: Upload Windows executable artifact
+        run: |
+          if (!(Test-Path "dist/ZeroClient.exe")) { throw "Windows executable was not produced" }
+          if ((Get-Item "dist/ZeroClient.exe").Length -lt 1000000) { throw "Executable is unexpectedly small" }
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found at $iscc" }
+          & $iscc "installer/ZeroClient.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
+          $installer = Get-ChildItem "dist/installer/ZeroClient-Setup-*.exe" | Select-Object -First 1
+          if (!$installer -or $installer.Length -lt 1000000) { throw "Installer missing or unexpectedly small" }
+      - name: Upload Windows installer and portable executable
         uses: actions/upload-artifact@v4
         with:
           name: ZeroClient-Windows
-          path: dist/ZeroClient.exe
+          path: |
+            dist/installer/ZeroClient-Setup-*.exe
+            dist/ZeroClient.exe
           if-no-files-found: error
