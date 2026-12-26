@@ -1,5 +1,6 @@
 import sys
 import tkinter as tk
+from tkinter import ttk
 import unittest
 
 
@@ -29,6 +30,24 @@ class DesktopShellSmokeTests(unittest.TestCase):
             )
             self.assertIsNotNone(app.nav_frame)
             self.assertIsNotNone(app.drawer)
+
+            app._open_rod_setup_wizard()
+            wizard = app._rod_wizard_window
+            root.update_idletasks()
+            for _ in range(4):
+                footer = wizard.winfo_children()[-1]
+                next_button = next(
+                    child for child in footer.winfo_children()
+                    if isinstance(child, ttk.Button) and child.cget("text") == "NEXT"
+                )
+                next_button.invoke()
+                root.update_idletasks()
+            self.assertEqual(app.calibration_stage_var.get(), "rod_identity")
+            self.assertTrue(any(
+                isinstance(child, ttk.Button) and child.cget("text") == "FINISH"
+                for child in wizard.winfo_children()[-1].winfo_children()
+            ))
+            wizard.destroy()
         finally:
             if app is not None:
                 app.close()
