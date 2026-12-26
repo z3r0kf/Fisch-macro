@@ -201,6 +201,27 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.CHECK_READY)
 
+    def test_recovery_does_not_recast_while_minigame_ui_remains_visible(self):
+        minigame = td(True, (10, 10, 90, 70))
+        sequence = [
+            empty_signals(), empty_signals(),
+            with_signals(minigame=minigame), with_signals(minigame=minigame),
+        ]
+        engine = self.make_engine(sequence)
+        engine.start()
+        engine.process_frame(self.frame)
+        self.clock.advance(4.1)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
+        self.clock.advance(1.0)
+        self.assertEqual(
+            engine.process_frame(self.frame).state,
+            FishingState.RECOVERY,
+        )
+        self.clock.advance(14.1)
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.ERROR)
+        self.assertFalse(self.inputs.armed)
+
     def test_emergency_stop_releases_held_input_and_disarms(self):
         engine = self.make_engine([empty_signals()])
         engine.start()
