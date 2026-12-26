@@ -18,7 +18,7 @@
 - Theme selector: Midnight Purple, Deep Ocean, Forest and Mono.
 - Persistent statistics: sessions, total monitor time and captured frames.
 - Rotating diagnostic log with an **OPEN LOG** shortcut.
-- Local extension discovery (extensions are not executed automatically).
+- Local extension discovery (extensions are not executed automatically).\n- Versioned per-rod calibration profile storage with normalized screen regions and confidence thresholds.\n- Disarmed-by-default input safety adapter foundation with foreground checks, bounded holds and release cleanup.
 - Game registry foundation, currently with Fisch registered.
 - GitHub latest-release checker; it only reports release metadata and never silently installs updates.
 - Windows launch and executable-build scripts.
@@ -42,14 +42,14 @@ Settings and statistics are stored in `%USERPROFILE%\\.zero-client`. Capture pro
 See `extensions/README.md`. Extensions are discovered but not imported or executed at startup. An explicit opt-in loading and permissions interface has not been implemented yet.
 
 ## Modular architecture
-See `docs/ROADMAP.md` and `docs/FISCH-FISHING-MODE.md`. The game registry is ready to grow, but Fisch is currently the only registered game.
+See `docs/ROADMAP.md`, `docs/FISCH-FISHING-MODE.md` and `docs/EXOPANDA-FISCH-RESEARCH.md`. The game registry is ready to grow, but Fisch is currently the only registered game.
 
 ## Accuracy and limitations
 The assistant requires the user's own OpenAI API key. API usage can incur separate charges; a ChatGPT subscription does not include API credits. AI can be skipped without affecting the rest of the client. Web search uses OpenAI's hosted Responses API tool.
 
-The Auto Fishing, Auto Reel and Perfect Cast controls currently save preferences only. They do not run any game automation. The Discord connection, Zero Client account, community URL and support portal are placeholders.
+The Auto Fishing, Auto Reel and Perfect Cast controls currently save preferences only. They do not run any game automation. Calibration storage and a fail-safe input adapter now exist as foundations, but they are not connected to the live fishing state machine. The Discord connection, Zero Client account, community URL and support portal are placeholders.
 
-The current mascot drawing is a temporary mark and does not yet match the user's selected simple smiling sunglasses-monkey reference.
+The mascot is now an original smiling monkey wearing purple sunglasses, drawn in the app's purple/black palette. It is a fresh interpretation of the requested style, not a copy of the unavailable reference image.
 
 The pixel-change meter measures visual differences between successive frames. It does not identify a fish, detect a shake prompt, interpret the reeling bar, or determine whether a catch succeeded. This is a screen-monitoring client, not a finished fishing automation bot: it does not click, cast, reel, or send gameplay key presses.
 
