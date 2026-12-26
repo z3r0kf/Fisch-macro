@@ -2,7 +2,7 @@ import unittest
 
 from fisch_control import CastChargeController, ReelController, ShakePromptController
 from fisch_fishing_core import BarReading, RectangleReading
-from fisch_detection import ShakePromptDetection
+from fisch_detection import ProgressDetection, ShakePromptDetection
 from zero_client_input import SafeInputController
 
 
@@ -96,43 +96,51 @@ class ControlTests(unittest.TestCase):
 
     def test_reel_holds_toward_target_and_releases_when_aligned(self):
         reel=ReelController(self.inputs, control="space", hold_direction=1)
-        reel.update(RectangleReading(.2,.3,.6,.7,.99), progress=.20)
+        reel.update(RectangleReading(.2,.3,.6,.7,.99), progress=ProgressDetection(.20, .99, 'ok'))
         self.assertIn("space",self.inputs.held_inputs)
-        reel.update(RectangleReading(.4,.6,.42,.58,.99), progress=.20)
+        reel.update(RectangleReading(.4,.6,.42,.58,.99), progress=ProgressDetection(.20, .99, 'ok'))
         self.assertNotIn("space",self.inputs.held_inputs)
         self.assertEqual(self.backend.events,["press_space","release_space"])
 
     def test_reel_respects_1_2_second_startup_lock(self):
         reel = ReelController(self.inputs, clock=self.clock, startup_lock_seconds=1.2)
         reading = RectangleReading(.2, .3, .6, .7, .99)
-        decision = reel.update(reading, progress=.19)
+        decision = reel.update(reading, progress=ProgressDetection(.19, .99, 'ok'))
         self.assertIsNone(decision.hold)
         self.assertFalse(self.inputs.held_inputs)
         self.clock.advance(1.19)
-        decision = reel.update(reading, progress=.19)
+        decision = reel.update(reading, progress=ProgressDetection(.19, .99, 'ok'))
         self.assertIsNone(decision.hold)
         self.assertFalse(self.inputs.held_inputs)
         self.clock.advance(.01)
-        decision = reel.update(reading, progress=.19)
+        decision = reel.update(reading, progress=ProgressDetection(.19, .99, 'ok'))
         self.assertTrue(decision.hold)
         self.assertIn("left", self.inputs.held_inputs)
 
     def test_reel_unlocks_early_at_twenty_percent_progress(self):
         reel = ReelController(self.inputs, clock=self.clock, startup_lock_seconds=1.2)
         reading = RectangleReading(.2, .3, .6, .7, .99)
-        decision = reel.update(reading, progress=.20)
+        decision = reel.update(reading, progress=ProgressDetection(.20, .99, 'ok'))
         self.assertTrue(decision.hold)
         self.assertIn("left", self.inputs.held_inputs)
 
+    def test_low_confidence_progress_cannot_bypass_startup_lock(self):
+        reel = ReelController(self.inputs, clock=self.clock, startup_lock_seconds=1.2)
+        reading = RectangleReading(.2, .3, .6, .7, .99)
+        decision = reel.update(
+            reading, progress=ProgressDetection(.8, .4, "uncertain"))
+        self.assertIsNone(decision.hold)
+        self.assertFalse(self.inputs.held_inputs)
+
     def test_reel_uncertain_reading_releases_everything(self):
         reel=ReelController(self.inputs)
-        reel.update(RectangleReading(.2,.3,.6,.7,.99), progress=.20)
-        reel.update(RectangleReading(.2,.3,.6,.7,.2), progress=.20)
+        reel.update(RectangleReading(.2,.3,.6,.7,.99), progress=ProgressDetection(.20, .99, 'ok'))
+        reel.update(RectangleReading(.2,.3,.6,.7,.2), progress=ProgressDetection(.20, .99, 'ok'))
         self.assertFalse(self.inputs.held_inputs)
 
     def test_stop_releases_active_reel_control(self):
         reel=ReelController(self.inputs)
-        reel.update(RectangleReading(.2,.3,.6,.7,.99), progress=.20)
+        reel.update(RectangleReading(.2,.3,.6,.7,.99), progress=ProgressDetection(.20, .99, 'ok'))
         reel.stop()
         self.assertFalse(self.inputs.held_inputs)
 
