@@ -24,7 +24,7 @@
 - Unit-tested cast-charge, shake-prompt click and reel hold/release controllers built on the safe input adapter.
 - Interactive per-rod screen-region selection from a live capture in Rod Profiles.
 - Reusable coarse-to-fine template matching for user-provided visual samples, including shake prompts.
-- Profile-driven visual signal analyzer that loads per-rod templates and calibration regions for cast, shake, bite, reel, progress and catch.
+- Combined per-frame Fisch analyzer for calibrated cast, shake, bite, minigame, reel, progress and catch signals; stale capture dimensions disable all detections.
 - Explicit custom minigame registry: unsupported custom rods fail closed instead of silently using the standard reel handler.
 - Local per-rod visual template capture and storage for cast, shake, bite, reel, progress and catch UI elements.
 - Game registry foundation, currently with Fisch registered.
