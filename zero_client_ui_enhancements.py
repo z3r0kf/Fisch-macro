@@ -1,8 +1,10 @@
 """Optional assistant and navigation UI mixin for Zero Client."""
 from __future__ import annotations
 
+import re
 import threading
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 from tkinter import messagebox, simpledialog, ttk
 
@@ -304,9 +306,29 @@ class ZeroClientEnhancements:
                             font=("Segoe UI", 8))
         activity.pack(anchor="w", padx=14, pady=(0, 8))
 
+        source_counter = [0]
+
         def append(value):
             transcript.configure(state="normal")
-            transcript.insert("end", value + "\n\n")
+            for line in value.splitlines():
+                match = re.match(r"(• .* — )(https?://\\S+)$", line)
+                if match:
+                    transcript.insert("end", match.group(1))
+                    tag = "source_" + str(source_counter[0])
+                    source_counter[0] += 1
+                    url = match.group(2)
+                    transcript.insert("end", url, (tag,))
+                    transcript.tag_configure(tag, foreground="#c7a5ff", underline=True)
+                    transcript.tag_bind(tag, "<Button-1>",
+                        lambda _event, target=url: webbrowser.open(target))
+                    transcript.tag_bind(tag, "<Enter>",
+                        lambda _event: transcript.configure(cursor="hand2"))
+                    transcript.tag_bind(tag, "<Leave>",
+                        lambda _event: transcript.configure(cursor=""))
+                else:
+                    transcript.insert("end", line)
+                transcript.insert("end", "\n")
+            transcript.insert("end", "\n")
             transcript.see("end")
             transcript.configure(state="disabled")
 
