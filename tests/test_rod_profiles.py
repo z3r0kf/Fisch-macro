@@ -10,6 +10,9 @@ class RodProfileTests(unittest.TestCase):
         profile = RodProfile("Standard Rod")
         self.assertTrue(profile.shake_required)
         self.assertEqual(profile.minigame_type, "standard")
+        self.assertEqual(profile.workflow_steps,
+                         ("cast", "shake", "detect_bite", "wait_for_minigame", "minigame", "confirm_catch"))
+        self.assertTrue(profile.create_state_machine().shake_required)
 
     def test_custom_minigame_requires_its_own_name_and_can_skip_shake(self):
         with self.assertRaises(ValueError):
@@ -18,6 +21,9 @@ class RodProfileTests(unittest.TestCase):
                              minigame_type="custom", minigame_name="Wave minigame")
         self.assertFalse(profile.shake_required)
         self.assertEqual(profile.minigame_name, "Wave minigame")
+        self.assertEqual(profile.workflow_steps,
+                         ("cast", "detect_bite", "wait_for_minigame", "minigame", "confirm_catch"))
+        self.assertFalse(profile.create_state_machine().shake_required)
 
     def test_profiles_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
