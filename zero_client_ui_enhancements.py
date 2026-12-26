@@ -183,11 +183,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
 
 
     def _build_drawer_automation_controls(self):
-        """Expose every feature preference from the three-line settings drawer.
-
-        These are saved preferences, not claims that an unfinished engine runs.
-        Each unavailable feature remains safely inert until its engine is connected.
-        """
+        """Expose connected controls and visibly disable unfinished feature switches."""
         section = tk.Frame(self.drawer, bg="#171321")
         section.pack(fill="x", pady=(0, 12))
         tk.Label(section, text="FEATURES", bg="#171321", fg="#b58cff",
@@ -216,8 +212,12 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             ("auto_reconnect", "Auto Reconnect"),
         )
         for index, (key, label) in enumerate(labels):
-            variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
-            self.automation_vars[key] = variable
+            # The Automations page and drawer must share the same Tk variable;
+            # otherwise one surface can display stale state or save the wrong value.
+            variable = self.automation_vars.get(key)
+            if variable is None:
+                variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
+                self.automation_vars[key] = variable
             available = key in {"auto_fishing", "auto_shake", "auto_reel"}
             shown_label = label if available else label + " · soon"
             control = ttk.Checkbutton(
