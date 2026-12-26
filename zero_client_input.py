@@ -292,6 +292,9 @@ class SafeInputController:
                 raise RuntimeError(
                     "could not release every owned input during controller shutdown") from release_error
         finally:
-            self._watchdog_stop.set()
-            if threading.current_thread() is not self._watchdog_thread:
-                self._watchdog_thread.join(timeout=0.5)
+            # If release still failed, leave the daemon watchdog alive so it
+            # can continue retrying rather than abandoning a possibly held key.
+            if not self._held:
+                self._watchdog_stop.set()
+                if threading.current_thread() is not self._watchdog_thread:
+                    self._watchdog_thread.join(timeout=0.5)
