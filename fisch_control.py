@@ -1,0 +1,96 @@
+"""Deterministic cast/reel controllers that use the fail-safe input adapter."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal
+
+from fisch_fishing_core import (
+    BarReading, RectangleController, RectangleReading, choose_cast_release,
+)
+from zero_client_input import SafeInputController
+
+
+@dataclass(frozen=True)
+class CastUpdate:
+    status: Literal["idle", "charging", "released", "timeout"]
+    reason: str
+
+
+class CastChargeController:
+    """Hold to charge, release only on a confident green-zone alignment."""
+    def __init__(self, inputs: SafeInputController, *,
+                 clock, timeout_seconds: float = 4.0,
+                 minimum_confidence: float = 0.90):
+        if not 0.25 <= timeout_seconds <= 10.0:
+            raise ValueError("cast timeout must be between 0.25 and 10 seconds")
+        if not 0.5 <= minimum_confidence <= 1.0:
+            raise ValueError("minimum_confidence must be between 0.5 and 1")
+        self.inputs = inputs
+        self.clock = clock
+        self.timeout_seconds = timeout_seconds
+        self.minimum_confidence = minimum_confidence
+        self.started_at: float | None = None
+
+    def start(self) -> CastUpdate:
+        if self.started_at is not None:
+            raise RuntimeError("cast charge is already active")
+        self.inputs.hold_left()
+        self.started_at = self.clock()
+        return CastUpdate("charging", "cast button held; waiting for green-zone alignment")
+
+    def update(self, reading: BarReading) -> CastUpdate:
+        if self.started_at is None:
+            return CastUpdate("idle", "cast charge has not started")
+        if self.clock() - self.started_at > self.timeout_seconds:
+            self.inputs.release_left()
+            self.started_at = None
+            return CastUpdate("timeout", "cast timing timed out; input released")
+        if choose_cast_release(reading, self.minimum_confidence):
+            self.inputs.release_left()
+            self.started_at = None
+            return CastUpdate("released", "indicator aligned with cast target")
+        self.inputs.hold_left()  # heartbeat; watchdog releases if this loop stalls
+        return CastUpdate("charging", "waiting for a confident target alignment")
+
+    def cancel(self) -> None:
+        self.inputs.release_left()
+        self.started_at = None
+
+
+class ReelController:
+    """Follow the moving fish marker using bounded hold/release heartbeats."""
+    def __init__(self, inputs: SafeInputController, *,
+                 control: Literal["left", "space"] = "left",
+                 hold_direction: int = 1,
+                 minimum_confidence: float = 0.85,
+                 minimum_overlap: float = 0.92):
+        if control not in {"left", "space"}:
+            raise ValueError("control must be left or space")
+        self.inputs = inputs
+        self.control = control
+        self.controller = RectangleController(
+            hold_direction=hold_direction,
+            minimum_confidence=minimum_confidence,
+            minimum_overlap=minimum_overlap)
+
+    def update(self, reading: RectangleReading):
+        decision = self.controller.decide(reading)
+        if decision.hold is None:
+            self.inputs.release_left()
+            self.inputs.release_space()
+        elif decision.hold:
+            if self.control == "left":
+                self.inputs.release_space()
+                self.inputs.hold_left()
+            else:
+                self.inputs.release_left()
+                self.inputs.hold_space()
+        else:
+            self.inputs.release_left()
+            self.inputs.release_space()
+        self.inputs.tick()
+        return decision
+
+    def stop(self) -> None:
+        self.controller.reset()
+        self.inputs.release_all()
