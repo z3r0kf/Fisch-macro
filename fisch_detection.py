@@ -329,6 +329,8 @@ def detect_visual_template(
         coarse_tw, coarse_th = tw, th
     scale_x, scale_y = coarse_w / sw, coarse_h / sh
     coarse_step = max(1, round(stride * min(scale_x, scale_y)))
+    # Small prompts need a finer grid so the coarse pass cannot jump over them.
+    coarse_step = min(coarse_step, max(1, min(coarse_tw, coarse_th) // 2))
     xs = list(range(0, coarse_w - coarse_tw + 1, coarse_step))
     ys = list(range(0, coarse_h - coarse_th + 1, coarse_step))
     if xs[-1] != coarse_w - coarse_tw:
