@@ -156,6 +156,10 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertIn(FishingState.WAITING_FOR_MINIGAME, states)
         self.assertIn(FishingState.REELING, states)
         self.assertIn(FishingState.CATCH_CONFIRMATION, states)
+        self.assertLess(states.index(FishingState.SHAKING), states.index(FishingState.DETECTING_BITE))
+        self.assertLess(states.index(FishingState.DETECTING_BITE), states.index(FishingState.WAITING_FOR_MINIGAME))
+        self.assertLess(states.index(FishingState.WAITING_FOR_MINIGAME), states.index(FishingState.REELING))
+        self.assertLess(states.index(FishingState.REELING), states.index(FishingState.CATCH_CONFIRMATION))
         self.assertEqual(states[-1], FishingState.CHECK_READY)
         self.assertIn(("click_at", 20, 30), self.backend.events)
 
