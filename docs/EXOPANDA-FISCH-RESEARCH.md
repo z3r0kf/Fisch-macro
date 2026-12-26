@@ -51,6 +51,14 @@ Feature ideas worth considering, in this order:
 
 These are research candidates, not implemented features. Do not expose toggles that imply a feature is working before its handler, tests and UI status are complete.
 
+## ExoPanda documentation cross-check (December 2026)
+
+The public ExoPanda pages are not perfectly synchronized: the custom-rods page describes roughly two currently supported rods, while the setup page says Image/Color mode supports 16 custom rods. The setup page was modified more recently (22 December 2026), but the live in-app dropdown is still the authoritative list. Zero Client should therefore keep user-defined rod profiles and never hard-code a rod count or assume an unverified custom minigame is supported. Sources: https://exopanda.com/guides/fisch/custom-rods and https://exopanda.com/guides/fisch/setup
+
+The setup guide also says Auto Appraiser is locked to Memory Reading mode. Zero Client deliberately does not read Roblox process memory, so it must not advertise feature parity here. Any future appraisal helper should remain visible-screen-only, show the selected fish and cost/risk, and require explicit confirmation before every consequential action. Source: https://exopanda.com/guides/fisch/setup
+
+The Auto Aquarium guide describes feeding and rebuying fish food on an hourly cadence, but says the macro does not claim hourly aquarium rewards. A Zero Client reminder can help with the cadence without pretending to perform unsupported inventory or menu actions. Source: https://exopanda.com/guides/fisch/auto-aquarium-setup
+
 ## Fisch Wiki checks for the optional systems
 
 The additional ideas above are grounded in current wiki pages, with important guardrails:
