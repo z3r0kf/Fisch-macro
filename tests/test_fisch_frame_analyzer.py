@@ -16,7 +16,7 @@ class FischFrameAnalyzerTests(unittest.TestCase):
             store = FischTemplateStore(Path(directory))
             frame = Image.new("RGB", (120, 80), "#101010")
             regions = {}
-            for index, stage in enumerate(("shake", "bite", "reel", "catch")):
+            for index, stage in enumerate(("cast", "shake", "bite", "reel", "progress", "catch")):
                 template = Image.new("RGB", (8, 7), "#e0e0e0")
                 ImageDraw.Draw(template).rectangle((1, 1, 3, 5), fill="#252525")
                 left = 10 + index * 25
@@ -28,9 +28,11 @@ class FischFrameAnalyzerTests(unittest.TestCase):
             analyzer = FischFrameAnalyzer(
                 calibration, FischCalibrationBundle(), store)
             signals = analyzer.detect(frame)
+            self.assertTrue(signals.cast_ui.detected)
             self.assertTrue(signals.shake.detected)
             self.assertTrue(signals.bite.detected)
             self.assertTrue(signals.minigame.detected)
+            self.assertTrue(signals.progress_ui.detected)
             self.assertTrue(signals.catch.detected)
             self.assertIsNone(signals.cast.reading)
             self.assertIsNone(signals.reel.reading)
@@ -41,18 +43,22 @@ class FischFrameAnalyzerTests(unittest.TestCase):
             store = FischTemplateStore(Path(directory))
             calibration = FischCalibration(
                 "Test Rod", regions=RegionSet(
+                    cast=NormalizedRegion(0, 0, 1, 1),
                     shake=NormalizedRegion(0, 0, 1, 1),
                     bite=NormalizedRegion(0, 0, 1, 1),
                     reel=NormalizedRegion(0, 0, 1, 1),
+                    progress=NormalizedRegion(0, 0, 1, 1),
                     catch=NormalizedRegion(0, 0, 1, 1),
                 ), capture_size=(120, 80))
             analyzer = FischFrameAnalyzer(
                 calibration, FischCalibrationBundle(), store)
             signals = analyzer.detect(Image.new("RGB", (240, 160)))
+            self.assertIn("dimensions changed", signals.cast_ui.reason)
             self.assertIn("dimensions changed", signals.shake.reason)
             self.assertIn("dimensions changed", signals.bite.reason)
             self.assertIn("dimensions changed", signals.minigame.reason)
             self.assertIn("dimensions changed", signals.catch.reason)
+            self.assertIn("dimensions changed", signals.progress_ui.reason)
             self.assertIn("dimensions changed", signals.cast.reason)
             self.assertIn("dimensions changed", signals.reel.reason)
             self.assertIn("dimensions changed", signals.progress.reason)
