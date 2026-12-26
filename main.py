@@ -13,6 +13,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk, simpledialog
 from zero_client_core import SettingsStore, SessionStats, GameRegistry, ExtensionManager, THEMES, create_logger, check_latest_release
+from zero_client_ui_enhancements import ZeroClientEnhancements
 
 # Ask Windows for physical-pixel coordinates before creating Tk or MSS objects.
 if __import__("sys").platform == "win32":
@@ -45,7 +46,7 @@ YELLOW = "#f2c66d"
 CONFIG_PATH = Path.home() / ".zero-client-fisch.json"
 
 
-class ZeroClient:
+class ZeroClient(ZeroClientEnhancements):
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
         self.settings_store = SettingsStore()
@@ -64,6 +65,7 @@ class ZeroClient:
         self.frames: queue.Queue = queue.Queue(maxsize=2)
         self.worker: threading.Thread | None = None
         self.hotkey = None
+        self.start_hotkey = None
         self.last_frame = None
         self.photo = None
         self.region: dict[str, int] | None = None
@@ -73,6 +75,7 @@ class ZeroClient:
         root.configure(bg=BG)
         self._build_styles()
         self._build_ui()
+        self._build_enhancements()
         self._apply_theme(self.settings.theme)
         self._load_config()
         self._register_hotkey()
@@ -133,7 +136,10 @@ class ZeroClient:
 
         brand = tk.Frame(sidebar, bg="#100d19")
         brand.pack(fill="x", padx=17, pady=(22, 24))
-        self._monkey_mark(brand, 54).pack(anchor="w", pady=(0, 10))
+        mascot = self._monkey_mark(brand, 54)
+        mascot.pack(anchor="w", pady=(0, 10))
+        mascot.configure(cursor="hand2")
+        mascot.bind("<Button-1>", lambda _event: self._open_assistant())
         tk.Label(brand, text="ZERO CLIENT", bg="#100d19", fg=TEXT,
                  font=("Segoe UI", 15, "bold")).pack(anchor="w")
         tk.Label(brand, text="FISCH ASSISTANT", bg="#100d19", fg=MUTED,
@@ -464,6 +470,8 @@ class ZeroClient:
             try:
                 self.hotkey = keyboard.add_hotkey(
                     self.settings.emergency_hotkey, lambda: self.root.after(0, self._stop))
+                self.start_hotkey = keyboard.add_hotkey(
+                    "F6", lambda: self.root.after(0, self._toggle))
             except Exception:
                 self.status.configure(text="F6 unavailable · use the on-screen STOP button")
 
@@ -633,11 +641,13 @@ class ZeroClient:
             return
         self.closing = True
         self._stop()
-        if keyboard is not None and self.hotkey is not None:
-            try:
-                keyboard.remove_hotkey(self.hotkey)
-            except Exception:
-                pass
+        if keyboard is not None:
+            for binding in (self.hotkey, self.start_hotkey):
+                if binding is not None:
+                    try:
+                        keyboard.remove_hotkey(binding)
+                    except Exception:
+                        pass
         self.stats.stop()
         self.logger.info("Zero Client closed")
         self.root.destroy()
