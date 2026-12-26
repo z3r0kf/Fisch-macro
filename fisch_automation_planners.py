@@ -361,3 +361,62 @@ def stable_weather_match(
             if count >= required_frames:
                 return PlanDecision(PlanStatus.READY, f"{expected_weather} was stable across {required_frames} confident frames.")
     return PlanDecision(PlanStatus.WAIT, f"Waiting for {required_frames} stable {expected_weather} readings.")
+
+
+# Durations documented by current public Fisch potion references (seconds).
+# Unknown variants intentionally remain absent: never infer a timer from a name.
+KNOWN_POTION_DURATIONS_SECONDS = {
+    "luck potion tier 1": 15 * 60,
+    "luck potion tier 2": 30 * 60,
+    "luck potion tier 3": 60 * 60,
+    "lure speed potion tier 1": 15 * 60,
+    "lure speed potion tier 2": 30 * 60,
+    "lure speed potion tier 3": 60 * 60,
+    "glitched potion": 10 * 60,
+}
+
+
+def known_potion_duration_seconds(item_name: str) -> float | None:
+    """Return a documented duration, or None when the potion variant is unknown."""
+    if not isinstance(item_name, str) or not item_name.strip():
+        return None
+    return KNOWN_POTION_DURATIONS_SECONDS.get(item_name.strip().casefold())
+
+
+def potion_refresh_due(
+    item_name: str,
+    *,
+    remaining_seconds: float | None,
+    refresh_before_seconds: float = 60.0,
+) -> PlanDecision:
+    """A read-only timer policy; unknown potion types/durations never trigger use."""
+    if not isinstance(item_name, str) or not item_name.strip():
+        return PlanDecision(PlanStatus.UNKNOWN, "Potion identity is not readable.")
+    if (isinstance(refresh_before_seconds, bool)
+            or not isinstance(refresh_before_seconds, (int, float))
+            or not math.isfinite(refresh_before_seconds)
+            or refresh_before_seconds < 0):
+        return PlanDecision(PlanStatus.BLOCKED, "Potion refresh threshold is invalid.")
+    if remaining_seconds is None:
+        return PlanDecision(PlanStatus.UNKNOWN, "Active potion timer is not readable.")
+    if (isinstance(remaining_seconds, bool)
+            or not isinstance(remaining_seconds, (int, float))
+            or not math.isfinite(remaining_seconds)
+            or remaining_seconds < 0):
+        return PlanDecision(PlanStatus.UNKNOWN, "Active potion timer is invalid.")
+    if known_potion_duration_seconds(item_name) is None:
+        return PlanDecision(PlanStatus.UNKNOWN, "No verified duration exists for this potion variant.")
+    if remaining_seconds > refresh_before_seconds:
+        return PlanDecision(PlanStatus.WAIT, "The active potion has sufficient time remaining.")
+    return PlanDecision(PlanStatus.READY, "Verified potion timer reached the configured refresh threshold.")
+
+
+def aquarium_reward_claim_policy(*, claim_rewards: bool, reward_screen_verified: bool) -> PlanDecision:
+    """Keep reward claiming manual; the public automation guide says it is not automated."""
+    if type(claim_rewards) is not bool or type(reward_screen_verified) is not bool:
+        return PlanDecision(PlanStatus.BLOCKED, "Aquarium claim settings are invalid.")
+    if claim_rewards:
+        return PlanDecision(PlanStatus.BLOCKED, "Automatic aquarium reward claiming is intentionally unsupported; claim manually.")
+    if not reward_screen_verified:
+        return PlanDecision(PlanStatus.UNKNOWN, "Aquarium reward screen is not verified.")
+    return PlanDecision(PlanStatus.WAIT, "Leave accumulated rewards for manual claiming.")
