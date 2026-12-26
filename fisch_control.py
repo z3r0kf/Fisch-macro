@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Literal
 
 from fisch_fishing_core import (
@@ -121,7 +122,13 @@ class ShakePromptController:
 
     def update(self, detection: ShakePromptDetection) -> bool:
         if (not detection.detected or detection.bounds is None
+                or not isinstance(detection.confidence, (int, float))
+                or not math.isfinite(detection.confidence)
                 or detection.confidence < self.minimum_confidence):
+            self.reset(clear_last=True)
+            return False
+        if (not isinstance(detection.bounds, tuple) or len(detection.bounds) != 4
+                or any(type(value) is not int or value < 0 for value in detection.bounds)):
             self.reset(clear_last=True)
             return False
         if detection.bounds != self._candidate_bounds:
