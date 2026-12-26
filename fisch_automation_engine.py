@@ -59,6 +59,25 @@ class EngineUpdate:
     signals: FischFrameSignals | None = None
 
 
+@dataclass
+class FishingMetrics:
+    casts_started: int = 0
+    casts_verified: int = 0
+    bites_detected: int = 0
+    minigames_started: int = 0
+    catches_confirmed: int = 0
+    recoveries: int = 0
+    errors: int = 0
+
+    def summary(self) -> str:
+        return (
+            f"Casts {self.casts_started} · Verified {self.casts_verified} · "
+            f"Bites {self.bites_detected} · Minigames {self.minigames_started} · "
+            f"Catches {self.catches_confirmed} · Recoveries {self.recoveries} · "
+            f"Errors {self.errors}"
+        )
+
+
 class FischAutomationEngine:
     """Profile-gated state engine for the standard Fisch fishing workflow."""
     def __init__(
@@ -160,6 +179,7 @@ class FischAutomationEngine:
         self.catch_gate = TemplateStabilityGate(2, 0.94)
         self.state_started_at = clock()
         self.state_history: deque[FishingStateEvent] = deque(maxlen=500)
+        self.metrics = FishingMetrics()
         self.last_reason = "engine created"
         self.recovery_count = 0
         self._cast_absent_frames = 0
@@ -192,6 +212,19 @@ class FischAutomationEngine:
     def _transition(self, next_state: FishingState, reason: str) -> None:
         previous = self.machine.state
         self.machine.transition(next_state)
+        if next_state == FishingState.CAST_CHARGE:
+            self.metrics.casts_started += 1
+        elif previous == FishingState.CAST_VERIFY and next_state in {
+                FishingState.SHAKING, FishingState.DETECTING_BITE}:
+            self.metrics.casts_verified += 1
+        elif previous == FishingState.DETECTING_BITE and next_state == FishingState.WAITING_FOR_MINIGAME:
+            self.metrics.bites_detected += 1
+        elif previous == FishingState.WAITING_FOR_MINIGAME and next_state == FishingState.REELING:
+            self.metrics.minigames_started += 1
+        elif previous == FishingState.CATCH_CONFIRMATION and next_state == FishingState.CHECK_READY:
+            self.metrics.catches_confirmed += 1
+        elif next_state == FishingState.RECOVERY:
+            self.metrics.recoveries += 1
         self.state_started_at = self.clock()
         self.last_reason = reason
         self.state_history.append(FishingStateEvent(
@@ -271,6 +304,7 @@ class FischAutomationEngine:
             self.state_started_at = self.clock()
             self.last_reason = reason
         self.last_reason = reason
+        self.metrics.errors += 1
 
     def _recover(self, reason: str) -> None:
         self.recovery_count += 1
