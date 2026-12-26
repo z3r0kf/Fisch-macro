@@ -89,25 +89,42 @@ class CalibrationToolsMixin:
             return
         try:
             profile = self._get_or_create_calibration()
+            profile, detectors = self.calibration_store.load(profile.rod_name)
             required = ["cast", "bite", "reel", "progress", "catch"]
             if profile.shake_required:
                 required.append("shake")
-            missing = [name for name in required if getattr(profile.regions, name) is None]
+            missing_regions = [
+                name for name in required
+                if getattr(profile.regions, name) is None
+            ]
+            colour_names = (
+                "cast_target", "cast_indicator", "reel_rectangle",
+                "reel_target", "progress_fill",
+            )
+            missing_colours = [
+                name for name in colour_names
+                if getattr(detectors, name) is None
+            ]
             if profile.minigame_type == "custom":
-                detail = (f"Custom handler '{profile.minigame_name}' is not implemented yet. "
+                detail = (f"Custom handler '{profile.minigame_name}' is not registered. "
                           "Calibration does not enable automation.")
-                if missing:
-                    detail += f" Missing regions: {', '.join(missing)}."
+                if missing_regions:
+                    detail += f" Missing regions: {', '.join(missing_regions)}."
                 self.calibration_status_label.configure(
                     text=f"{profile.rod_name}: CUSTOM PROFILE ONLY · {detail}",
                     fg="#f2c66d")
-            elif missing:
+            elif missing_regions or missing_colours:
+                parts = []
+                if missing_regions:
+                    parts.append("regions: " + ", ".join(missing_regions))
+                if missing_colours:
+                    parts.append("HSV colours: " + ", ".join(missing_colours))
                 self.calibration_status_label.configure(
-                    text=f"{profile.rod_name}: NOT CALIBRATED · Mark: {', '.join(missing)}",
+                    text=f"{profile.rod_name}: NOT CALIBRATED · Missing " + "; ".join(parts),
                     fg="#f2c66d")
             else:
                 self.calibration_status_label.configure(
-                    text=f"{profile.rod_name}: REGIONS COMPLETE · Detector thresholds and live accuracy still need validation.",
+                    text=f"{profile.rod_name}: REGIONS + HSV COMPLETE · Detector thresholds and live accuracy still need validation.",
                     fg="#50d890")
         except Exception as exc:
             self.calibration_status_label.configure(
@@ -183,6 +200,7 @@ class CalibrationToolsMixin:
                     (left_px, top_px, right_px, bottom_px)))
                 updated = replace(detectors, **{stage: sampled})
                 self.calibration_store.save(profile, updated)
+                self._refresh_calibration_status()
             except Exception as exc:
                 messagebox.showerror("HSV calibration", str(exc), parent=window)
                 return
