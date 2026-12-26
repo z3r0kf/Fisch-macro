@@ -105,7 +105,17 @@ class FischAutomationEngine:
         if missing_templates:
             raise ValueError("missing visual templates: " + ", ".join(missing_templates))
         for stage in required_templates:
+            region = getattr(calibration.regions, stage)
             sample = templates.load(profile.name, stage).convert("L")
+            roi_width = (
+                math.ceil((region.x + region.width) * calibration.capture_size[0])
+                - math.floor(region.x * calibration.capture_size[0]))
+            roi_height = (
+                math.ceil((region.y + region.height) * calibration.capture_size[1])
+                - math.floor(region.y * calibration.capture_size[1]))
+            if sample.width > roi_width or sample.height > roi_height:
+                raise ValueError(
+                    f"{stage} template is larger than its calibrated region; recapture the region")
             if sample.width < 4 or sample.height < 4 or ImageStat.Stat(sample).stddev[0] < 2.0:
                 raise ValueError(
                     f"{stage} template has too little visual detail; recapture a tighter UI sample")
