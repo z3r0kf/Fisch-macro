@@ -25,6 +25,7 @@
 - Interactive per-rod screen-region selection from a live capture in Rod Profiles.
 - Reusable coarse-to-fine template matching for user-provided visual samples, including shake prompts.
 - Profile-driven visual signal analyzer that loads per-rod templates and calibration regions for cast, shake, bite, reel, progress and catch.
+- Explicit custom minigame registry: unsupported custom rods fail closed instead of silently using the standard reel handler.
 - Local per-rod visual template capture and storage for cast, shake, bite, reel, progress and catch UI elements.
 - Game registry foundation, currently with Fisch registered.
 - GitHub latest-release checker; it only reports release metadata and never silently installs updates.
