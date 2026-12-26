@@ -1051,7 +1051,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
     def _remove_discord_webhook(self):
         if not messagebox.askyesno(
             "Remove Discord webhook",
-            "Remove the saved Discord webhook from Windows Credential Manager? Catch notifications will stop working.",
+            "Remove the saved Discord webhook from Windows Credential Manager? Catch alerts and hourly reports will stop working.",
             parent=self.root,
         ):
             return
@@ -1068,7 +1068,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.automation_prefs.set_enabled("hourly_reports", False)
         self._set_hourly_reports(False)
         self.feature_store.save(self.automation_prefs, self.keybinds)
-        messagebox.showinfo("Discord webhook", "Saved webhook removed and catch alerts disabled.", parent=self.root)
+        messagebox.showinfo("Discord webhook", "Saved webhook removed and Discord notifications disabled.", parent=self.root)
 
     def _send_discord_notification(self, content, *, show_result=False):
         """Deliver notifications off the UI thread; never log the webhook URL."""
