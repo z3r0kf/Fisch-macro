@@ -83,7 +83,7 @@ class FeaturePreferenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must be text"):
             Keybinds(start_stop=123).validate()
         with self.assertRaisesRegex(ValueError, "control characters"):
-            Keybinds(start_stop="F6\\nBAD").validate()
+            Keybinds(start_stop="F6\nBAD").validate()
 
     def test_invalid_saved_hotkeys_reset_to_safe_defaults(self):
         with tempfile.TemporaryDirectory() as folder:
