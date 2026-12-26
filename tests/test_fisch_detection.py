@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 
 from fisch_detection import (
     NormalizedRegion, detect_cast_bar, detect_reel_controls,
-    detect_vertical_progress,
+    detect_vertical_progress, detect_visual_template, detect_shake_prompt,
 )
 from fisch_vision import HSVRange
 
@@ -68,6 +68,39 @@ class CalibratedDetectorTests(unittest.TestCase):
         )
         self.assertIsNotNone(result.progress, result.reason)
         self.assertAlmostEqual(result.progress, .5)
+
+    def test_template_detector_refines_off_grid_match_to_exact_pixel(self):
+        frame = Image.new("RGB", (40, 30), "#101010")
+        template = Image.new("RGB", (5, 4), "#ffffff")
+        ImageDraw.Draw(template).point((2, 2), fill="#ff0000")
+        frame.paste(template, (7, 9))
+        result = detect_visual_template(
+            frame, NormalizedRegion(0, 0, 1, 1), template,
+            minimum_confidence=0.999, stride=4,
+        )
+        self.assertTrue(result.detected, result.reason)
+        self.assertEqual(result.bounds, (7, 9, 12, 13))
+
+    def test_template_detector_rejects_unmatched_visual(self):
+        frame = Image.new("RGB", (40, 30), "#101010")
+        template = Image.new("RGB", (5, 4), "#ffffff")
+        result = detect_visual_template(
+            frame, NormalizedRegion(0, 0, 1, 1), template,
+            minimum_confidence=0.99, stride=3,
+        )
+        self.assertFalse(result.detected)
+        self.assertIsNone(result.bounds)
+
+    def test_shake_detector_wraps_generic_template_match(self):
+        frame = Image.new("RGB", (50, 40), "#111111")
+        template = Image.new("RGB", (6, 5), "#e0e0e0")
+        frame.paste(template, (18, 14))
+        result = detect_shake_prompt(
+            frame, NormalizedRegion(0, 0, 1, 1), template,
+            minimum_confidence=0.99,
+        )
+        self.assertTrue(result.detected, result.reason)
+        self.assertEqual(result.bounds, (18, 14, 24, 19))
 
     def test_ambiguous_equal_sized_components_fail_closed(self):
         frame = Image.new("RGB", (100, 100), "#202020")
