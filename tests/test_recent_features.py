@@ -62,6 +62,29 @@ class FeaturePreferenceTests(unittest.TestCase):
             self.assertTrue(loaded_prefs.pause_all)
             self.assertEqual(loaded_keys.start_stop, "F6")
 
+    def test_malformed_saved_automation_flags_never_become_enabled(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "features.json"
+            path.write_text(json.dumps({"automations": {
+                "auto_fishing": "false",
+                "auto_reel": 1,
+                "auto_shake": True,
+                "pause_all": "false",
+                "auto_aquarium": None,
+            }}), encoding="utf-8")
+            prefs, _ = FeatureSettingsStore(path).load()
+            self.assertFalse(prefs.auto_fishing)
+            self.assertFalse(prefs.auto_reel)
+            self.assertTrue(prefs.auto_shake)
+            self.assertFalse(prefs.pause_all)
+            self.assertFalse(prefs.auto_aquarium)
+
+    def test_keybinds_reject_non_text_and_control_characters(self):
+        with self.assertRaisesRegex(ValueError, "must be text"):
+            Keybinds(start_stop=123).validate()
+        with self.assertRaisesRegex(ValueError, "control characters"):
+            Keybinds(start_stop="F6\\nBAD").validate()
+
     def test_invalid_saved_hotkeys_reset_to_safe_defaults(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "features.json"
