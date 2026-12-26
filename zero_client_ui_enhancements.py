@@ -90,7 +90,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.pages.add(self.rod_profiles_page, text="Rod profiles")
         self.pages.insert(1, self.automations_container)
         for label, page in (("AUTOMATIONS", self.automations_container), ("STATISTICS", self.statistics_page), ("LOGS", self.logs_page), ("ROD PROFILES", self.rod_profiles_page)):
-            ttk.Button(self.sidebar, text=label, style="Nav.TButton",
+            ttk.Button(self.nav_frame, text=label, style="Nav.TButton",
                        command=lambda target=page: self.pages.select(target)).pack(
                            fill="x", padx=10, pady=3)
 
@@ -304,9 +304,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                          font=("Segoe UI", 8, "bold")).pack(anchor="e")
             ttk.Button(page, text="BACK TO AUTOMATIONS",
                        command=lambda p=self.automations_container: self.pages.select(p)).pack(anchor="w", pady=(4, 0))
-            if hasattr(self, "sidebar"):
+            if hasattr(self, "nav_frame"):
                 ttk.Button(
-                    self.sidebar, text=title.upper(), style="Nav.TButton",
+                    self.nav_frame, text=title.upper(), style="Nav.TButton",
                     command=lambda p=page: self.pages.select(p),
                 ).pack(fill="x", padx=10, pady=2)
 
