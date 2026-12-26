@@ -49,6 +49,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.last_fishing_metrics_summary = "No fishing session yet."
         self.fishing_stats_summary = None
         self._last_engine_state = None
+        self._last_engine_catch_count = 0
         self._assistant_windows = []
         self._drawer_animation_id = None
         self.ai_setup_marker = Path.home() / ".zero-client" / "ai_setup_seen"
@@ -582,6 +583,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if self.fishing_stats_summary is not None:
             self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
         self._last_engine_state = engine.state
+        self._last_engine_catch_count = engine.metrics.catches_confirmed
         if hasattr(self, "logger"):
             self.logger.info("Auto Fishing started for rod profile %s", profile.name)
         if self.automation_status_label is not None:
@@ -624,6 +626,12 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if engine is None:
             return
         update = engine.process_frame(frame)
+        if engine.metrics.catches_confirmed > self._last_engine_catch_count:
+            new_catches = engine.metrics.catches_confirmed - self._last_engine_catch_count
+            for _ in range(new_catches):
+                self.stats.add_catch()
+            self._last_engine_catch_count = engine.metrics.catches_confirmed
+            self._refresh_stats()
         self.last_fishing_metrics_summary = engine.metrics.summary()
         if self.fishing_stats_summary is not None:
             self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
