@@ -24,6 +24,7 @@
 - Unit-tested cast-charge and reel hold/release controllers built on the safe input adapter.
 - Interactive per-rod screen-region selection from a live capture in Rod Profiles.
 - Reusable coarse-to-fine template matching for user-provided visual samples, including shake prompts.
+- Local per-rod visual template capture and storage for cast, shake, bite, reel, progress and catch UI elements.
 - Game registry foundation, currently with Fisch registered.
 - GitHub latest-release checker; it only reports release metadata and never silently installs updates.
 - Windows launch and executable-build scripts.
