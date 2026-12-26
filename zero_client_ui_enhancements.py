@@ -565,6 +565,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 "Start Auto Fishing?",
                 "Before starting, equip the rod matching the active profile and aim at open water.\n\n"
                 "Zero Client will send mouse/keyboard inputs while Roblox is focused. "
+                "Use automation only if allowed by Fisch/Roblox rules; macros can carry account risk. "
                 "For best coordinate accuracy, use 100% Windows display scaling on the Roblox monitor. "
                 "F6/F7 or Stop Monitor releases owned inputs immediately. F10 toggles automatic reeling; F11 toggles Perfect Cast.\n\n"
                 "Start Auto Fishing now?",
