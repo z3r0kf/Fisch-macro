@@ -91,11 +91,11 @@ class FischRuntimeTests(unittest.TestCase):
             runtime.submit_frame("stale")
             runtime.submit_frame("latest")
             engine.release.set()
-            first = self.wait_for_update(runtime)
-            self.assertEqual(first.update.reason, "processed first")
-            second = self.wait_for_update(runtime)
-            self.assertEqual(second.update.reason, "processed latest")
+            latest = self.wait_for_update(runtime)
+            self.assertEqual(latest.update.reason, "processed latest")
             self.assertEqual(engine.frames, ["first", "latest"])
+            # The intermediate queued frame was deliberately discarded.
+            self.assertNotIn("stale", engine.frames)
         finally:
             runtime.stop()
 
