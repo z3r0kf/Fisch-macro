@@ -293,6 +293,8 @@ class ReconnectBackoff:
     attempts: int = 0
 
     def next_delay(self) -> PlanDecision | float:
+        if type(self.enabled) is not bool:
+            return PlanDecision(PlanStatus.BLOCKED, "Reconnect enable flag is invalid.")
         if not self.enabled:
             return PlanDecision(PlanStatus.BLOCKED, "Automatic reconnect is disabled.")
         if type(self.max_attempts) is not int or not 0 <= self.max_attempts <= 20 or type(self.attempts) is not int or not 0 <= self.attempts <= self.max_attempts:
