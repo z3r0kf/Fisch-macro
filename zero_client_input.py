@@ -253,6 +253,9 @@ class SafeInputController:
                         self.release_all()
                     except Exception:
                         pass
+            if self._closing and not self._held:
+                self._watchdog_stop.set()
+                break
 
     def release_all(self) -> None:
         with self._lock:
