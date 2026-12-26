@@ -67,15 +67,23 @@ def create_logger():
 
 class SessionStats:
  def __init__(self):
-  self.data=SettingsStore._read(STATS_FILE,{"sessions":0,"monitor_seconds":0,"frames":0,"last_session":None}); self.started=None; self._lock=threading.RLock()
+  self.data=SettingsStore._read(STATS_FILE,{"sessions":0,"monitor_seconds":0,"frames":0,"fish_catches":0,"last_session":None})
+  self.data.setdefault("fish_catches",0)
+  self.started=None; self.session_catches=0; self._lock=threading.RLock()
  def start(self):
   with self._lock:
    if self.started is not None: return
-   self.started=datetime.now(timezone.utc); self.data["sessions"]=int(self.data.get("sessions",0))+1
+   self.started=datetime.now(timezone.utc); self.session_catches=0
+   self.data["sessions"]=int(self.data.get("sessions",0))+1
    self.data["last_session"]=self.started.isoformat(); self._save_unlocked()
  def add_frame(self):
   with self._lock:
    self.data["frames"]=int(self.data.get("frames",0))+1
+ def add_catch(self):
+  with self._lock:
+   self.data["fish_catches"]=int(self.data.get("fish_catches",0))+1
+   self.session_catches+=1
+   self._save_unlocked()
  def stop(self):
   with self._lock:
    if self.started:
@@ -88,7 +96,7 @@ class SessionStats:
  def summary(self):
   with self._lock:
    seconds=int(self.data.get("monitor_seconds",0))
-   return f"Sessions: {self.data.get('sessions',0)}  |  Monitor time: {seconds//3600}h {(seconds%3600)//60}m  |  Frames: {self.data.get('frames',0)}"
+   return f"Sessions: {self.data.get('sessions',0)}  |  Monitor time: {seconds//3600}h {(seconds%3600)//60}m  |  Frames: {self.data.get('frames',0)}  |  Fish catches: {self.data.get('fish_catches',0)} (this session: {self.session_catches})"
 
 @dataclass(frozen=True)
 class GameModule:
