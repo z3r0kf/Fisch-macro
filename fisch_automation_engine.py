@@ -308,9 +308,11 @@ class FischAutomationEngine:
                         else FishingState.DETECTING_BITE)
                     self._transition(next_state, "cast UI cleared; cast verified")
             elif self.state == FishingState.SHAKING:
-                self.shake_controller.update(signals.shake)
                 if self.bite_gate.update(signals.bite):
+                    self.shake_controller.reset()
                     self._transition(FishingState.DETECTING_BITE, "bite indicator confirmed after shake stage")
+                else:
+                    self.shake_controller.update(signals.shake)
             elif self.state == FishingState.DETECTING_BITE:
                 if self.bite_gate.update(signals.bite):
                     self._transition(FishingState.WAITING_FOR_MINIGAME, "bite confirmed")
