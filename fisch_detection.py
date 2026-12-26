@@ -364,7 +364,7 @@ def detect_shake_prompt(
     template: Image.Image,
     *,
     minimum_confidence: float = 0.94,
-    stride: int = 6,
+    stride: int = 24,
 ) -> ShakePromptDetection:
     """Locate a user-supplied shake prompt; no universal UI layout is assumed."""
     result = detect_visual_template(
