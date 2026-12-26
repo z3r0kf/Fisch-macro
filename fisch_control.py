@@ -20,7 +20,7 @@ class CastUpdate:
 
 
 class CastChargeController:
-    """Hold to charge, release only on a confident green-zone alignment."""
+    """Hold to charge, using either green-zone or earlier standard cast timing."""
     def __init__(self, inputs: SafeInputController, *,
                  clock, timeout_seconds: float = 4.0,
                  minimum_confidence: float = 0.90,
