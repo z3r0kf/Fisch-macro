@@ -169,19 +169,26 @@ class FischAutomationEngine:
         return EngineUpdate(self.state, self.last_reason)
 
     def stop(self) -> EngineUpdate:
+        cleanup_errors = []
+        for cleanup in (self.cast_controller.cancel, self.reel_controller.stop):
+            try:
+                cleanup()
+            except Exception as exc:
+                cleanup_errors.append(str(exc))
         try:
-            self.cast_controller.cancel()
-            self.reel_controller.stop()
-        finally:
             self.inputs.disarm()
-            previous = self.machine.state
-            self.machine.stop()
-            if self.machine.state != previous:
-                self.state_started_at = self.clock()
-                self.last_reason = "emergency stop; all owned inputs released"
-                self.state_history.append(FishingStateEvent(
-                    self.state_started_at, previous, self.machine.state, self.last_reason))
-            self._reset_gates()
+        except Exception as exc:
+            cleanup_errors.append(str(exc))
+        previous = self.machine.state
+        self.machine.stop()
+        if self.machine.state != previous:
+            self.state_started_at = self.clock()
+            self.last_reason = "emergency stop; all owned inputs released"
+            self.state_history.append(FishingStateEvent(
+                self.state_started_at, previous, self.machine.state, self.last_reason))
+        if cleanup_errors:
+            self.last_reason += " (cleanup warning: " + "; ".join(cleanup_errors) + ")"
+        self._reset_gates()
         return EngineUpdate(self.state, self.last_reason)
 
     def _timeout_for(self, state: FishingState) -> float | None:
