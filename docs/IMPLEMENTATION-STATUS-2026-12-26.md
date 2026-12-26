@@ -20,20 +20,20 @@ This report separates code that has been added from features that are genuinely 
 - API keys are stored via Windows Credential Manager through keyring, not in project settings or logs; the app refuses insecure/non-Windows keyring backends.
 - AI can be disabled and a saved key removed.
 - F6 toggles the screen monitor; F7 is the emergency stop default. Legacy saved F6 emergency bindings migrate to F7.
-- F8-F11 toggle and persist Pause All / Auto Fishing / Auto Reel / Perfect Cast preference states.
-- Automation toggles are explicitly labelled preference-only because no game automation engine is connected.
+- F8-F11 toggle Pause All / Auto Fishing / Auto Reel / Perfect Cast. Auto Fishing now starts/stops the calibrated engine; Pause All stops it and releases inputs. Auto Reel and Perfect Cast remain separate saved preferences.
+- Auto Fishing is a calibration-gated live engine toggle. Auto Reel and Perfect Cast are clearly labelled as separate preferences, not independent engines.
 - Windows executable build scripts now collect keyring and pynput resources.
 
 - Shake-required profiles cannot skip the shake state; no-shake profiles cannot enter it. Bite detection and minigame waiting remain ordered after that profile-specific branch. Unit tests cover both paths.
 
 ## Still incomplete / not verified
 
-- Live fishing is not complete. Cast/reel control primitives and safe input are separately tested, but there is no live detection-to-state-to-input loop.
+- Live fishing is not release-ready. The standard-rod engine now connects the live frame analyzer, state machine, cast/shake/reel controllers and safe OS input; it is wired to the Auto Fishing toggle. However, no real Fisch capture set has been calibrated or manually tested end-to-end.
 - The app now draws an original smiling monkey wearing purple sunglasses in the black/purple palette. It is a fresh approximation of the user's requested mascot style; exact visual matching to the original reference still needs the reference image.
 - The main app still uses a left navigation rail and notebook tabs; it is not yet a fully custom polished navigation shell.
 - Keybinds are editable and collision-checked. The F8-F11 automation shortcuts only change saved preference states; they do not control Fisch until an automation engine exists.
 - Discord connection, account information, official community link and support portal are placeholders.
-- Auto Fishing, Auto Reel and Perfect Cast do not control Fisch. The state machine now enforces the corrected rod-specific order: cast → shake → detect bite → wait for minigame → reel → confirm catch when shaking is required; profiles that skip shaking go cast → detect bite → wait for minigame → reel → confirm catch. Rod profiles can create the matching guarded state machine, but live screen recognition, rod identification and game input are not connected.
+- Auto Fishing currently supports calibrated standard minigames only. It enforces the corrected rod-specific order: cast → shake → detect bite → wait for minigame → reel → confirm catch when shaking is required; profiles that skip shaking go cast → detect bite → wait for minigame → reel → confirm catch. It has per-stage timeouts, limited recovery, a foreground check, a watchdog trip stop and an emergency stop. Custom minigames, automatic rod identification, and independent Auto Reel/Perfect Cast controls are not finished.
 - No real-game calibration or end-to-end Fisch automation test has been possible from repository-only changes. Generic template matching is now coarse-to-fine (pixel-refined locally) rather than an expensive full-screen pixel scan.
 - AI key format is checked before storage; actual validity is determined by the first API request. API use can cost money.
 - Automated tests mock the API and credential store; no real user key or live billable API request has been used.
