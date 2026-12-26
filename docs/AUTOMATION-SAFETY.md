@@ -4,6 +4,7 @@ All five potentially costly Fisch automations (Aquarium, Totems, Potions, Apprai
 
 The transaction guard is fail-closed:
 - An action is blocked while its feature is off.
+- Both the currency-cost estimate and item-count estimate must be explicitly supplied, including an explicit zero when that resource is not used; omitted/unknown estimates are rejected.
 - A zero/unknown budget blocks any non-zero spend or item consumption.
 - Per-action and per-session limits are checked before every transaction.
 - Explicit confirmation is required by default.
