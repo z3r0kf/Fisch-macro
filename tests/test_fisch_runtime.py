@@ -120,6 +120,30 @@ class FischRuntimeTests(unittest.TestCase):
         runtime.stop()
         self.assertFalse(runtime.submit_frame("late frame"))
 
+    def test_stop_disarms_inputs_before_waiting_for_inflight_frame(self):
+        engine = FakeEngine(delay=2.0)
+        runtime = FischAutomationRuntime(engine)
+        runtime.start()
+        runtime.submit_frame("slow frame")
+        self.assertTrue(engine.entered.wait(0.5))
+        finished = threading.Event()
+
+        def stop_runtime():
+            runtime.stop()
+            finished.set()
+
+        stopper = threading.Thread(target=stop_runtime, daemon=True)
+        stopper.start()
+        deadline = time.monotonic() + 0.5
+        while not engine.inputs.disarmed and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertTrue(engine.inputs.disarmed, "inputs must disarm before waiting for analysis")
+        self.assertFalse(finished.is_set(), "shutdown should wait for the in-flight frame to leave the engine")
+        engine.release.set()
+        stopper.join(timeout=1.0)
+        self.assertTrue(finished.is_set())
+        self.assertTrue(engine.stop_called)
+
 
 if __name__ == "__main__":
     unittest.main()
