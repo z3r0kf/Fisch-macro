@@ -43,7 +43,18 @@ class CalibrationToolsMixin:
         if rod is None:
             raise ValueError("Select a saved rod profile first.")
         try:
-            return self.calibration_store.load(rod.name)[0]
+            profile, detectors = self.calibration_store.load(rod.name)
+            # Rod profile settings are the source of truth; preserve measured
+            # regions and thresholds when a user changes the shake/minigame rule.
+            if (profile.shake_required != rod.shake_required
+                    or profile.minigame_type != rod.minigame_type
+                    or profile.minigame_name != rod.minigame_name):
+                profile = replace(
+                    profile, shake_required=rod.shake_required,
+                    minigame_type=rod.minigame_type,
+                    minigame_name=rod.minigame_name)
+                self.calibration_store.save(profile, detectors)
+            return profile
         except FileNotFoundError:
             profile = FischCalibration(
                 rod_name=rod.name, shake_required=rod.shake_required,
