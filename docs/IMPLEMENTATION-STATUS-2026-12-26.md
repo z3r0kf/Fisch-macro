@@ -4,6 +4,7 @@ This report separates code that has been added from features that are genuinely 
 
 ## Implemented in the application code
 - The Capture page now includes a local calibration-sample workflow: while monitoring, users can label and save cast-charge, shake-prompt, reel-minigame, catch-result or unknown-state frames with region metadata. Samples are stored under `~/.zero-client/captures/`; no upload or network transfer occurs. Unit tests cover image/metadata persistence and invalid labels/regions.
+- Added `fisch_replay.py`: deterministic, read-only replay of locally labelled frames in capture-time order, with validation for malformed metadata, missing/corrupt images, invalid regions, path traversal and image-size mismatches. Replay issues are reported instead of crashing the whole dataset.
 - The three-line settings drawer now exposes persistent, independent toggles for Auto Fishing, Perfect Cast, Auto Shake, Auto Reel, Aquarium, Totems, Potions, Appraiser, Treasure Appraise, Weather Assist, Discord Catch Alerts, Rare Catch Alerts, Hourly Reports, Disconnect Alerts and Auto Reconnect, plus Pause All. These are preference controls only; unfinished engines remain inactive.
 - ExoPanda is not named or branded anywhere in the Zero Client interface; external product research remains confined to internal development documentation.
 - Seven Notebook navigation areas in the requested order: Dashboard, Automations, Capture, Settings, Statistics, Logs, Rod profiles.
@@ -34,8 +35,8 @@ This report separates code that has been added from features that are genuinely 
 
 ## Next engineering priorities
 1. Collect current Fisch screenshots for cast, shake, reel, and catch-confirmation states; create labelled fixtures from them.
-2. Calibrate and evaluate the HSV segmentation against those fixtures, then add shape/temporal validation and false-positive tests.
-3. Build a replay viewer and capture annotation workflow so every detector change can be regression-tested.
-4. Connect only validated detections to a transparent, cancellable OS-level input adapter with guaranteed release on stop, focus loss, exceptions, and shutdown.
-5. Implement catch confirmation and recovery before enabling continuous fishing.
+3. Calibrate and evaluate the HSV segmentation against those fixtures, then add shape/temporal validation and false-positive tests.
+4. Add capture annotation tools for target rectangles, bar bounds, prompt regions and confidence labels so every detector change can be regression-tested.
+5. Connect only validated detections to a transparent, cancellable OS-level input adapter with guaranteed release on stop, focus loss, exceptions, and shutdown.
+6. Implement catch confirmation and recovery before enabling continuous fishing.
 6. Replace the temporary mascot only when the exact user-approved sunglasses-monkey reference is available; finish manual UI/accessibility testing.
