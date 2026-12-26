@@ -29,6 +29,29 @@ class TemplateAnalyzerTests(unittest.TestCase):
             self.assertTrue(signal.detection.detected, signal.detection.reason)
             self.assertEqual(signal.detection.bounds, (51, 33, 59, 40))
 
+    def test_templates_are_loaded_once_and_reused_during_live_analysis(self):
+        class CountingStore(FischTemplateStore):
+            def __init__(self, root):
+                super().__init__(root)
+                self.load_count = 0
+            def load(self, rod_name, stage):
+                self.load_count += 1
+                return super().load(rod_name, stage)
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = CountingStore(Path(directory))
+            template = Image.new("RGB", (8, 7), "#e0e0e0")
+            ImageDraw.Draw(template).rectangle((1, 1, 3, 5), fill="#252525")
+            store.save("Test Rod", "bite", template)
+            frame = Image.new("RGB", (100, 80), "#101010")
+            frame.paste(template, (30, 20))
+            calibration = FischCalibration(
+                "Test Rod", regions=RegionSet(bite=NormalizedRegion(0, 0, 1, 1)))
+            analyzer = FischTemplateAnalyzer(calibration, store)
+            self.assertTrue(analyzer.detect(frame, "bite").detection.detected)
+            self.assertTrue(analyzer.detect(frame, "bite").detection.detected)
+            self.assertEqual(store.load_count, 1)
+
     def test_missing_template_or_region_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             store = FischTemplateStore(Path(directory))
