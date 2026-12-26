@@ -32,6 +32,15 @@ class CostProtectionTests(unittest.TestCase):
         result = settings.authorize("auto_totems", currency_cost=100, item_count=0, confirmed=True)
         self.assertEqual(result.status, TransactionStatus.LIMIT_REACHED)
 
+    def test_confirmation_must_be_an_explicit_boolean(self):
+        settings = CostProtectionSettings()
+        budget = settings.budgets["auto_potions"]
+        budget.enabled = True
+        budget.max_currency_per_action = 10
+        budget.max_currency_per_session = 10
+        result = settings.authorize("auto_potions", currency_cost=1, item_count=0, confirmed="yes")
+        self.assertEqual(result.status, TransactionStatus.INVALID_COST)
+
     def test_enabled_action_requires_explicit_cost_and_item_estimates(self):
         settings = CostProtectionSettings()
         budget = settings.budgets["auto_aquarium"]
