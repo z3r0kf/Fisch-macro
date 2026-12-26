@@ -544,7 +544,7 @@ class ZeroClient(ZeroClientEnhancements):
             self.status.configure(text="Emergency hotkey unavailable · use STOP on screen")
         try:
             self.start_hotkey = keyboard.add_hotkey(
-                self.keybinds.start_stop, lambda: self.root.after(0, self._toggle))
+                self.keybinds.start_stop, lambda: self.root.after(0, self._toggle_automation_master))
         except Exception:
             self.status.configure(text="F6 unavailable · use START / STOP on screen")
         bindings = (
