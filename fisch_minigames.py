@@ -33,6 +33,8 @@ class FischMinigameRegistry:
     def register_custom(self, name: str, factory: HandlerFactory) -> None:
         if not isinstance(name, str) or not name.strip() or len(name.strip()) > 64:
             raise ValueError("custom minigame name must contain 1-64 characters")
+        if any(ord(char) < 32 for char in name.strip()):
+            raise ValueError("custom minigame name cannot contain control characters")
         if not callable(factory):
             raise TypeError("custom minigame factory must be callable")
         key = name.strip().casefold()
