@@ -245,6 +245,13 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
 
     def _select_active_rod_profile(self, _event=None):
         selected = self.active_rod_profile_var.get()
+        if self.automation_engine is not None:
+            self.active_rod_profile_var.set(self.automation_engine.profile.name)
+            messagebox.showinfo(
+                "Stop Auto Fishing first",
+                "Stop Auto Fishing before switching the active rod profile.",
+                parent=self.root)
+            return
         if any(profile.name == selected for profile in self.rod_profiles):
             self.active_rod_profile_name = selected
             self.rod_profile_selection_path.parent.mkdir(parents=True, exist_ok=True)
@@ -270,6 +277,12 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self._refresh_rod_profiles_summary()
 
     def _open_rod_profiles_manager(self):
+        if self.automation_engine is not None:
+            messagebox.showinfo(
+                "Stop Auto Fishing first",
+                "Stop Auto Fishing before editing or deleting rod profiles.",
+                parent=self.root)
+            return
         existing = getattr(self, "_rod_profile_window", None)
         if existing is not None and existing.winfo_exists():
             existing.lift()
