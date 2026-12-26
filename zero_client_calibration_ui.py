@@ -14,6 +14,15 @@ from fisch_color_calibration import sample_hsv_range
 
 
 class CalibrationToolsMixin:
+    def _calibration_edit_locked(self) -> bool:
+        if getattr(self, "automation_engine", None) is not None:
+            messagebox.showinfo(
+                "Stop Auto Fishing first",
+                "Stop Auto Fishing before changing rod profiles, regions, colours or templates.",
+                parent=self.root)
+            return True
+        return False
+
     def _build_calibration_tools(self):
         self.calibration_store = FischCalibrationStore()
         self.template_store = FischTemplateStore()
@@ -142,6 +151,8 @@ class CalibrationToolsMixin:
                 text="Calibration unavailable: " + str(exc), fg="#ff667d")
 
     def _open_color_selector(self):
+        if self._calibration_edit_locked():
+            return
         if self.last_frame is None:
             messagebox.showinfo("Live frame required",
                 "Start screen monitoring and show the Fisch UI element first.",
@@ -271,6 +282,8 @@ class CalibrationToolsMixin:
             messagebox.showerror("Frame analysis failed", str(exc), parent=self.root)
 
     def _open_template_selector(self):
+        if self._calibration_edit_locked():
+            return
         if self.last_frame is None:
             messagebox.showinfo("Live frame required",
                 "Start screen monitoring, show the Fisch UI element, then try again.",
@@ -357,6 +370,8 @@ class CalibrationToolsMixin:
         window.grab_set()
 
     def _clear_calibration_region(self):
+        if self._calibration_edit_locked():
+            return
         try:
             profile = self._get_or_create_calibration()
             stage = self.calibration_stage_var.get()
@@ -367,6 +382,8 @@ class CalibrationToolsMixin:
             messagebox.showerror("Calibration", str(exc), parent=self.root)
 
     def _open_calibration_selector(self):
+        if self._calibration_edit_locked():
+            return
         if self.last_frame is None:
             messagebox.showinfo("Live frame required",
                 "Start screen monitoring, show Fisch, then try again.", parent=self.root)
