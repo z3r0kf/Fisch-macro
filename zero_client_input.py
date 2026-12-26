@@ -270,8 +270,27 @@ class SafeInputController:
                 self._armed = False
 
     def close(self) -> None:
+        release_error = None
         try:
-            self.disarm()
+            try:
+                self.disarm()
+            except Exception as exc:
+                release_error = exc
+            # Do not stop the independent watchdog while an owned input is
+            # still tracked. Retry a few times synchronously before shutdown.
+            for _ in range(3):
+                if not self._held:
+                    release_error = None
+                    break
+                try:
+                    self.release_all()
+                except Exception as exc:
+                    release_error = exc
+                if self._held:
+                    time.sleep(0.02)
+            if self._held:
+                raise RuntimeError(
+                    "could not release every owned input during controller shutdown") from release_error
         finally:
             self._watchdog_stop.set()
             if threading.current_thread() is not self._watchdog_thread:
