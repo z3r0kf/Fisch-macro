@@ -7,8 +7,10 @@ It does not interact with Roblox internals or attempt to conceal automation.
 """
 from __future__ import annotations
 
+import ctypes
 import threading
 import time
+from pathlib import Path
 from typing import Callable, Protocol
 
 
@@ -51,21 +53,38 @@ class PynputBackend:
             self._mouse.release(self._left)
 
 
+def is_roblox_player_process(image_path: str) -> bool:
+    """Accept the Roblox Player executable, never Roblox Studio or a title match."""
+    if not isinstance(image_path, str) or not image_path.strip():
+        return False
+    executable = Path(image_path).name.casefold()
+    return executable in {"robloxplayerbeta.exe", "robloxplayer.exe"}
+
+
 def roblox_is_foreground() -> bool:
-    """Fail closed unless the foreground window title identifies Roblox."""
+    """Fail closed unless the foreground process is the Roblox Player executable."""
     try:
-        import ctypes
         user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
         hwnd = user32.GetForegroundWindow()
         if not hwnd:
             return False
-        length = user32.GetWindowTextLengthW(hwnd)
-        if length <= 0:
+        process_id = ctypes.c_ulong()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(process_id))
+        if not process_id.value:
             return False
-        buffer = ctypes.create_unicode_buffer(length + 1)
-        user32.GetWindowTextW(hwnd, buffer, length + 1)
-        title = buffer.value.casefold()
-        return "roblox" in title
+        handle = kernel32.OpenProcess(0x1000, False, process_id.value)
+        if not handle:
+            return False
+        try:
+            buffer = ctypes.create_unicode_buffer(1024)
+            length = ctypes.c_ulong(len(buffer))
+            if not kernel32.QueryFullProcessImageNameW(
+                    handle, 0, buffer, ctypes.byref(length)):
+                return False
+            return is_roblox_player_process(buffer.value)
+        finally:
+            kernel32.CloseHandle(handle)
     except Exception:
         return False
 
