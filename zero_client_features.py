@@ -6,7 +6,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 AUTOMATION_NAMES = ("auto_fishing", "perfect_cast", "auto_shake", "auto_reel", "auto_aquarium", "auto_totems", "auto_potions", "auto_appraiser", "auto_treasure_appraiser", "weather_assist", "discord_catch_alerts", "rare_catch_alerts", "hourly_reports", "disconnect_alerts", "auto_reconnect")
-ENGINE_READY_NAMES = frozenset()
 
 
 @dataclass
@@ -31,7 +30,7 @@ class AutomationPreferences:
     def is_active(self, name: str) -> bool:
         if name not in AUTOMATION_NAMES:
             raise KeyError(name)
-        return name in ENGINE_READY_NAMES and bool(getattr(self, name)) and not self.pause_all
+        return bool(getattr(self, name)) and not self.pause_all
 
     def set_enabled(self, name: str, enabled: bool) -> None:
         if name not in AUTOMATION_NAMES:
