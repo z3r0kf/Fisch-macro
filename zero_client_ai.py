@@ -43,7 +43,7 @@ class AIKeyStore:
             backend = self._keyring.get_keyring()
             priority = getattr(backend, "priority", 0)
             backend_module = backend.__class__.__module__
-            if priority <= 0 or not backend_module.startswith("keyring.backends.Windows"):
+            if priority <= 0 or not (backend_module.startswith("keyring.backends.Windows") or backend.__class__.__name__ == "WinVaultKeyring"):
                 raise AIConfigurationError(
                     "Zero Client requires Windows Credential Manager. No secure Windows credential backend is active."
                 )
