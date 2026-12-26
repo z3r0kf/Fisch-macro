@@ -204,11 +204,9 @@ def detect_visual_template(
 ) -> TemplateDetection:
     """Find a same-scale user-supplied UI template with coarse-to-fine matching.
 
-    The coarse pass searches the full calibrated region. A pixel-resolution
-    refinement around the best coarse candidate avoids the previous
-    full-screen, every-pixel fallback, which could become prohibitively slow.
-    This detects visual similarity only; callers must apply temporal stability
-    and state-specific checks before any action.
+    Larger templates are searched at quarter resolution to keep full-screen
+    scans practical. The best and runner-up candidates are then refined against
+    original pixels, preserving exact bounds and rejecting duplicate matches.
     """
     if not 0.0 <= minimum_confidence <= 1.0:
         raise ValueError("minimum_confidence must be between 0 and 1")
@@ -225,63 +223,86 @@ def detect_visual_template(
     if ImageStat.Stat(needle).stddev[0] < 2.0:
         return TemplateDetection(False, None, 0.0, "template has too little visual detail")
 
-    best_error = float("inf")
-    best_xy = (0, 0)
+    # Downsample only large templates. Small prompts retain native pixels so
+    # they do not disappear during the coarse pass.
+    scale = 0.25 if tw >= 16 and th >= 16 else 1.0
+    if scale < 1.0:
+        coarse_w = max(4, round(sw * scale))
+        coarse_h = max(4, round(sh * scale))
+        coarse_tw = max(4, round(tw * scale))
+        coarse_th = max(4, round(th * scale))
+        coarse_search = search.resize((coarse_w, coarse_h), Image.Resampling.BILINEAR)
+        coarse_needle = needle.resize((coarse_tw, coarse_th), Image.Resampling.BILINEAR)
+    else:
+        coarse_search, coarse_needle = search, needle
+        coarse_w, coarse_h = sw, sh
+        coarse_tw, coarse_th = tw, th
+    scale_x, scale_y = coarse_w / sw, coarse_h / sh
+    coarse_step = max(1, round(stride * min(scale_x, scale_y)))
+
+    def coarse_score_at(x: int, y: int) -> float:
+        candidate = coarse_search.crop((x, y, x + coarse_tw, y + coarse_th))
+        difference = ImageChops.difference(candidate, coarse_needle)
+        return ImageStat.Stat(difference).mean[0] / 255.0
+
+    xs = list(range(0, coarse_w - coarse_tw + 1, coarse_step))
+    ys = list(range(0, coarse_h - coarse_th + 1, coarse_step))
+    if xs[-1] != coarse_w - coarse_tw:
+        xs.append(coarse_w - coarse_tw)
+    if ys[-1] != coarse_h - coarse_th:
+        ys.append(coarse_h - coarse_th)
+
+    best_coarse_error = float("inf")
+    best_coarse_xy = (0, 0)
+    for y in ys:
+        for x in xs:
+            error = coarse_score_at(x, y)
+            if error < best_coarse_error:
+                best_coarse_error, best_coarse_xy = error, (x, y)
+
+    # Find a distinct runner-up outside the best candidate's footprint.
+    second_coarse_error = float("inf")
+    second_coarse_xy = None
+    bx, by = best_coarse_xy
+    for y in ys:
+        for x in xs:
+            if abs(x - bx) < coarse_tw and abs(y - by) < coarse_th:
+                continue
+            error = coarse_score_at(x, y)
+            if error < second_coarse_error:
+                second_coarse_error, second_coarse_xy = error, (x, y)
+
+    def full_position(coarse_xy: tuple[int, int]) -> tuple[int, int]:
+        return (
+            max(0, min(sw - tw, round(coarse_xy[0] / scale_x))),
+            max(0, min(sh - th, round(coarse_xy[1] / scale_y))),
+        )
 
     def score_at(x: int, y: int) -> float:
         candidate = search.crop((x, y, x + tw, y + th))
         difference = ImageChops.difference(candidate, needle)
         return ImageStat.Stat(difference).mean[0] / 255.0
 
-    xs = list(range(0, sw - tw + 1, stride))
-    ys = list(range(0, sh - th + 1, stride))
-    if xs[-1] != sw - tw:
-        xs.append(sw - tw)
-    if ys[-1] != sh - th:
-        ys.append(sh - th)
-    for y in ys:
-        for x in xs:
-            error = score_at(x, y)
-            if error < best_error:
-                best_error, best_xy = error, (x, y)
+    radius_x = max(stride, round(1.0 / scale_x) + 1)
+    radius_y = max(stride, round(1.0 / scale_y) + 1)
 
-    # Search for a second distinct match outside the best candidate's footprint.
-    # This is a second coarse pass, not a full-resolution screen scan.
-    second_error = float("inf")
-    second_xy = None
-    coarse_x, coarse_y = best_xy
-    for y in ys:
-        for x in xs:
-            if abs(x - coarse_x) < tw and abs(y - coarse_y) < th:
-                continue
-            error = score_at(x, y)
-            if error < second_error:
-                second_error, second_xy = error, (x, y)
-
-    # Refine every pixel in the local stride-sized neighbourhood. The final
-    # position is pixel-accurate without scanning every possible screen pixel.
-    coarse_x, coarse_y = best_xy
-    left = max(0, coarse_x - stride + 1)
-    top = max(0, coarse_y - stride + 1)
-    right = min(sw - tw, coarse_x + stride - 1)
-    bottom = min(sh - th, coarse_y + stride - 1)
-    for y in range(top, bottom + 1):
-        for x in range(left, right + 1):
-            error = score_at(x, y)
-            if error < best_error:
-                best_error, best_xy = error, (x, y)
-
-    # Refine the runner-up too, so off-grid duplicate matches cannot slip past
-    # the ambiguity guard merely because the coarse stride missed their centre.
-    if second_xy is not None:
-        sx, sy = second_xy
-        for y in range(max(0, sy - stride + 1), min(sh - th, sy + stride - 1) + 1):
-            for x in range(max(0, sx - stride + 1), min(sw - tw, sx + stride - 1) + 1):
-                if abs(x - best_xy[0]) < tw and abs(y - best_xy[1]) < th:
+    def refine(center: tuple[int, int], *, exclude: tuple[int, int] | None = None):
+        cx, cy = center
+        best_error = float("inf")
+        best_xy = center
+        for y in range(max(0, cy - radius_y), min(sh - th, cy + radius_y) + 1):
+            for x in range(max(0, cx - radius_x), min(sw - tw, cx + radius_x) + 1):
+                if exclude is not None and abs(x - exclude[0]) < tw and abs(y - exclude[1]) < th:
                     continue
                 error = score_at(x, y)
-                if error < second_error:
-                    second_error = error
+                if error < best_error:
+                    best_error, best_xy = error, (x, y)
+        return best_error, best_xy
+
+    best_error, best_xy = refine(full_position(best_coarse_xy))
+    second_error = float("inf")
+    if second_coarse_xy is not None:
+        second_error, _ = refine(full_position(second_coarse_xy), exclude=best_xy)
 
     # Two similarly good matches at distinct screen positions are ambiguous;
     # never guess which prompt/control the user intended.
