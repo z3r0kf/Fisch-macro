@@ -296,16 +296,21 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.automation_detail_pages[title] = page
             self._page_heading(page, title, subtitle)
             if title == "Auto Fishing":
-                actions = tk.Frame(page, bg="#171321", padx=14, pady=12)
+                actions = tk.Frame(page, bg="#171321", padx=12, pady=10)
                 actions.pack(fill="x", pady=(0, 10))
-                ttk.Button(actions, text="START / STOP AUTO FISHING · " + self.keybinds.start_stop,
-                           command=self._toggle_automation_master).pack(side="left")
-                ttk.Button(actions, text="EMERGENCY STOP · " + self.keybinds.emergency_stop,
-                           command=self._stop).pack(side="left", padx=(8, 0))
-                ttk.Button(actions, text="PAUSE ALL · " + self.keybinds.pause_all,
-                           command=self._toggle_pause_from_hotkey).pack(side="left", padx=(8, 0))
-                ttk.Button(actions, text="ROD SETUP WIZARD",
-                           command=self._open_rod_setup_wizard).pack(side="left", padx=(8, 0))
+                actions.grid_columnconfigure(0, weight=1, uniform="fishing-actions")
+                actions.grid_columnconfigure(1, weight=1, uniform="fishing-actions")
+                action_items = (
+                    ("START / STOP AUTO FISHING · " + self.keybinds.start_stop,
+                     self._toggle_automation_master),
+                    ("EMERGENCY STOP · " + self.keybinds.emergency_stop, self._stop),
+                    ("PAUSE ALL · " + self.keybinds.pause_all, self._toggle_pause_from_hotkey),
+                    ("ROD SETUP WIZARD", self._open_rod_setup_wizard),
+                )
+                for action_index, (action_text, action_command) in enumerate(action_items):
+                    ttk.Button(actions, text=action_text, command=action_command).grid(
+                        row=action_index // 2, column=action_index % 2,
+                        sticky="ew", padx=4, pady=4)
             for key, label, detail, available in entries:
                 card = tk.Frame(page, bg="#171321", padx=17, pady=15)
                 card.pack(fill="x", pady=(0, 10))
