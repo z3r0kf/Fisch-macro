@@ -57,6 +57,18 @@ class PlannerTests(unittest.TestCase):
         policy.reset_after_connection()
         self.assertEqual(policy.attempts, 0)
 
+    def test_invalid_policy_configuration_is_rejected(self):
+        with self.assertRaises(ValueError):
+            TotemRule("Aurora", enabled=True, max_uses=-1)
+        with self.assertRaises(ValueError):
+            PotionRule("Hasty", enabled=True, refresh_before_seconds=float("nan"))
+        with self.assertRaises(ValueError):
+            AppraisalGoal(minimum_weight=float("inf"))
+
+    def test_reconnect_attempts_are_bounded(self):
+        policy = ReconnectBackoff(enabled=True, max_attempts=1000)
+        self.assertEqual(policy.next_delay().status, PlanStatus.BLOCKED)
+
     def test_weather_requires_consecutive_confident_readings(self):
         readings = [("Rain", .99), ("Rain", .99), ("Clear", .99),
                     ("Rain", .99), ("Rain", .95), ("Rain", .96)]
