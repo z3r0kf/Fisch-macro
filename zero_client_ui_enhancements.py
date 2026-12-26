@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 import tkinter as tk
+from pathlib import Path
 from tkinter import messagebox, simpledialog, ttk
 
 from zero_client_ai import AIKeyStore, OpenAIAssistant, AIConfigurationError, AIRequestError
@@ -14,6 +15,10 @@ class ZeroClientEnhancements:
         self.ai_key_store = AIKeyStore()
         self.ai_assistant = OpenAIAssistant(self.ai_key_store)
         self._assistant_windows = []
+        self._drawer_animation_id = None
+        self.ai_setup_marker = Path.home() / ".zero-client" / "ai_setup_seen"
+        if not self.ai_setup_marker.exists():
+            self.root.after(700, self._first_run_ai_choice)
 
         self.automations_page = tk.Frame(self.pages, bg="#0b0a12")
         self.statistics_page = tk.Frame(self.pages, bg="#0b0a12")
@@ -103,14 +108,47 @@ class ZeroClientEnhancements:
         else:
             self.drawer_open = True
             self.root.update_idletasks()
-            self.drawer.place_configure(x=max(0, self.root.winfo_width() - 310))
+            start_x = self.root.winfo_width()
+            self.drawer.place_configure(x=start_x)
             self.drawer.lift()
             self.menu_button.lift()
+            self._animate_drawer(max(0, start_x - 310), -1)
+
+    def _animate_drawer(self, target_x, direction):
+        if self._drawer_animation_id is not None:
+            try:
+                self.root.after_cancel(self._drawer_animation_id)
+            except tk.TclError:
+                pass
+        current = self.drawer.winfo_x()
+        if abs(target_x - current) <= 18:
+            self.drawer.place_configure(x=target_x)
+            self._drawer_animation_id = None
+            return
+        next_x = current + (18 * direction)
+        next_x = max(target_x, next_x) if direction < 0 else min(target_x, next_x)
+        self.drawer.place_configure(x=next_x)
+        self._drawer_animation_id = self.root.after(
+            8, lambda: self._animate_drawer(target_x, direction))
 
     def _hide_drawer(self):
         if getattr(self, "drawer", None) is not None:
-            self.drawer.place_configure(x=self.root.winfo_width() + 5)
-        self.drawer_open = False
+            self.drawer_open = False
+            self._animate_drawer(self.root.winfo_width() + 5, 1)
+
+    def _first_run_ai_choice(self):
+        if not self.root.winfo_exists() or self.ai_setup_marker.exists():
+            return
+        choice = messagebox.askyesno(
+            "Welcome to Zero Client",
+            "Would you like to configure the optional AI research assistant now?\n\n"
+            "Yes: add your own OpenAI API key. API usage may cost money.\n"
+            "No: skip AI. The rest of Zero Client works without it. You can enable it later in Settings.",
+            parent=self.root)
+        self.ai_setup_marker.parent.mkdir(parents=True, exist_ok=True)
+        self.ai_setup_marker.write_text("configured" if choice else "skipped", encoding="utf-8")
+        if choice:
+            self._configure_ai()
 
     def _configure_ai(self):
         try:
