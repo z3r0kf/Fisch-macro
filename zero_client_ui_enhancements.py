@@ -85,8 +85,11 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 command=lambda feature=key: self._save_automation_preference(feature)).pack(anchor="w")
             tk.Label(card, text=detail, bg="#171321", fg="#9ba8b8",
                      font=("Segoe UI", 9), wraplength=650, justify="left").pack(anchor="w", pady=(5, 0))
-            status_text = ("CALIBRATION-GATED LIVE ENGINE" if key == "auto_fishing"
-                           else "SAVED PREFERENCE · NOT A SEPARATE ENGINE")
+            status_text = (
+                "CALIBRATION-GATED LIVE ENGINE" if key == "auto_fishing"
+                else "LIVE ENGINE OPTION" if key == "auto_reel"
+                else "SAVED PREFERENCE · NOT A SEPARATE ENGINE"
+            )
             tk.Label(card, text=status_text,
                      bg="#171321", fg="#50d890" if key == "auto_fishing" else "#f2c66d",
                      font=("Segoe UI", 8, "bold")).pack(anchor="e")
