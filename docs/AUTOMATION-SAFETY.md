@@ -6,9 +6,9 @@ The transaction guard is fail-closed:
 - An action is blocked while its feature is off.
 - Both the currency-cost estimate and item-count estimate must be explicitly supplied, including an explicit zero when that resource is not used; omitted/unknown estimates are rejected.
 - A zero/unknown budget blocks any non-zero spend or item consumption.
-- Per-action and per-session limits are checked before every transaction.
+- Per-action and persistent budget-period limits are checked before every transaction.
 - Explicit confirmation is required by default.
-- Usage counters persist across application restarts and are reset only through an explicit user action. Session usage is incremented only after the caller positively verifies the transaction in the visible game UI.
+- Usage counters persist across application restarts and are reset only through an explicit user action. Budget-period usage is incremented only after the caller positively verifies the transaction in the visible game UI.
 - Turning a feature off blocks the next transaction; callers must also cancel queued work.
 - Invalid or unknown cost estimates are rejected, not treated as free.
 
