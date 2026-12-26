@@ -76,6 +76,7 @@ class FischAutomationEngine:
         max_recoveries: int = 3,
         auto_shake_enabled: bool = True,
         auto_reel_enabled: bool = True,
+        perfect_cast_enabled: bool = True,
     ):
         if profile.minigame_type != "standard":
             raise ValueError(
@@ -176,6 +177,10 @@ class FischAutomationEngine:
         self.auto_reel_enabled = bool(enabled)
         if not self.auto_reel_enabled and self.state == FishingState.REELING:
             self.reel_controller.pause()
+
+    def set_perfect_cast_enabled(self, enabled: bool) -> None:
+        self.perfect_cast_enabled = bool(enabled)
+        self.cast_controller.perfect_cast_enabled = self.perfect_cast_enabled
 
     @property
     def is_running(self) -> bool:
