@@ -51,6 +51,7 @@ class FeaturePreferenceTests(unittest.TestCase):
 
 
 class FakeBackend:
+    __module__ = "keyring.backends.Windows"
     priority = 1
 
 
