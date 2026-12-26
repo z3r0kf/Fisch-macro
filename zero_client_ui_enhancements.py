@@ -717,7 +717,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 + (f"Screen-based rod identification selected {profile.name} (confidence {rod_match.confidence:.2f}).\n\n"
                    if rod_match.status == "identified"
                    else f"Rod auto-identification: {rod_match.status} — {rod_match.reason}\nManual fallback selected: {profile.name}. Confirm the rod is correct.\n\n")
-                "Zero Client uses visible-screen detection and ordinary mouse/keyboard input. "
+                + "Zero Client uses visible-screen detection and ordinary mouse/keyboard input. "
                 "Use automation only if allowed by Fisch/Roblox rules; macros can carry account risk. "
                 "For best coordinate accuracy, use 100% Windows display scaling on the Roblox monitor. "
                 "After clicking Yes, switch back to Roblox. Zero waits up to 5 seconds for Roblox to be "
