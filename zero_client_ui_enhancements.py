@@ -285,6 +285,15 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.pages.add(page, text=title)
             self.automation_detail_pages[title] = page
             self._page_heading(page, title, subtitle)
+            if title == "Auto Fishing":
+                actions = tk.Frame(page, bg="#171321", padx=14, pady=12)
+                actions.pack(fill="x", pady=(0, 10))
+                ttk.Button(actions, text="START / STOP AUTO FISHING · F6",
+                           command=self._toggle_automation_master).pack(side="left")
+                ttk.Button(actions, text="EMERGENCY STOP · F7",
+                           command=self._stop).pack(side="left", padx=(8, 0))
+                ttk.Button(actions, text="PAUSE ALL · F8",
+                           command=self._toggle_pause_from_hotkey).pack(side="left", padx=(8, 0))
             for key, label, detail, available in entries:
                 card = tk.Frame(page, bg="#171321", padx=17, pady=15)
                 card.pack(fill="x", pady=(0, 10))
