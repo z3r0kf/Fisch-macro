@@ -67,7 +67,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         pause_row = tk.Frame(self.automations_page, bg="#282035", padx=14, pady=11)
         pause_row.pack(fill="x", pady=(0, 10))
         self.pause_all_var = tk.BooleanVar(value=self.automation_prefs.pause_all)
-        ttk.Checkbutton(pause_row, text="PAUSE ALL (preference only — no game inputs are connected)",
+        ttk.Checkbutton(pause_row, text="PAUSE ALL (stops active automation and releases owned inputs)",
             variable=self.pause_all_var, command=self._save_pause_preference).pack(anchor="w")
         for key, name, detail in (
             ("auto_fishing", "Auto Fishing", "Runs the calibrated standard-rod engine. Requires screen monitoring, Roblox foreground focus and complete active-rod calibration."),
