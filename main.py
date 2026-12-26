@@ -15,6 +15,7 @@ from tkinter import filedialog, messagebox, ttk, simpledialog
 from zero_client_core import SettingsStore, SessionStats, GameRegistry, ExtensionManager, THEMES, create_logger, check_latest_release
 from zero_client_ui_enhancements import ZeroClientEnhancements
 from zero_client_features import Keybinds
+from zero_client_capture import CaptureDataset, SAMPLE_LABELS
 
 # Ask Windows for physical-pixel coordinates before creating Tk or MSS objects.
 if __import__("sys").platform == "win32":
@@ -56,6 +57,7 @@ class ZeroClient(ZeroClientEnhancements):
         self.logger = create_logger()
         self.games = GameRegistry()
         self.extensions = ExtensionManager(self.logger)
+        self.capture_dataset = CaptureDataset()
         # Discover extensions without importing or executing them. Loading arbitrary
         # local Python code requires a future explicit user confirmation flow.
         self.available_extensions = self.extensions.discover()
@@ -262,6 +264,24 @@ class ZeroClient(ZeroClientEnhancements):
                  "fishing prompts or send gameplay input.",
                  bg=PANEL, fg=MUTED, justify="left", wraplength=690,
                  font=("Segoe UI", 9)).pack(anchor="w", pady=(7, 0))
+
+        dataset = tk.Frame(self.capture_page, bg=PANEL, padx=16, pady=13)
+        dataset.pack(fill="x", pady=(12, 0))
+        tk.Label(dataset, text="LOCAL CALIBRATION SAMPLES", bg=PANEL, fg=PURPLE,
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        tk.Label(dataset, text="Save a labelled frame directly from your game. Images stay on this PC.",
+                 bg=PANEL, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 8))
+        sample_row = tk.Frame(dataset, bg=PANEL)
+        sample_row.pack(fill="x")
+        self.sample_label_var = tk.StringVar(value=SAMPLE_LABELS[0])
+        ttk.Combobox(sample_row, textvariable=self.sample_label_var,
+                     values=SAMPLE_LABELS, state="readonly", width=22).pack(side="left")
+        ttk.Button(sample_row, text="SAVE LABELLED FRAME",
+                   command=self._save_labelled_sample).pack(side="left", padx=(8, 0))
+        self.sample_count_label = tk.Label(dataset,
+            text=f"{self.capture_dataset.count()} local samples saved",
+            bg=PANEL, fg=MUTED, font=("Segoe UI", 8))
+        self.sample_count_label.pack(anchor="w", pady=(8, 0))
 
         # Settings page contains profiles, theme, game selection and hotkey.
         self._page_heading(self.settings_page, "Preferences",
@@ -676,6 +696,20 @@ class ZeroClient(ZeroClientEnhancements):
         if path:
             self.last_frame.save(path)
             self.status.configure(text="Frame saved: " + path)
+
+    def _save_labelled_sample(self) -> None:
+        if self.last_frame is None:
+            messagebox.showinfo("No frame yet", "Start monitoring Fisch and wait for a live frame first.")
+            return
+        try:
+            _, region = self._read_region()
+            image_path, _ = self.capture_dataset.save_sample(
+                self.last_frame, self.sample_label_var.get(), region)
+            self.sample_count_label.configure(
+                text=f"{self.capture_dataset.count()} local samples saved")
+            self.status.configure(text=f"Calibration sample saved locally: {image_path}")
+        except Exception as exc:
+            messagebox.showerror("Save calibration sample", str(exc))
 
     def _stop(self) -> None:
         if not self.running:
