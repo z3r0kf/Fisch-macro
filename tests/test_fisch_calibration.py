@@ -78,6 +78,8 @@ class CalibrationTests(unittest.TestCase):
             loaded, _ = store.load("Legacy Rod")
             self.assertEqual(loaded, profile)
             self.assertTrue(store._path("Legacy Rod").exists())
+            self.assertFalse(legacy_path.exists())
+            self.assertEqual(store.list_names(), ["Legacy Rod"])
 
     def test_rejects_unknown_schema(self):
         with self.assertRaises(ValueError):
