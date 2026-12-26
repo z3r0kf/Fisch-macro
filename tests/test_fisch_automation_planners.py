@@ -2,8 +2,9 @@ import unittest
 
 from fisch_automation_planners import (
     AppraisalGoal, AppraisalResult, PlanStatus, PotionRule, ReconnectBackoff,
-    TotemRule, aquarium_feed_due, choose_totem, evaluate_appraisal_goal,
-    potion_use_decision, stable_weather_match, treasure_appraisal_decision,
+    TotemRule, aquarium_feed_due, appraisal_reroll_decision, choose_totem,
+    evaluate_appraisal_goal, potion_use_decision, stable_disconnect_match,
+    stable_weather_match, treasure_appraisal_decision,
 )
 
 
@@ -39,6 +40,21 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(evaluate_appraisal_goal(goal, result, selected_identity="slot-2").status, PlanStatus.BLOCKED)
         self.assertEqual(evaluate_appraisal_goal(goal, result, selected_identity="slot-1").status, PlanStatus.GOAL_MET)
         self.assertEqual(evaluate_appraisal_goal(goal, AppraisalResult("slot-1", 90, "Shiny"), selected_identity="slot-1").status, PlanStatus.WAIT)
+
+    def test_appraisal_reroll_requires_identity_fee_attempt_and_currency_budget(self):
+        args = dict(enabled=True, selected_identity="fish-slot-2", observed_identity="fish-slot-2",
+                    goal_status=PlanStatus.WAIT, fee=30, attempts=1, max_attempts=5,
+                    currency_spent=30, max_currency=100)
+        self.assertEqual(appraisal_reroll_decision(**args).status, PlanStatus.READY)
+        self.assertEqual(appraisal_reroll_decision(**{**args, "observed_identity": "other-fish"}).status, PlanStatus.BLOCKED)
+        self.assertEqual(appraisal_reroll_decision(**{**args, "fee": None}).status, PlanStatus.UNKNOWN)
+        self.assertEqual(appraisal_reroll_decision(**{**args, "currency_spent": 80}).status, PlanStatus.BLOCKED)
+        self.assertEqual(appraisal_reroll_decision(**{**args, "goal_status": PlanStatus.GOAL_MET}).status, PlanStatus.GOAL_MET)
+
+    def test_disconnect_detection_requires_stable_confident_frames(self):
+        self.assertEqual(stable_disconnect_match([(True, .99), (True, .99), (True, .99)]).status, PlanStatus.READY)
+        self.assertEqual(stable_disconnect_match([(True, .99), (False, .99), (True, .99)]).status, PlanStatus.WAIT)
+        self.assertEqual(stable_disconnect_match([(True, .5)]).status, PlanStatus.WAIT)
 
     def test_treasure_appraisal_stops_at_goal_budget_or_attempt_cap(self):
         args = dict(enabled=True, observed_multiplier=1.5, target_multiplier=2.0,
