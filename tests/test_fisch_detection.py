@@ -109,6 +109,18 @@ class CalibratedDetectorTests(unittest.TestCase):
         self.assertTrue(result.detected, result.reason)
         self.assertEqual(result.bounds, (57, 43, 89, 67))
 
+    def test_default_coarse_stride_does_not_skip_small_prompt_template(self):
+        frame = Image.new("RGB", (320, 180), "#101010")
+        template = Image.new("RGB", (8, 7), "#e0e0e0")
+        ImageDraw.Draw(template).rectangle((1, 1, 3, 5), fill="#252525")
+        frame.paste(template, (57, 43))
+        result = detect_visual_template(
+            frame, NormalizedRegion(0, 0, 1, 1), template,
+            minimum_confidence=.99,
+        )
+        self.assertTrue(result.detected, result.reason)
+        self.assertEqual(result.bounds, (57, 43, 65, 50))
+
     def test_template_detector_rejects_low_detail_template(self):
         frame = Image.new("RGB", (40, 30), "#101010")
         template = Image.new("RGB", (5, 4), "#ffffff")
