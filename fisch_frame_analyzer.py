@@ -36,7 +36,7 @@ class FischFrameAnalyzer:
     """Analyze one frame using only the active rod's explicit calibration."""
     def __init__(self, calibration: FischCalibration,
                  detectors: FischCalibrationBundle,
-                 templates: FischTemplateStore, *, stride: int = 3):
+                 templates: FischTemplateStore, *, stride: int = 6):
         self.calibration = calibration
         self.detectors = detectors
         self.templates = FischTemplateAnalyzer(calibration, templates, stride=stride)
