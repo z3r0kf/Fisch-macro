@@ -67,10 +67,15 @@ class SafeInputTests(unittest.TestCase):
     def test_click_rejects_invalid_coordinates(self):
         self.controller.arm()
         with self.assertRaises(ValueError):
-            self.controller.click_at(-1, 10)
+            self.controller.click_at(-32769, 10)
         with self.assertRaises(ValueError):
             self.controller.click_at(10.5, 20)
         self.assertEqual(self.backend.events, [])
+
+    def test_click_allows_negative_secondary_monitor_coordinates(self):
+        self.controller.arm()
+        self.controller.click_at(-120, -40)
+        self.assertEqual(self.backend.events, [("click_at", -120, -40)])
 
     def test_click_focus_loss_disarms(self):
         self.controller.arm()
