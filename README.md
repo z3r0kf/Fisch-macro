@@ -3,11 +3,12 @@
 **Zero Client** is an experimental Windows screen-based automation client for Roblox Fisch, branded with a smiling sunglasses-monkey mascot and a purple-to-black visual identity.
 
 ## Current features
-- Seven navigation areas: Dashboard, Automations, Capture, Settings, Statistics, Logs and Rod profiles.
+- Sidebar navigation for Dashboard, Automations, Capture, Settings, Statistics, Logs, Rod Profiles and dedicated pages for Auto Fishing, Aquarium, Totems, Potions, Appraisal, Weather & Session, and Discord & Reports.
 - Right-side settings/account drawer with a slide animation and Escape-to-close.
 - Optional mascot-triggered assistant chat using the OpenAI Responses API and hosted web search.
-- First-run choice to configure an OpenAI API key or skip AI; AI is disabled until configured.
-- API keys are stored through the operating-system credential store via keyring, not in project files or logs.
+- Optional Discord catch alerts and hourly session summaries through a user-configured Discord channel webhook. Webhook URLs are validated, stored securely, and never included in logs; outgoing messages suppress automatic mentions.
+- AI is strictly opt-in and never interrupts first launch; it remains disabled until the user configures it.
+- OpenAI API keys and Discord webhook URLs are stored through Windows Credential Manager via keyring, not in project settings or logs.
 - Auto Fishing is wired to the calibration-gated standard-rod engine. Auto Shake controls prompt clicks, Auto Reel switches between automatic and manual reeling, and Perfect Cast switches between green-zone timing and an earlier standard cast release. Pause All stops the active engine and releases owned inputs.
 - F6 starts/stops automation (monitor + Auto Fishing); F7 is emergency stop, F8 Pause All, F9 Auto Fishing, F10 Auto Reel and F11 Perfect Cast by default. The on-screen monitor button can start monitoring without arming automation.
 - Global hotkeys are suppressed from reaching Fisch. After confirmation, Auto Fishing waits for Roblox foreground focus before arming and stops immediately if focus is lost.
@@ -53,7 +54,7 @@ The rebuild branch now includes an Inno Setup installer definition. On Windows, 
 
 The installer adds a Start Menu shortcut and offers an optional desktop shortcut. It deliberately keeps
 `%USERPROFILE%\\.zero-client` (settings, profiles, captures and logs) when the application is
-upgraded or uninstalled. GitHub Actions is being updated to build and upload both files.
+upgraded or uninstalled. GitHub Actions builds and uploads both files when the Windows validation workflow completes successfully.
 
 The installer is packaging work, not evidence that the desktop redesign or Fisch automation is complete.
 See [the rebuild quality gates](docs/REBUILD-QUALITY-GATES.md) for the criteria that must pass before
@@ -71,7 +72,7 @@ See `CHANGELOG.md`, `docs/ROADMAP.md`, `docs/FISCH-FISHING-MODE.md`, `docs/EXOPA
 ## Accuracy and limitations
 The assistant requires the user's own OpenAI API key. API usage can incur separate charges; a ChatGPT subscription does not include API credits. AI can be skipped without affecting the rest of the client. Web search uses OpenAI's hosted Responses API tool.
 
-Auto Fishing is connected to the guarded standard-rod orchestration engine and can send ordinary mouse/keyboard input after the user completes per-rod calibration and confirms the start prompt. The engine has unit-tested cast, shake, bite, minigame, reel, catch-confirmation, timeout, recovery and emergency-stop paths. However, no real Fisch capture set has been supplied or validated in this repository, so detection accuracy and end-to-end catch reliability are not established. Do not treat a green calibration checklist as proof of accuracy: use the read-only frame test and verify every stage carefully before enabling automation. Auto Shake, Auto Reel and Perfect Cast are live engine settings, not separate engines. The Discord connection, Zero Client account, community URL and support portal are placeholders.
+Auto Fishing is connected to the guarded standard-rod orchestration engine and can send ordinary mouse/keyboard input after the user completes per-rod calibration and confirms the start prompt. The engine has unit-tested cast, shake, bite, minigame, reel, catch-confirmation, timeout, recovery and emergency-stop paths. However, no real Fisch capture set has been supplied or validated in this repository, so detection accuracy and end-to-end catch reliability are not established. Do not treat a green calibration checklist as proof of accuracy: use the read-only frame test and verify every stage carefully before enabling automation. Auto Shake, Auto Reel and Perfect Cast are live engine settings, not separate engines. Discord notifications use a channel webhook, not Discord OAuth or account linking. A Zero Client account system, community URL and support portal are not implemented and remain disabled in the interface.
 
 The mascot is now an original smiling monkey wearing purple sunglasses, drawn in the app's purple/black palette. It is a fresh interpretation of the requested style, not a copy of the unavailable reference image.
 
