@@ -73,7 +73,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         for key, name, detail in (
             ("auto_fishing", "Auto Fishing", "Runs the calibrated standard-rod engine. Equip the selected rod and aim at water first; requires screen monitoring, Roblox foreground focus and complete active-rod calibration."),
             ("auto_reel", "Auto Reel", "When enabled, Auto Fishing controls the reel. When disabled, you can play the reel minigame manually while the client watches for the catch."),
-            ("perfect_cast", "Perfect Cast", "The Auto Fishing loop currently targets the green cast zone automatically; this separate toggle is reserved for future independent cast control."),
+            ("perfect_cast", "Perfect Cast", "When enabled, waits for the indicator inside the green zone. When disabled, it releases slightly before the zone for a normal cast."),
         ):
             card = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=13)
             card.pack(fill="x", pady=(0, 9))
@@ -464,6 +464,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.automation_engine.set_auto_reel_enabled(enabled)
             if hasattr(self, "logger"):
                 self.logger.info("Auto Reel %s", "enabled" if enabled else "disabled (manual reel mode)")
+        if feature == "perfect_cast" and self.automation_engine is not None:
+            self.automation_engine.set_perfect_cast_enabled(enabled)
+            if hasattr(self, "logger"):
+                self.logger.info("Perfect Cast %s", "enabled" if enabled else "disabled (standard cast timing)")
         if feature == "auto_shake" and self.automation_engine is not None:
             self.automation_engine.set_auto_shake_enabled(enabled)
         elif feature == "auto_reel" and self.automation_engine is not None:
@@ -543,13 +547,14 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 screen_origin=(self.region["left"], self.region["top"]),
                 auto_shake_enabled=self.automation_prefs.auto_shake,
                 auto_reel_enabled=self.automation_prefs.auto_reel,
+                perfect_cast_enabled=self.automation_prefs.perfect_cast,
             )
             confirmed = messagebox.askyesno(
                 "Start Auto Fishing?",
                 "Before starting, equip the rod matching the active profile and aim at open water.\n\n"
                 "Zero Client will send mouse/keyboard inputs while Roblox is focused. "
                 "For best coordinate accuracy, use 100% Windows display scaling on the Roblox monitor. "
-                "F6/F7 or Stop Monitor releases owned inputs immediately. F10 toggles automatic reeling.\n\n"
+                "F6/F7 or Stop Monitor releases owned inputs immediately. F10 toggles automatic reeling; F11 toggles Perfect Cast.\n\n"
                 "Start Auto Fishing now?",
                 parent=self.root,
             )
@@ -616,8 +621,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             return
         if self.automation_status_label is not None:
             reel_mode = ("AUTO REEL" if engine.auto_reel_enabled else "MANUAL REEL")
+            cast_mode = ("PERFECT CAST" if engine.perfect_cast_enabled else "STANDARD CAST")
             self.automation_status_label.configure(
-                text=f"RUNNING · {update.state.value} · {reel_mode} · {update.reason}",
+                text=f"RUNNING · {update.state.value} · {reel_mode} · {cast_mode} · {update.reason}",
                 fg="#50d890")
 
     def _save_pause_preference(self):
