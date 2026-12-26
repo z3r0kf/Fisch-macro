@@ -323,6 +323,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         field("ROD / PROFILE NAME", ttk.Entry(right, textvariable=name_var))
         field("SHAKE STEP", ttk.Combobox(right, textvariable=shake_var,
               values=("Required", "Skip"), state="readonly"))
+        tk.Label(right,
+                 text="Fisch Wiki: at 100% effective lure speed, a fish hooks immediately and shake prompts are unnecessary. Choose Skip for that rod/build.",
+                 bg="#0b0a12", fg="#9ba8b8", wraplength=235, justify="left",
+                 font=("Segoe UI", 8)).pack(anchor="w", pady=(5, 0))
         field("MINIGAME TYPE", ttk.Combobox(right, textvariable=game_var,
               values=("Standard", "Custom"), state="readonly"))
         field("CUSTOM MINIGAME NAME", ttk.Entry(right, textvariable=custom_name_var))
