@@ -113,12 +113,14 @@ class CalibrationToolsMixin:
             frame = self.last_frame.copy()
             signals = analyzer.detect(frame)
             checks = (
-                ("Cast", signals.cast.reading is not None, signals.cast.confidence, signals.cast.reason),
+                ("Cast geometry", signals.cast.reading is not None, signals.cast.confidence, signals.cast.reason),
+                ("Cast UI", signals.cast_ui.detected, signals.cast_ui.confidence, signals.cast_ui.reason),
                 ("Shake", signals.shake.detected, signals.shake.confidence, signals.shake.reason),
                 ("Bite", signals.bite.detected, signals.bite.confidence, signals.bite.reason),
                 ("Minigame", signals.minigame.detected, signals.minigame.confidence, signals.minigame.reason),
                 ("Reel geometry", signals.reel.reading is not None, signals.reel.confidence, signals.reel.reason),
                 ("Progress", signals.progress.progress is not None, signals.progress.confidence, signals.progress.reason),
+                ("Progress UI", signals.progress_ui.detected, signals.progress_ui.confidence, signals.progress_ui.reason),
                 ("Catch", signals.catch.detected, signals.catch.confidence, signals.catch.reason),
             )
             lines = [f"Rod: {profile.rod_name}",
