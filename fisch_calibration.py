@@ -202,6 +202,10 @@ class FischCalibrationStore:
         suffix = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:10]
         return self.root / f"{slug}-{suffix}.json"
 
+    def _legacy_path(self, rod_name: str) -> Path:
+        slug = re.sub(r"[^a-z0-9]+", "-", rod_name.casefold()).strip("-") or "rod"
+        return self.root / f"{slug}.json"
+
     def save(self, profile: FischCalibration,
              detectors: FischCalibrationBundle | None = None) -> Path:
         path = self._path(profile.rod_name)
@@ -214,6 +218,15 @@ class FischCalibrationStore:
 
     def load(self, rod_name: str) -> tuple[FischCalibration, FischCalibrationBundle]:
         path = self._path(rod_name)
+        if not path.exists():
+            legacy = self._legacy_path(rod_name)
+            if legacy.exists():
+                old_profile, old_detectors = calibration_from_dict(
+                    json.loads(legacy.read_text(encoding="utf-8")))
+                if old_profile.rod_name.casefold() != rod_name.casefold():
+                    raise ValueError("legacy calibration file rod name does not match request")
+                self.save(old_profile, old_detectors)
+                return old_profile, old_detectors
         profile, detectors = calibration_from_dict(json.loads(path.read_text(encoding="utf-8")))
         if profile.rod_name.casefold() != rod_name.casefold():
             raise ValueError("calibration file rod name does not match requested rod")
