@@ -1,4 +1,4 @@
-name: Validate Python and Windows installer (rebuild)
+name: Validate Python and Windows installer (rebuild path fix)
 on:
   push:
   pull_request:
