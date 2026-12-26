@@ -72,6 +72,8 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(policy.next_delay(), 10)
         self.assertEqual(policy.next_delay(), 20)
         self.assertEqual(policy.next_delay().status, PlanStatus.BLOCKED)
+        malformed = ReconnectBackoff(enabled="yes")
+        self.assertEqual(malformed.next_delay().status, PlanStatus.BLOCKED)
         policy.reset_after_connection()
         self.assertEqual(policy.attempts, 0)
 
