@@ -797,15 +797,24 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self._set_hourly_reports(enabled)
         if self.automation_engine is not None:
             if feature == "auto_shake":
-                if self.automation_runtime is not None:\n                    self.automation_runtime.set_auto_shake_enabled(enabled)\n                else:\n                    self.automation_engine.set_auto_shake_enabled(enabled)
+                if self.automation_runtime is not None:
+                    self.automation_runtime.set_auto_shake_enabled(enabled)
+                else:
+                    self.automation_engine.set_auto_shake_enabled(enabled)
                 if hasattr(self, "logger"):
                     self.logger.info("Auto Shake %s", "enabled" if enabled else "disabled (manual shake)")
             elif feature == "auto_reel":
-                if self.automation_runtime is not None:\n                    self.automation_runtime.set_auto_reel_enabled(enabled)\n                else:\n                    self.automation_engine.set_auto_reel_enabled(enabled)
+                if self.automation_runtime is not None:
+                    self.automation_runtime.set_auto_reel_enabled(enabled)
+                else:
+                    self.automation_engine.set_auto_reel_enabled(enabled)
                 if hasattr(self, "logger"):
                     self.logger.info("Auto Reel %s", "enabled" if enabled else "disabled (manual reel mode)")
             elif feature == "perfect_cast":
-                if self.automation_runtime is not None:\n                    self.automation_runtime.set_perfect_cast_enabled(enabled)\n                else:\n                    self.automation_engine.set_perfect_cast_enabled(enabled)
+                if self.automation_runtime is not None:
+                    self.automation_runtime.set_perfect_cast_enabled(enabled)
+                else:
+                    self.automation_engine.set_perfect_cast_enabled(enabled)
                 if hasattr(self, "logger"):
                     self.logger.info("Perfect Cast %s", "enabled" if enabled else "disabled (standard cast timing)")
         if feature == "auto_fishing":
