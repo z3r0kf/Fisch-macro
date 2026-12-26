@@ -245,6 +245,50 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(states[-1], FishingState.DETECTING_BITE)
         self.assertNotIn(FishingState.SHAKING, states)
 
+    def test_auto_shake_setting_leaves_prompts_for_manual_clicks(self):
+        cast_reading = BarReading(.3, .2, .4, .99)
+        shake = ShakePromptDetection(True, (10, 20, 30, 40), .99, "shake")
+        sequence = [
+            empty_signals(),
+            with_signals(cast=BarDetection(cast_reading, .99, "cast")),
+            with_signals(cast_ui=td(True, (20, 10, 30, 20))),
+            empty_signals(), empty_signals(),
+            with_signals(shake=shake), with_signals(shake=shake),
+        ]
+        engine = self.make_engine(sequence)
+        engine.set_auto_shake_enabled(False)
+        engine.start()
+        states = [engine.process_frame(self.frame).state for _ in sequence]
+        self.assertEqual(states[-1], FishingState.SHAKING)
+        self.assertFalse(any(isinstance(event, tuple) and event[0] == "click_at"
+                             for event in self.backend.events))
+
+    def test_auto_reel_disabled_keeps_reel_minigame_manual(self):
+        cast_reading = BarReading(.3, .2, .4, .99)
+        shake = ShakePromptDetection(True, (10, 20, 30, 40), .99, "shake")
+        bite = td(True, (40, 20, 50, 30))
+        minigame = td(True, (10, 10, 90, 70))
+        reel = ReelDetection(RectangleReading(.2, .3, .6, .7, .99), .99, "reel")
+        progress = ProgressDetection(.10, .99, "progress")
+        sequence = [
+            empty_signals(),
+            with_signals(cast=BarDetection(cast_reading, .99, "cast")),
+            with_signals(cast_ui=td(True, (20, 10, 30, 20))),
+            empty_signals(), empty_signals(),
+            with_signals(shake=shake), with_signals(shake=shake),
+            with_signals(bite=bite), with_signals(bite=bite),
+            with_signals(bite=bite),
+            with_signals(minigame=minigame), with_signals(minigame=minigame),
+            with_signals(reel=reel, progress=progress),
+        ]
+        engine = self.make_engine(sequence)
+        engine.set_auto_reel_enabled(False)
+        engine.start()
+        states = [engine.process_frame(self.frame).state for _ in sequence]
+        self.assertEqual(states[-1], FishingState.REELING)
+        self.assertNotIn("press_left", self.backend.events)
+        self.assertNotIn("press_space", self.backend.events)
+
     def test_cast_timeout_enters_recovery_then_retries(self):
         engine = self.make_engine([empty_signals(), empty_signals(), empty_signals()])
         engine.start()
