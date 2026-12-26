@@ -38,8 +38,8 @@ This report separates code that has been added from features that are genuinely 
 - No real-game calibration or end-to-end Fisch automation test has been possible from repository-only changes. Generic template matching is now coarse-to-fine (pixel-refined locally) rather than an expensive full-screen pixel scan.
 - AI key format is checked before storage; actual validity is determined by the first API request. API use can cost money.
 - Automated tests mock the API and credential store; no real user key or live billable API request has been used.
-- The Windows validation workflow passed compilation, all unit tests and executable build/upload for the core fishing-metrics/watchdog commit. A later run is validating the custom-handler registry additions; only call the latest source CI-verified after that run completes.
-- The UI still needs manual Windows interaction testing at different display scales and window sizes. Per-session fishing metrics now report cast attempts, verified casts, bites, minigames, confirmed catches, recoveries and errors.
+- The input session remains disarmed until the user confirms and returns focus to Roblox; the UI waits up to five seconds, and the engine stops on focus loss even when no key is held. The independent watchdog also disarms after a stalled hold.
+- The UI still needs manual Windows interaction testing at different display scales and window sizes. Per-session fishing metrics now report cast attempts, verified casts, bites, minigames, confirmed catches, recoveries and errors. The latest Windows CI run is still required to verify the consolidated custom-handler registry and persistent catch-stat tests.
 
 ## Next engineering priorities
 1. When available, collect current Fisch captures for cast, shake, bite, reel and catch-confirmation states; the calibration/template tools can now save these locally.
