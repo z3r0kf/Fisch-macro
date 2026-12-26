@@ -5,6 +5,8 @@ This report separates code that has been added from features that are genuinely 
 ## Implemented in the application code
 - The Capture page now includes a local calibration-sample workflow: while monitoring, users can label and save cast-charge, shake-prompt, reel-minigame, catch-result or unknown-state frames with region metadata. Samples are stored under `~/.zero-client/captures/`; no upload or network transfer occurs. Unit tests cover image/metadata persistence and invalid labels/regions.
 - Added `fisch_replay.py`: deterministic, read-only replay of locally labelled frames in capture-time order, with validation for malformed metadata, missing/corrupt images, invalid regions, path traversal and image-size mismatches. Replay issues are reported instead of crashing the whole dataset.
+- Added `fisch_templates.py` and a live-frame crop tool: user-selected cast, shake, bite, reel, progress and catch templates are stored locally per rod; no capture is uploaded.
+- Added reusable coarse-to-fine template matching with pixel refinement, low-detail rejection and duplicate-match ambiguity rejection.
 - The three-line settings drawer exposes persistent automation preferences and a Rod Profiles section with an active-profile selector and profile manager. Rod profiles save the shake requirement and standard/custom minigame type/name locally; custom minigames can have separate profile entries.
 - ExoPanda is not named or branded anywhere in the Zero Client interface; external product research remains confined to internal development documentation.
 - Seven Notebook navigation areas in the requested order: Dashboard, Automations, Capture, Settings, Statistics, Logs, Rod profiles.
