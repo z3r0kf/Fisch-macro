@@ -109,6 +109,7 @@ class SafeInputController:
         with self._lock:
             if not self.focus_check():
                 raise RuntimeError("Roblox must be the foreground window before arming")
+            self._watchdog_tripped = False
             self._armed = True
 
     def _check_ready(self) -> None:
