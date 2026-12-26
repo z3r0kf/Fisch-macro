@@ -621,10 +621,11 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             messagebox.showerror("Auto Fishing stopped safely", reason, parent=self.root)
             return
         if self.automation_status_label is not None:
+            shake_mode = ("AUTO SHAKE" if engine.auto_shake_enabled else "MANUAL SHAKE")
             reel_mode = ("AUTO REEL" if engine.auto_reel_enabled else "MANUAL REEL")
             cast_mode = ("PERFECT CAST" if engine.perfect_cast_enabled else "STANDARD CAST")
             self.automation_status_label.configure(
-                text=f"RUNNING · {update.state.value} · {reel_mode} · {cast_mode} · {update.reason}",
+                text=f"RUNNING · {update.state.value} · {shake_mode} · {reel_mode} · {cast_mode} · {update.reason}",
                 fg="#50d890")
 
     def _save_pause_preference(self):
