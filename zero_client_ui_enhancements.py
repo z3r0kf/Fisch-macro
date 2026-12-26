@@ -72,7 +72,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             variable=self.pause_all_var, command=self._save_pause_preference).pack(anchor="w")
         for key, name, detail in (
             ("auto_fishing", "Auto Fishing", "Runs the calibrated standard-rod engine. Equip the selected rod and aim at water first; requires screen monitoring, Roblox foreground focus and complete active-rod calibration."),
-            ("auto_reel", "Auto Reel", "The full Auto Fishing loop currently reels automatically; this separate toggle is reserved for future standalone reel control."),
+            ("auto_reel", "Auto Reel", "When enabled, Auto Fishing controls the reel. When disabled, you can play the reel minigame manually while the client watches for the catch."),
             ("perfect_cast", "Perfect Cast", "The Auto Fishing loop currently targets the green cast zone automatically; this separate toggle is reserved for future independent cast control."),
         ):
             card = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=13)
@@ -526,13 +526,14 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             engine = FischAutomationEngine(
                 profile, calibration, detectors, self.template_store, inputs,
                 screen_origin=(self.region["left"], self.region["top"]),
+                auto_reel_enabled=self.automation_prefs.auto_reel,
             )
             confirmed = messagebox.askyesno(
                 "Start Auto Fishing?",
                 "Before starting, equip the rod matching the active profile and aim at open water.\n\n"
                 "Zero Client will send mouse/keyboard inputs while Roblox is focused. "
                 "For best coordinate accuracy, use 100% Windows display scaling on the Roblox monitor. "
-                "F6/F7 or Stop Monitor releases owned inputs immediately.\n\n"
+                "F6/F7 or Stop Monitor releases owned inputs immediately. F10 toggles automatic reeling.\n\n"
                 "Start Auto Fishing now?",
                 parent=self.root,
             )
