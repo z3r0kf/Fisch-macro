@@ -426,7 +426,10 @@ class ZeroClient(ZeroClientEnhancements):
     def _set_hotkey(self):
         key = self.hotkey_var.get().strip().upper()
         if not key:
-            messagebox.showerror("Emergency stop", "Enter a key name such as F6 or ESC.")
+            messagebox.showerror("Emergency stop", "Enter a key name such as F7 or ESC.")
+            return
+        if key == "F6":
+            messagebox.showerror("Emergency stop", "F6 is reserved for Start / Stop. Choose another key (F7 is the default).")
             return
         if keyboard is None:
             messagebox.showwarning("Emergency stop", "The keyboard package is unavailable.")
@@ -463,17 +466,21 @@ class ZeroClient(ZeroClientEnhancements):
                 text="Missing " + ", ".join(missing) +
                 " · run: py -m pip install -r requirements.txt")
         elif keyboard is None:
-            self.status.configure(text="Ready · F6 unavailable; use the on-screen STOP button")
+            self.status.configure(text="Ready · global hotkeys unavailable; use the on-screen controls")
 
     def _register_hotkey(self) -> None:
         if keyboard is not None:
             try:
-                self.hotkey = keyboard.add_hotkey(
-                    self.settings.emergency_hotkey, lambda: self.root.after(0, self._stop))
-                self.start_hotkey = keyboard.add_hotkey(
-                    "F6", lambda: self.root.after(0, self._toggle))
-            except Exception:
-                self.status.configure(text="F6 unavailable · use the on-screen STOP button")
+                try:
+                    self.hotkey = keyboard.add_hotkey(
+                        self.settings.emergency_hotkey, lambda: self.root.after(0, self._stop))
+                except Exception:
+                    self.status.configure(text="Emergency hotkey unavailable · use STOP on screen")
+                try:
+                    self.start_hotkey = keyboard.add_hotkey(
+                        "F6", lambda: self.root.after(0, self._toggle))
+                except Exception:
+                    self.status.configure(text="F6 unavailable · use START / STOP on screen")
 
     def _load_config(self) -> None:
         try:
