@@ -83,6 +83,15 @@ class CostProtectionTests(unittest.TestCase):
             self.assertEqual(reset.budgets["auto_aquarium"].currency_spent_session, 0)
             self.assertEqual(reset.budgets["auto_aquarium"].items_used_session, 0)
 
+    def test_store_fails_closed_on_malformed_budget_container_and_types(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "costs.json"
+            store = CostProtectionStore(path)
+            path.write_text(json.dumps({"budgets": []}), encoding="utf-8")
+            self.assertFalse(store.load().budgets["auto_aquarium"].enabled)
+            path.write_text(json.dumps({"budgets": {"auto_aquarium": {"enabled": "true"}}}), encoding="utf-8")
+            self.assertFalse(store.load().budgets["auto_aquarium"].enabled)
+
     def test_store_round_trip_and_corrupt_file_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "costs.json"
