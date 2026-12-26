@@ -1,0 +1,148 @@
+"""Rod-specific screen ROI calibration UI for Zero Client."""
+from __future__ import annotations
+
+from dataclasses import replace
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+from PIL import ImageTk
+
+from fisch_calibration import FischCalibration, FischCalibrationStore, NormalizedRegion
+
+
+class CalibrationToolsMixin:
+    def _build_calibration_tools(self):
+        self.calibration_store = FischCalibrationStore()
+        section = tk.Frame(self.rod_profiles_page, bg="#171321", padx=15, pady=13)
+        section.pack(fill="x", pady=(16, 0))
+        tk.Label(section, text="SCREEN CALIBRATION", bg="#171321", fg="#b58cff",
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        tk.Label(section,
+                 text="Mark each UI area from a live capture. Regions are saved per rod; this does not claim colour detection is calibrated.",
+                 bg="#171321", fg="#9ba8b8", wraplength=700, justify="left",
+                 font=("Segoe UI", 8)).pack(anchor="w", pady=(5, 9))
+        row = tk.Frame(section, bg="#171321")
+        row.pack(fill="x")
+        self.calibration_stage_var = tk.StringVar(value="cast")
+        ttk.Combobox(row, textvariable=self.calibration_stage_var, state="readonly",
+                     values=("cast", "shake", "bite", "reel", "progress", "catch"),
+                     width=14).pack(side="left")
+        ttk.Button(row, text="SELECT REGION FROM LIVE FRAME",
+                   command=self._open_calibration_selector).pack(side="left", padx=(8, 0))
+        ttk.Button(row, text="REFRESH STATUS",
+                   command=self._refresh_calibration_status).pack(side="left", padx=(8, 0))
+        self.calibration_status_label = tk.Label(
+            section, text="", bg="#171321", fg="#f2c66d",
+            font=("Segoe UI", 8), justify="left", anchor="w")
+        self.calibration_status_label.pack(fill="x", pady=(9, 0))
+        self._refresh_calibration_status()
+
+    def _get_or_create_calibration(self):
+        rod = next((p for p in self.rod_profiles
+                    if p.name == self.active_rod_profile_name), None)
+        if rod is None:
+            raise ValueError("Select a saved rod profile first.")
+        try:
+            return self.calibration_store.load(rod.name)[0]
+        except FileNotFoundError:
+            profile = FischCalibration(
+                rod_name=rod.name, shake_required=rod.shake_required,
+                minigame_type=rod.minigame_type, minigame_name=rod.minigame_name)
+            self.calibration_store.save(profile)
+            return profile
+
+    def _refresh_calibration_status(self):
+        if not hasattr(self, "calibration_status_label"):
+            return
+        try:
+            profile = self._get_or_create_calibration()
+            required = ["cast", "bite", "reel", "progress", "catch"]
+            if profile.shake_required:
+                required.append("shake")
+            missing = [name for name in required if getattr(profile.regions, name) is None]
+            if missing:
+                self.calibration_status_label.configure(
+                    text=f"{profile.rod_name}: NOT CALIBRATED · Mark: {', '.join(missing)}",
+                    fg="#f2c66d")
+            else:
+                self.calibration_status_label.configure(
+                    text=f"{profile.rod_name}: REGIONS COMPLETE · Detector thresholds still need validation.",
+                    fg="#50d890")
+        except Exception as exc:
+            self.calibration_status_label.configure(
+                text="Calibration unavailable: " + str(exc), fg="#ff667d")
+
+    def _open_calibration_selector(self):
+        if self.last_frame is None:
+            messagebox.showinfo("Live frame required",
+                "Start screen monitoring, show Fisch, then try again.", parent=self.root)
+            return
+        try:
+            profile = self._get_or_create_calibration()
+        except Exception as exc:
+            messagebox.showerror("Calibration", str(exc), parent=self.root)
+            return
+        frame = self.last_frame.copy().convert("RGB")
+        original_width, original_height = frame.size
+        scale = min(1.0, 920 / original_width, 620 / original_height)
+        shown_width = max(1, int(original_width * scale))
+        shown_height = max(1, int(original_height * scale))
+        window = tk.Toplevel(self.root)
+        window.title("Zero Client · Select calibration region")
+        window.configure(bg="#0b0a12")
+        tk.Label(window,
+            text=f"Drag around the {self.calibration_stage_var.get()} UI area.",
+            bg="#0b0a12", fg="#edf2f7", font=("Segoe UI", 9)).pack(anchor="w", padx=12, pady=10)
+        canvas = tk.Canvas(window, width=shown_width, height=shown_height,
+            bg="#08070d", highlightthickness=1, highlightbackground="#49336a")
+        canvas.pack(padx=12, pady=(0, 8))
+        photo = ImageTk.PhotoImage(frame.resize((shown_width, shown_height)))
+        canvas.create_image(0, 0, image=photo, anchor="nw")
+        canvas.image = photo
+        selection = {"start": None, "end": None, "rect": None}
+
+        def down(event):
+            x, y = max(0, min(shown_width, event.x)), max(0, min(shown_height, event.y))
+            selection["start"] = (x, y)
+            selection["end"] = (x, y)
+            if selection["rect"] is not None:
+                canvas.delete(selection["rect"])
+            selection["rect"] = canvas.create_rectangle(x, y, x + 1, y + 1,
+                outline="#c7a5ff", width=2)
+
+        def move(event):
+            if selection["start"] is None:
+                return
+            x, y = max(0, min(shown_width, event.x)), max(0, min(shown_height, event.y))
+            selection["end"] = (x, y)
+            canvas.coords(selection["rect"], *selection["start"], x, y)
+
+        def save():
+            if selection["start"] is None or selection["end"] is None:
+                messagebox.showwarning("Select a region", "Drag a rectangle first.", parent=window)
+                return
+            x0, y0 = selection["start"]
+            x1, y1 = selection["end"]
+            left, right = sorted((x0, x1))
+            top, bottom = sorted((y0, y1))
+            if right - left < 3 or bottom - top < 3:
+                messagebox.showwarning("Region too small", "Select a larger rectangle.", parent=window)
+                return
+            region = NormalizedRegion(left / shown_width, top / shown_height,
+                (right - left) / shown_width, (bottom - top) / shown_height)
+            stage = self.calibration_stage_var.get()
+            updated = replace(profile, regions=replace(profile.regions, **{stage: region}),
+                              capture_size=(original_width, original_height))
+            self.calibration_store.save(updated)
+            self._refresh_calibration_status()
+            window.destroy()
+
+        canvas.bind("<Button-1>", down)
+        canvas.bind("<B1-Motion>", move)
+        actions = tk.Frame(window, bg="#0b0a12")
+        actions.pack(fill="x", padx=12, pady=(0, 10))
+        ttk.Button(actions, text="SAVE REGION", command=save).pack(side="left")
+        ttk.Button(actions, text="CANCEL", command=window.destroy).pack(side="left", padx=8)
+        window.geometry(f"{min(shown_width + 36, 980)}x{min(shown_height + 105, 760)}")
+        window.transient(self.root)
+        window.grab_set()
