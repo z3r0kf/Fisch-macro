@@ -294,6 +294,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                            command=self._stop).pack(side="left", padx=(8, 0))
                 ttk.Button(actions, text="PAUSE ALL · " + self.keybinds.pause_all,
                            command=self._toggle_pause_from_hotkey).pack(side="left", padx=(8, 0))
+                ttk.Button(actions, text="ROD SETUP WIZARD",
+                           command=self._open_rod_setup_wizard).pack(side="left", padx=(8, 0))
             for key, label, detail, available in entries:
                 card = tk.Frame(page, bg="#171321", padx=17, pady=15)
                 card.pack(fill="x", pady=(0, 10))
