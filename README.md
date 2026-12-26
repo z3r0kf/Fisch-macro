@@ -3,6 +3,13 @@
 **Zero Client** is a Windows desktop screen-monitoring companion for Roblox Fisch, branded with a seated monkey mascot and a purple-to-black visual identity.
 
 ## Current features
+- Seven navigation areas: Dashboard, Automations, Capture, Settings, Statistics, Logs and Rod profiles.
+- Right-side settings/account drawer with a slide animation and Escape-to-close.
+- Optional mascot-triggered assistant chat using the OpenAI Responses API and hosted web search.
+- First-run choice to configure an OpenAI API key or skip AI; AI is disabled until configured.
+- API keys are stored through the operating-system credential store via keyring, not in project files or logs.
+- Saved Auto Fishing / Auto Reel / Perfect Cast preference toggles and Pause All preference, with F8-F11 shortcuts. These are preferences only: no fishing automation engine is connected yet.
+- F6 starts/stops screen monitoring; F7 is the emergency stop by default.
 - Live screen capture preview with selectable monitor and capture region.
 - Pixel-change meter (visual movement indicator, not game-state recognition).
 - Save preview frames as PNG.
@@ -29,7 +36,7 @@
 Double-click build_exe.bat. The output is `dist\\ZeroClient.exe`. GitHub Actions also builds this executable on Windows and uploads it as the `ZeroClient-Windows` workflow artifact when the build passes.
 
 ## Profiles and settings
-Settings and statistics are stored in `%USERPROFILE%\\.zero-client`. Capture profiles are stored in its profiles subfolder. The original capture-region compatibility file remains at `%USERPROFILE%\\.zero-client-fisch.json`.
+Settings and statistics are stored in `%USERPROFILE%\\.zero-client`. Capture profiles are stored in its profiles subfolder. The original capture-region compatibility file remains at `%USERPROFILE%\\.zero-client-fisch.json`. The optional AI key is stored separately in the Windows credential store. The AI setup marker and saved automation preferences are also stored under `.zero-client`.
 
 ## Extensions
 See `extensions/README.md`. Extensions are discovered but not imported or executed at startup. An explicit opt-in loading and permissions interface has not been implemented yet.
@@ -38,6 +45,12 @@ See `extensions/README.md`. Extensions are discovered but not imported or execut
 See `docs/ROADMAP.md` and `docs/FISCH-FISHING-MODE.md`. The game registry is ready to grow, but Fisch is currently the only registered game.
 
 ## Accuracy and limitations
+The assistant requires the user's own OpenAI API key. API usage can incur separate charges; a ChatGPT subscription does not include API credits. AI can be skipped without affecting the rest of the client. Web search uses OpenAI's hosted Responses API tool.
+
+The Auto Fishing, Auto Reel and Perfect Cast controls currently save preferences only. They do not run any game automation. The Discord connection, Zero Client account, community URL and support portal are placeholders.
+
+The current mascot drawing is a temporary mark and does not yet match the user's selected simple smiling sunglasses-monkey reference.
+
 The pixel-change meter measures visual differences between successive frames. It does not identify a fish, detect a shake prompt, interpret the reeling bar, or determine whether a catch succeeded. This is a screen-monitoring client, not a finished fishing automation bot: it does not click, cast, reel, or send gameplay key presses.
 
 Fisch-specific recognition must be built and validated against real captures from the current game UI before it can be described as accurate. No stealth, anti-cheat evasion, or techniques intended to disguise automation are included. Follow Roblox and Fisch rules.
