@@ -1,0 +1,125 @@
+import threading
+import time
+import unittest
+from dataclasses import dataclass
+
+from fisch_fishing_core import FishingState
+from fisch_runtime import FischAutomationRuntime
+from fisch_automation_engine import EngineUpdate, FishingMetrics
+
+
+class FakeInputs:
+    def __init__(self):
+        self.disarmed = False
+
+    def disarm(self):
+        self.disarmed = True
+
+
+class FakeEngine:
+    def __init__(self, *, delay=0.0):
+        self.inputs = FakeInputs()
+        self.state = FishingState.CHECK_READY
+        self.is_running = True
+        self.metrics = FishingMetrics()
+        self.auto_shake_enabled = True
+        self.auto_reel_enabled = True
+        self.perfect_cast_enabled = True
+        self.delay = delay
+        self.frames = []
+        self.stop_called = False
+        self.entered = threading.Event()
+        self.release = threading.Event()
+
+    def process_frame(self, frame):
+        self.entered.set()
+        if self.delay:
+            self.release.wait(self.delay)
+        self.frames.append(frame)
+        self.metrics.casts_started += 1
+        return EngineUpdate(self.state, f"processed {frame}")
+
+    def set_auto_shake_enabled(self, enabled):
+        self.auto_shake_enabled = enabled
+
+    def set_auto_reel_enabled(self, enabled):
+        self.auto_reel_enabled = enabled
+
+    def set_perfect_cast_enabled(self, enabled):
+        self.perfect_cast_enabled = enabled
+
+    def stop(self):
+        self.stop_called = True
+        self.state = FishingState.STOPPED
+        self.is_running = False
+        return EngineUpdate(self.state, "stopped")
+
+
+class FischRuntimeTests(unittest.TestCase):
+    def wait_for_update(self, runtime, timeout=1.0):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            update = runtime.poll_latest()
+            if update is not None:
+                return update
+            time.sleep(0.01)
+        self.fail("runtime did not publish an update")
+
+    def test_worker_processes_frames_and_publishes_immutable_metrics_snapshot(self):
+        engine = FakeEngine()
+        runtime = FischAutomationRuntime(engine)
+        runtime.start()
+        try:
+            self.assertTrue(runtime.submit_frame("frame-a"))
+            snapshot = self.wait_for_update(runtime)
+            self.assertEqual(snapshot.update.reason, "processed frame-a")
+            self.assertEqual(snapshot.metrics.casts_started, 1)
+            self.assertTrue(snapshot.auto_shake_enabled)
+        finally:
+            runtime.stop()
+        self.assertTrue(engine.stop_called)
+        self.assertTrue(engine.inputs.disarmed)
+        self.assertFalse(runtime.running)
+
+    def test_frame_queue_discards_stale_frames_instead_of_backlogging(self):
+        engine = FakeEngine(delay=0.25)
+        runtime = FischAutomationRuntime(engine)
+        runtime.start()
+        try:
+            runtime.submit_frame("first")
+            self.assertTrue(engine.entered.wait(0.5))
+            runtime.submit_frame("stale")
+            runtime.submit_frame("latest")
+            engine.release.set()
+            first = self.wait_for_update(runtime)
+            self.assertEqual(first.update.reason, "processed first")
+            second = self.wait_for_update(runtime)
+            self.assertEqual(second.update.reason, "processed latest")
+            self.assertEqual(engine.frames, ["first", "latest"])
+        finally:
+            runtime.stop()
+
+    def test_preference_updates_are_serialized_through_runtime(self):
+        engine = FakeEngine()
+        runtime = FischAutomationRuntime(engine)
+        runtime.start()
+        try:
+            runtime.set_auto_shake_enabled(False)
+            runtime.set_auto_reel_enabled(False)
+            runtime.set_perfect_cast_enabled(False)
+            self.assertFalse(engine.auto_shake_enabled)
+            self.assertFalse(engine.auto_reel_enabled)
+            self.assertFalse(engine.perfect_cast_enabled)
+        finally:
+            runtime.stop()
+
+    def test_submit_after_stop_is_rejected(self):
+        engine = FakeEngine()
+        runtime = FischAutomationRuntime(engine)
+        runtime.start()
+        runtime.stop()
+        self.assertFalse(runtime.submit_frame("late frame"))
+
+
+if __name__ == "__main__":
+    unittest.main()
