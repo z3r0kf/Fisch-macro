@@ -200,7 +200,7 @@ def detect_visual_template(
     template: Image.Image,
     *,
     minimum_confidence: float = 0.94,
-    stride: int = 3,
+    stride: int = 6,
 ) -> TemplateDetection:
     """Find a same-scale user-supplied UI template with coarse-to-fine matching.
 
@@ -327,7 +327,7 @@ def detect_shake_prompt(
     template: Image.Image,
     *,
     minimum_confidence: float = 0.94,
-    stride: int = 3,
+    stride: int = 6,
 ) -> ShakePromptDetection:
     """Locate a user-supplied shake prompt; no universal UI layout is assumed."""
     result = detect_visual_template(
