@@ -185,6 +185,7 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertLess(states.index(FishingState.REELING), states.index(FishingState.CATCH_CONFIRMATION))
         self.assertEqual(states[-5], FishingState.CHECK_READY)
         self.assertEqual(states[-4], FishingState.CAST_CHARGE)
+        self.assertEqual(engine.metrics.catches_confirmed, 1)
         self.assertEqual(states[-3], FishingState.CAST_VERIFY)
         self.assertEqual(states[-2], FishingState.CAST_VERIFY)
         self.assertEqual(states[-1], FishingState.CAST_VERIFY)
