@@ -21,6 +21,16 @@ class RodCatalogueTests(unittest.TestCase):
         self.assertIs(DEFAULT_ROD_CATALOGUE.get("default rod"),
                       DEFAULT_ROD_CATALOGUE.get("STANDARD ROD"))
 
+    def test_public_custom_rod_catalogue_is_covered_without_false_support(self):
+        expected = ["Pinion's Aria","Lullaby","Noise Form","Stellarwave Melody","Bellona's War Axe","Halibut Harpoon","Dreambreaker","Splitbranch Twig","Darkheart","Verdant Oath","Castbound","Remembrance","Tryhard Rod","Apollo Sunshot","Black Fairy","Xorcist","Record Breaker","D.R.E.D."]
+        report = {item["rod"]: item for item in capability_report()}
+        for name in expected:
+            with self.subTest(rod=name):
+                self.assertIn(name, report)
+                self.assertFalse(report[name]["available"])
+                self.assertEqual(report[name]["status"], "research_only")
+                self.assertEqual(report[name]["handler"], HandlerKind.CUSTOM_UNVERIFIED.value)
+
     def test_unknown_rod_is_not_guessed(self):
         self.assertIsNone(DEFAULT_ROD_CATALOGUE.get("Future Mystery Rod"))
 
