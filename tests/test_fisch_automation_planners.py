@@ -3,7 +3,7 @@ import unittest
 from fisch_automation_planners import (
     AppraisalGoal, AppraisalResult, PlanStatus, PotionRule, ReconnectBackoff,
     TotemRule, aquarium_feed_due, appraisal_reroll_decision, choose_totem,
-    evaluate_appraisal_goal, potion_use_decision, stable_disconnect_match,
+    evaluate_appraisal_goal, potion_use_decision, stable_disconnect_match, known_potion_duration_seconds, potion_refresh_due, aquarium_reward_claim_policy,
     stable_weather_match, treasure_appraisal_decision,
 )
 
@@ -95,6 +95,20 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(stable_weather_match(readings, "Rain").status, PlanStatus.READY)
         self.assertEqual(stable_weather_match([("Rain", .99), ("Rain", .2)], "Rain").status, PlanStatus.WAIT)
 
+
+    def test_potion_duration_catalog_is_fail_closed_for_unknown_variants(self):
+        self.assertEqual(known_potion_duration_seconds("Luck Potion Tier 3"), 3600)
+        self.assertEqual(known_potion_duration_seconds("Glitched Potion"), 600)
+        self.assertIsNone(known_potion_duration_seconds("All Season Potion"))
+        self.assertEqual(potion_refresh_due("Luck Potion Tier 1", remaining_seconds=120).status, PlanStatus.WAIT)
+        self.assertEqual(potion_refresh_due("Luck Potion Tier 1", remaining_seconds=10).status, PlanStatus.READY)
+        self.assertEqual(potion_refresh_due("All Season Potion", remaining_seconds=0).status, PlanStatus.UNKNOWN)
+        self.assertEqual(potion_refresh_due("Luck Potion Tier 1", remaining_seconds=None).status, PlanStatus.UNKNOWN)
+
+    def test_aquarium_rewards_remain_manual(self):
+        self.assertEqual(aquarium_reward_claim_policy(claim_rewards=True, reward_screen_verified=True).status, PlanStatus.BLOCKED)
+        self.assertEqual(aquarium_reward_claim_policy(claim_rewards=False, reward_screen_verified=False).status, PlanStatus.UNKNOWN)
+        self.assertEqual(aquarium_reward_claim_policy(claim_rewards=False, reward_screen_verified=True).status, PlanStatus.WAIT)
 
 if __name__ == "__main__":
     unittest.main()
