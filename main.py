@@ -429,8 +429,13 @@ class ZeroClient(ZeroClientEnhancements):
         if not key:
             messagebox.showerror("Emergency stop", "Enter a key name such as F7 or ESC.")
             return
-        if key == "F6":
-            messagebox.showerror("Emergency stop", "F6 is reserved for Start / Stop. Choose another key (F7 is the default).")
+        reserved = {"F6", self.keybinds.pause_all,
+                    self.keybinds.toggle_auto_fishing,
+                    self.keybinds.toggle_auto_reel,
+                    self.keybinds.toggle_perfect_cast}
+        if key in {value.upper() for value in reserved}:
+            messagebox.showerror("Emergency stop",
+                f"{key} is already reserved for another action. Choose a different key (F7 is the default).")
             return
         if keyboard is None:
             messagebox.showwarning("Emergency stop", "The keyboard package is unavailable.")
@@ -440,6 +445,7 @@ class ZeroClient(ZeroClientEnhancements):
                 keyboard.remove_hotkey(self.hotkey)
             self.hotkey = keyboard.add_hotkey(key, lambda: self.root.after(0, self._stop))
             self.settings_store.update(emergency_hotkey=key)
+            self.settings.emergency_hotkey = key
             self.status.configure(text=f"Emergency stop set to {key}.")
         except Exception as exc:
             messagebox.showerror("Emergency stop", str(exc))
