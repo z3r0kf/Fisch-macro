@@ -1,6 +1,18 @@
 # Zero Client — live Fisch validation checklist
 
-The Windows build and deterministic tests verify the software logic, not live-game accuracy. Complete this checklist before treating Auto Fishing as release-ready.
+## Automated build gate — verified green (2026-12-26)
+
+- [x] Python source compilation passed in GitHub Actions.
+- [x] All 171 unit tests passed.
+- [x] Windows executable build completed successfully.
+- [x] Executable existence/packaging verification passed.
+- [x] Windows build artifact uploaded as `ZeroClient-Windows`.
+
+These checks validate the code paths covered by tests and the packaging pipeline. They do **not** validate live-game image recognition, timing, input behaviour, or successful catches.
+
+## Live-game gate — not yet verified
+
+The Windows build and deterministic tests verify the software logic, not live-game accuracy. Complete the following checklist on the actual Windows PC before treating Auto Fishing as release-ready.
 
 ## Before opening Fisch
 
