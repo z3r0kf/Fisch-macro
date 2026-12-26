@@ -58,6 +58,7 @@ class SafeInputTests(unittest.TestCase):
             self.assertFalse(controller.held_inputs)
             self.assertEqual(backend.events, ["press_left", "release_left"])
             self.assertFalse(controller.armed)
+            self.assertTrue(controller.watchdog_tripped)
         finally:
             controller.close()
 
@@ -84,6 +85,7 @@ class SafeInputTests(unittest.TestCase):
             time.sleep(.08)
             self.assertFalse(controller.held_inputs)
             self.assertEqual(backend.events, ["press_left", "release_left"])
+            self.assertTrue(controller.watchdog_tripped)
         finally:
             controller.close()
 
