@@ -192,6 +192,7 @@ class SafeInputTests(unittest.TestCase):
         self.clock.advance(.21)
         self.controller.tick()
         self.assertEqual(self.backend.events, ["press_left", "release_left"])
+        self.assertTrue(self.controller.watchdog_tripped)
 
     def test_explicit_rearm_resets_watchdog_trip_latch(self):
         self.controller.arm()
@@ -201,6 +202,27 @@ class SafeInputTests(unittest.TestCase):
         self.assertTrue(self.controller.watchdog_tripped)
         self.controller.arm()
         self.assertFalse(self.controller.watchdog_tripped)
+
+    def test_close_retries_transient_release_failures_before_stopping_watchdog(self):
+        class FlakyBackend(FakeBackend):
+            def __init__(self):
+                super().__init__()
+                self.attempts = 0
+            def release_left(self):
+                self.attempts += 1
+                if self.attempts < 3:
+                    raise RuntimeError("temporary release failure")
+                self.events.append("release_left")
+
+        backend = FlakyBackend()
+        controller = SafeInputController(
+            backend, focus_check=lambda: True, max_hold_seconds=.5)
+        controller.arm()
+        controller.hold_left()
+        controller.close()
+        self.assertFalse(controller.held_inputs)
+        self.assertEqual(backend.events[-1], "release_left")
+        self.assertFalse(controller._watchdog_thread.is_alive())
 
     def test_foreground_guard_accepts_only_roblox_player_not_studio(self):
         self.assertTrue(is_roblox_player_process(
