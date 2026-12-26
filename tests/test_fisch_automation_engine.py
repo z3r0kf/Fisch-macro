@@ -371,6 +371,16 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(result.state, FishingState.ERROR)
         self.assertFalse(self.inputs.armed)
 
+    def test_focus_loss_stops_engine_even_when_no_input_is_held(self):
+        engine = self.make_engine([empty_signals()])
+        engine.start()
+        self.inputs.focus_check = lambda: False
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.ERROR)
+        self.assertFalse(self.inputs.held_inputs)
+        self.assertFalse(self.inputs.armed)
+        self.assertIn("foreground focus", result.reason)
+
     def test_emergency_stop_during_reel_releases_the_active_control(self):
         cast = BarReading(.3, .2, .4, .99)
         shake = ShakePromptDetection(True, (10, 20, 30, 40), .99, "shake")
