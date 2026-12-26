@@ -1,0 +1,103 @@
+"""Deterministic replay of locally labelled Fisch screen captures.
+
+Replay is deliberately read-only: it loads saved frames for detector development
+and evaluation, and never sends input or accesses the Roblox process.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterator
+
+from PIL import Image
+
+from zero_client_capture import SAMPLE_LABELS
+
+
+@dataclass(frozen=True)
+class ReplayFrame:
+    image: Image.Image
+    label: str
+    region: dict[str, int]
+    image_path: Path
+    metadata_path: Path
+    captured_at: str
+
+
+@dataclass(frozen=True)
+class ReplayIssue:
+    metadata_path: Path
+    reason: str
+
+
+class CaptureReplay:
+    """Load a stable, timestamp-ordered snapshot of a local capture dataset."""
+
+    def __init__(self, root: Path):
+        self.root = Path(root)
+        self.issues: list[ReplayIssue] = []
+        self._records: list[tuple[Path, dict]] = []
+        self.refresh()
+
+    def refresh(self) -> None:
+        self.issues = []
+        self._records = []
+        if not self.root.exists():
+            return
+        for metadata_path in sorted(self.root.rglob("*.json")):
+            try:
+                metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+                if not isinstance(metadata, dict):
+                    raise ValueError("metadata must be a JSON object")
+                label = metadata.get("label")
+                if label not in SAMPLE_LABELS:
+                    raise ValueError("unsupported or missing sample label")
+                image_name = metadata.get("image")
+                if not isinstance(image_name, str) or not image_name:
+                    raise ValueError("missing image filename")
+                image_path = (metadata_path.parent / image_name).resolve()
+                if not image_path.is_relative_to(self.root.resolve()):
+                    raise ValueError("image path escapes the capture dataset")
+                if not image_path.is_file():
+                    raise ValueError("capture image is missing")
+                region = metadata.get("region")
+                required = ("left", "top", "width", "height")
+                if not isinstance(region, dict) or any(key not in region for key in required):
+                    raise ValueError("capture region is incomplete")
+                normalized_region = {key: int(region[key]) for key in required}
+                if (normalized_region["left"] < 0 or normalized_region["top"] < 0
+                        or normalized_region["width"] <= 0 or normalized_region["height"] <= 0):
+                    raise ValueError("capture region has invalid bounds")
+                self._records.append((metadata_path, metadata))
+            except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+                self.issues.append(ReplayIssue(metadata_path, str(exc)))
+        self._records.sort(key=lambda item: (
+            str(item[1].get("captured_at", "")), str(item[0])
+        ))
+
+    def __len__(self) -> int:
+        return len(self._records)
+
+    def frames(self) -> Iterator[ReplayFrame]:
+        """Yield independent RGB images; callers may safely retain each frame."""
+        for metadata_path, metadata in self._records:
+            image_path = (metadata_path.parent / metadata["image"]).resolve()
+            try:
+                with Image.open(image_path) as source:
+                    image = source.convert("RGB").copy()
+                expected_size = metadata.get("image_size")
+                if expected_size and list(image.size) != list(expected_size):
+                    self.issues.append(ReplayIssue(metadata_path, "image dimensions do not match metadata"))
+                    continue
+                region = metadata["region"]
+                yield ReplayFrame(
+                    image=image,
+                    label=metadata["label"],
+                    region={key: int(region[key]) for key in ("left", "top", "width", "height")},
+                    image_path=image_path,
+                    metadata_path=metadata_path,
+                    captured_at=str(metadata.get("captured_at", "")),
+                )
+            except (OSError, ValueError, TypeError) as exc:
+                self.issues.append(ReplayIssue(metadata_path, f"cannot read image: {exc}"))
