@@ -190,7 +190,7 @@ class ZeroClient(ZeroClientEnhancements):
         self.sidebar_state = tk.Label(sidebar, text="●  IDLE", bg="#100d19",
                                       fg=YELLOW, font=("Segoe UI", 9, "bold"))
         self.sidebar_state.pack(anchor="w", padx=18, pady=(8, 3))
-        tk.Label(sidebar, text="Screen monitoring only\nNo game inputs are sent",
+        tk.Label(sidebar, text="Visible-screen automation only\nRoblox foreground required",
                  bg="#100d19", fg=MUTED, justify="left",
                  font=("Segoe UI", 8)).pack(anchor="w", padx=18, pady=(0, 12))
         ttk.Button(sidebar, text="CHECK FOR UPDATES",
