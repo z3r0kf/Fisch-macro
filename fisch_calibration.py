@@ -74,7 +74,7 @@ class FischCalibration:
             raise ValueError("rod_name must be 1-64 safe printable characters")
         if not isinstance(self.shake_required, bool):
             raise ValueError("shake_required must be a boolean")
-        if self.minigame_type not in {"standard", "custom"}:
+        if not isinstance(self.minigame_type, str) or self.minigame_type not in {"standard", "custom"}:
             raise ValueError("minigame_type must be standard or custom")
         if not isinstance(self.minigame_name, str):
             raise ValueError("minigame_name must be a string")
