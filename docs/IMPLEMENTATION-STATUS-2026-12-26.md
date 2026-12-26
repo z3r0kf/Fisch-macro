@@ -30,9 +30,9 @@ This report separates code that has been added from features that are genuinely 
 - The UI still needs manual Windows interaction testing at different display scales and window sizes.
 
 ## Next engineering priorities
-1. Get a green Windows CI build and fix any failures.
-2. Finish configurable keybind editing and collision validation.
-3. Replace the mascot with the exact user-approved reference artwork.
-4. Build labelled capture/replay fixtures and visual calibration for Fisch cast and reel UI.
-5. Connect the validated vision/controller pipeline to safe, cancellable input handling; do not enable any automation until it is tested in-game.
-6. Polish the shell, responsive layout, clickable source links, and accessibility.
+1. Collect current Fisch screenshots for cast, shake, reel, and catch-confirmation states; create labelled fixtures from them.
+2. Calibrate and evaluate the HSV segmentation against those fixtures, then add shape/temporal validation and false-positive tests.
+3. Build a replay viewer and capture annotation workflow so every detector change can be regression-tested.
+4. Connect only validated detections to a transparent, cancellable OS-level input adapter with guaranteed release on stop, focus loss, exceptions, and shutdown.
+5. Implement catch confirmation and recovery before enabling continuous fishing.
+6. Replace the temporary mascot only when the exact user-approved sunglasses-monkey reference is available; finish manual UI/accessibility testing.
