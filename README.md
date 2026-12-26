@@ -16,7 +16,7 @@
 - Start/stop monitoring and configurable global emergency-stop hotkey.
 - Named capture profiles: save and reload monitor/X/Y/width/height settings.
 - Theme selector: Midnight Purple, Deep Ocean, Forest and Mono.
-- Persistent statistics: sessions, total monitor time and captured frames.
+- Persistent monitoring statistics plus live/current-session fishing metrics: casts, verified casts, bites, minigames, confirmed catches, recoveries and errors.
 - Rotating diagnostic log with an **OPEN LOG** shortcut.
 - Local extension discovery (extensions are not executed automatically).
 - Versioned per-rod calibration profile storage with normalized screen regions and confidence thresholds.
