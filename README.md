@@ -27,7 +27,7 @@
 - Reusable coarse-to-fine template matching for user-provided visual samples, including shake prompts, with same-location temporal stability gates for bite/catch signals.
 - Combined per-frame Fisch analyzer for calibrated cast, shake, bite, minigame, reel, progress and catch signals; stale capture dimensions disable all detections.
 - Explicit custom minigame registry: unsupported custom rods fail closed instead of silently using the standard reel handler.
-- Calibration-gated standard-rod automation engine with timeouts, bounded recovery, state history and emergency-stop cleanup (engine foundation; not yet wired to the main Auto Fishing toggle).
+- Calibration-gated standard-rod automation engine wired to the Auto Fishing toggle, with timeouts, bounded recovery, state history, foreground checks and emergency-stop cleanup. Real-game calibration and end-to-end testing are still required.
 - Game registry foundation, currently with Fisch registered.
 - GitHub latest-release checker; it only reports release metadata and never silently installs updates.
 - Windows launch and executable-build scripts.
