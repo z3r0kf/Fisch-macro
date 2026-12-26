@@ -92,6 +92,8 @@ class ZeroClient(ZeroClientEnhancements):
                         insertcolor=TEXT, padding=7)
         style.configure("TLabel", background=BG, foreground=TEXT,
                         font=("Segoe UI", 9))
+        # Navigation is driven by the left rail; hide the duplicate notebook tab strip.
+        style.layout("Zero.TNotebook", [("Notebook.client", {"sticky": "nswe"})])
 
     def _monkey_mark(self, parent: tk.Widget, size: int = 76) -> tk.Canvas:
         """Draw Zero's cheerful sunglasses monkey in the black/purple brand palette."""
@@ -170,7 +172,7 @@ class ZeroClient(ZeroClientEnhancements):
                       foreground=MUTED, borderwidth=0)
         nav.map("Nav.TButton", background=[("active", "#282035")],
                 foreground=[("active", TEXT)])
-        self.pages = ttk.Notebook(content, style="TNotebook")
+        self.pages = ttk.Notebook(content, style="Zero.TNotebook")
         self.dashboard_page = tk.Frame(self.pages, bg=BG)
         self.capture_page = tk.Frame(self.pages, bg=BG)
         self.settings_page = tk.Frame(self.pages, bg=BG)
