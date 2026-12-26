@@ -21,13 +21,13 @@ This report separates code that has been added from features that are genuinely 
 - F6 toggles the screen monitor; F7 is the emergency stop default. Legacy saved F6 emergency bindings migrate to F7.
 - F8-F11 toggle and persist Pause All / Auto Fishing / Auto Reel / Perfect Cast preference states.
 - Automation toggles are explicitly labelled preference-only because no game automation engine is connected.
-- Windows executable build scripts now collect keyring resources.
+- Windows executable build scripts now collect keyring and pynput resources.
 
 - Shake-required profiles cannot skip the shake state; no-shake profiles cannot enter it. Bite detection and minigame waiting remain ordered after that profile-specific branch. Unit tests cover both paths.
 
-- Shake-required profiles cannot skip the shake state; no-shake profiles cannot enter it. Bite detection and minigame waiting remain ordered after that profile-specific branch. Unit tests cover both paths.
+## Still incomplete / not verified
 
-## Still incomplete / not verified\n\n- Live fishing is not complete. Cast/reel control primitives and safe input are separately tested, but there is no live detection-to-state-to-input loop.
+- Live fishing is not complete. Cast/reel control primitives and safe input are separately tested, but there is no live detection-to-state-to-input loop.
 - The app now draws an original smiling monkey wearing purple sunglasses in the black/purple palette. It is a fresh approximation of the user's requested mascot style; exact visual matching to the original reference still needs the reference image.
 - The main app still uses a left navigation rail and notebook tabs; it is not yet a fully custom polished navigation shell.
 - Keybinds are editable and collision-checked. The F8-F11 automation shortcuts only change saved preference states; they do not control Fisch until an automation engine exists.
