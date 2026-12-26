@@ -350,15 +350,19 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                    command=self._save_keybinds).pack(fill="x", pady=(8, 14))
         tk.Label(self.drawer, text="ACCOUNT", bg="#171321", fg="#b58cff",
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(20, 8))
-        for label, callback in (
-            ("AI ASSISTANT SETUP", self._configure_ai),
-            ("DISCORD CONNECTION", lambda: messagebox.showinfo("Discord", "Discord connection is not implemented yet.")),
-            ("ACCOUNT INFORMATION", lambda: messagebox.showinfo("Account", "A Zero Client account system is not implemented.")),
-            ("CHECK FOR UPDATES", self._check_updates),
-            ("COMMUNITY SERVER", lambda: messagebox.showinfo("Community", "The official community link has not been configured yet.")),
-            ("SUPPORT", lambda: messagebox.showinfo("Support", "Support details will be published with the first public release.")),
-        ):
-            ttk.Button(self.drawer, text=label, command=callback).pack(fill="x", pady=3)
+        account_actions = (
+            ("AI ASSISTANT SETUP", self._configure_ai, True),
+            ("DISCORD CONNECTION · NOT AVAILABLE", None, False),
+            ("ACCOUNT INFORMATION · NOT AVAILABLE", None, False),
+            ("CHECK FOR UPDATES", self._check_updates, True),
+            ("COMMUNITY SERVER · NOT CONFIGURED", None, False),
+            ("SUPPORT · NOT CONFIGURED", None, False),
+        )
+        for label, callback, available in account_actions:
+            control = ttk.Button(self.drawer, text=label, command=callback)
+            if not available:
+                control.configure(state="disabled")
+            control.pack(fill="x", pady=3)
 
         self.menu_button = tk.Button(self.root, text="☰", command=self._toggle_drawer,
             bg="#282035", fg="#edf2f7", activebackground="#49336a",
