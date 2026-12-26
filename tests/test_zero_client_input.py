@@ -1,7 +1,7 @@
 import time
 import unittest
 
-from zero_client_input import SafeInputController
+from zero_client_input import SafeInputController, is_roblox_player_process
 
 
 class FakeBackend:
@@ -201,6 +201,15 @@ class SafeInputTests(unittest.TestCase):
         self.assertTrue(self.controller.watchdog_tripped)
         self.controller.arm()
         self.assertFalse(self.controller.watchdog_tripped)
+
+    def test_foreground_guard_accepts_only_roblox_player_not_studio(self):
+        self.assertTrue(is_roblox_player_process(
+            r"C:\\Users\\Player\\AppData\\Local\\Roblox\\Versions\\version\\RobloxPlayerBeta.exe"))
+        self.assertTrue(is_roblox_player_process("RobloxPlayer.exe"))
+        self.assertFalse(is_roblox_player_process("RobloxStudioBeta.exe"))
+        self.assertFalse(is_roblox_player_process("RobloxPlayerLauncher.exe"))
+        self.assertFalse(is_roblox_player_process("not-roblox.exe"))
+        self.assertFalse(is_roblox_player_process(""))
 
     def test_close_always_disarms(self):
         self.controller.arm()
