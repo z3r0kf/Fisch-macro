@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 import tempfile
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from fisch_automation_engine import FischAutomationEngine, FishingTimeouts
 from fisch_calibration import (
@@ -103,7 +103,9 @@ class AutomationEngineTests(unittest.TestCase):
             cast_target=hsv, cast_indicator=hsv,
             reel_rectangle=hsv, reel_target=hsv, progress_fill=hsv)
         for stage in ("cast", "shake", "bite", "reel", "progress", "catch"):
-            self.store.save("Test Rod", stage, Image.new("RGB", (8, 8), "#ffffff"))
+            template = Image.new("RGB", (8, 8), "#e0e0e0")
+            ImageDraw.Draw(template).rectangle((1, 1, 3, 6), fill="#252525")
+            self.store.save("Test Rod", stage, template)
         self.frame = Image.new("RGB", (100, 80), "#101010")
 
     def tearDown(self):
@@ -175,7 +177,9 @@ class AutomationEngineTests(unittest.TestCase):
                 catch=NormalizedRegion(0, 0, 1, 1),
             ), capture_size=(100, 80))
         for stage in ("cast", "bite", "reel", "progress", "catch"):
-            self.store.save("Test Rod", stage, Image.new("RGB", (8, 8), "#ffffff"))
+            template = Image.new("RGB", (8, 8), "#e0e0e0")
+            ImageDraw.Draw(template).rectangle((1, 1, 3, 6), fill="#252525")
+            self.store.save("Test Rod", stage, template)
         sequence = [
             empty_signals(),
             with_signals(cast=BarDetection(BarReading(.3, .2, .4, .99), .99, "cast")),
@@ -244,6 +248,11 @@ class AutomationEngineTests(unittest.TestCase):
         profile = RodProfile("Test Rod", minigame_type="custom", minigame_name="Wave")
         with self.assertRaises(ValueError):
             self.make_engine([], profile=profile)
+
+    def test_engine_refuses_low_detail_templates_before_arming(self):
+        self.store.save("Test Rod", "shake", Image.new("RGB", (8, 8), "#ffffff"))
+        with self.assertRaisesRegex(ValueError, "too little visual detail"):
+            self.make_engine([])
 
     def test_engine_refuses_incomplete_calibration(self):
         empty_store = FischTemplateStore(Path(self.temp.name) / "empty")
