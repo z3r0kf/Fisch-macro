@@ -7,7 +7,7 @@ This report separates code that has been added from features that are genuinely 
 - Added `fisch_replay.py`: deterministic, read-only replay of locally labelled frames in capture-time order, with validation for malformed metadata, missing/corrupt images, invalid regions, path traversal and image-size mismatches. Replay issues are reported instead of crashing the whole dataset.
 - Added `fisch_color_calibration.py`: median-based HSV sampling with hue wraparound handling and special treatment for low-saturation white/grey UI elements.
 - Added `fisch_templates.py` and a live-frame crop tool: user-selected cast, shake, bite, reel, progress and catch templates are stored locally per rod; no capture is uploaded. `fisch_template_analyzer.py` connects those templates to the saved per-rod search regions and fails closed if capture dimensions change. `fisch_frame_analyzer.py` combines template and HSV detections, and the Rod Profiles page has a read-only TEST CURRENT FRAME report.
-- Added reusable coarse-to-fine template matching with pixel refinement, low-detail rejection and duplicate-match ambiguity rejection. `fisch_minigames.py` provides an explicit standard/custom handler registry; unsupported custom profiles cannot silently use the standard handler. The standard reel controller respects the 1.2-second minigame startup lock and only accepts the early 20% progress unlock from a confidence-qualified progress reading.
+- Added vectorized coarse-to-fine template matching with adaptive stride for small prompts, pixel refinement, in-memory template caching, low-detail rejection and duplicate-match ambiguity rejection. Frame analysis scans only the signals needed by the current fishing state. `fisch_minigames.py` provides an explicit standard/custom handler registry; unsupported custom profiles cannot silently use the standard handler. The standard reel controller respects the 1.2-second minigame startup lock and only accepts the early 20% progress unlock from a confidence-qualified progress reading.
 - The three-line settings drawer exposes persistent automation preferences and a Rod Profiles section with an active-profile selector and profile manager. Rod profiles save the shake requirement and standard/custom minigame type/name locally; custom minigames can have separate profile entries.
 - ExoPanda is not named or branded anywhere in the Zero Client interface; external product research remains confined to internal development documentation.
 - Seven Notebook navigation areas in the requested order: Dashboard, Automations, Capture, Settings, Statistics, Logs, Rod profiles.
@@ -19,10 +19,10 @@ This report separates code that has been added from features that are genuinely 
 - Web citation URLs are extracted, shown with answers and clickable in the chat.
 - API keys are stored via Windows Credential Manager through keyring, not in project settings or logs; the app refuses insecure/non-Windows keyring backends.
 - AI can be disabled and a saved key removed.
-- F6 toggles the screen monitor; F7 is the emergency stop default. Legacy saved F6 emergency bindings migrate to F7.
+- F6 is the master Start/Stop automation hotkey: it starts the monitor and then Auto Fishing, or stops both. The on-screen monitor button can still start monitoring alone; F7 is the emergency stop default. Legacy saved F6 emergency bindings migrate to F7.
 - F8-F11 toggle Pause All / Auto Fishing / Auto Reel / Perfect Cast. Auto Fishing now starts/stops the calibrated engine; Pause All stops it and releases inputs. Auto Reel and Perfect Cast remain separate saved preferences.
 - Auto Fishing is a calibration-gated live engine toggle. Auto Reel and Perfect Cast are clearly labelled as separate preferences, not independent engines.
-- Windows executable build scripts now collect keyring and pynput resources.
+- Windows executable build scripts now collect keyring, pynput and NumPy resources.
 
 - Shake-required profiles cannot skip the shake state; no-shake profiles cannot enter it. Bite detection and minigame waiting remain ordered after that profile-specific branch. Unit tests cover both paths.
 
