@@ -13,6 +13,8 @@ from zero_client_core import THEMES
 from zero_client_features import AutomationPreferences, FeatureSettingsStore, Keybinds
 from rod_profiles import RodProfile, RodProfileStore
 from zero_client_calibration_ui import CalibrationToolsMixin
+from fisch_automation_engine import FischAutomationEngine
+from zero_client_input import SafeInputController, PynputBackend, roblox_is_foreground
 
 
 class ZeroClientEnhancements(CalibrationToolsMixin):
@@ -37,6 +39,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.settings.emergency_hotkey = self.keybinds.emergency_stop
         self.settings_store.update(emergency_hotkey=self.keybinds.emergency_stop)
         self.automation_vars = {}
+        self.automation_engine = None
+        self.automation_inputs = None
+        self.automation_status_label = None
         self._assistant_windows = []
         self._drawer_animation_id = None
         self.ai_setup_marker = Path.home() / ".zero-client" / "ai_setup_seen"
@@ -61,9 +66,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         ttk.Checkbutton(pause_row, text="PAUSE ALL (preference only — no game inputs are connected)",
             variable=self.pause_all_var, command=self._save_pause_preference).pack(anchor="w")
         for key, name, detail in (
-            ("auto_fishing", "Auto Fishing", "Not implemented: live fishing-state detection and input control."),
-            ("auto_reel", "Auto Reel", "Not implemented: reel-bar recognition and calibrated input control."),
-            ("perfect_cast", "Perfect Cast", "Not implemented: cast timing recognition and release control."),
+            ("auto_fishing", "Auto Fishing", "Runs the calibrated standard-rod engine. Requires screen monitoring, Roblox foreground focus and complete active-rod calibration."),
+            ("auto_reel", "Auto Reel", "The Auto Fishing engine currently handles reeling as part of its full catch loop; this separate toggle remains a saved preference."),
+            ("perfect_cast", "Perfect Cast", "The standard engine currently aims for the green cast zone automatically; this separate toggle remains a saved preference."),
         ):
             card = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=13)
             card.pack(fill="x", pady=(0, 9))
@@ -75,9 +80,21 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 command=lambda feature=key: self._save_automation_preference(feature)).pack(anchor="w")
             tk.Label(card, text=detail, bg="#171321", fg="#9ba8b8",
                      font=("Segoe UI", 9), wraplength=650, justify="left").pack(anchor="w", pady=(5, 0))
-            tk.Label(card, text="SAVED PREFERENCE ONLY · ENGINE NOT IMPLEMENTED",
-                     bg="#171321", fg="#f2c66d",
+            status_text = ("CALIBRATION-GATED LIVE ENGINE" if key == "auto_fishing"
+                           else "SAVED PREFERENCE · NOT A SEPARATE ENGINE")
+            tk.Label(card, text=status_text,
+                     bg="#171321", fg="#50d890" if key == "auto_fishing" else "#f2c66d",
                      font=("Segoe UI", 8, "bold")).pack(anchor="e")
+
+        automation_status = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=12)
+        automation_status.pack(fill="x", pady=(6, 0))
+        tk.Label(automation_status, text="LIVE ENGINE STATUS", bg="#171321",
+                 fg="#b58cff", font=("Segoe UI", 8, "bold")).pack(anchor="w")
+        self.automation_status_label = tk.Label(
+            automation_status, text="STOPPED · Complete calibration before starting.",
+            bg="#171321", fg="#9ba8b8", font=("Segoe UI", 9),
+            justify="left", wraplength=650)
+        self.automation_status_label.pack(anchor="w", pady=(5, 0))
 
         self._page_heading(self.statistics_page, "Statistics",
             "Saved session totals from the current screen-monitoring engine.")
@@ -411,12 +428,101 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         messagebox.showinfo("Keybinds", "All six keybinds were saved. Conflicts were checked.")
 
     def _save_automation_preference(self, feature):
-        self.automation_prefs.set_enabled(feature, self.automation_vars[feature].get())
+        enabled = self.automation_vars[feature].get()
+        self.automation_prefs.set_enabled(feature, enabled)
         self.feature_store.save(self.automation_prefs, self.keybinds)
+        if feature == "auto_fishing":
+            if enabled:
+                try:
+                    self._start_fisch_automation()
+                except Exception as exc:
+                    self.automation_vars[feature].set(False)
+                    self.automation_prefs.set_enabled(feature, False)
+                    self.feature_store.save(self.automation_prefs, self.keybinds)
+                    if self.automation_status_label is not None:
+                        self.automation_status_label.configure(
+                            text="STOPPED · " + str(exc), fg="#ff667d")
+                    messagebox.showerror("Auto Fishing could not start", str(exc), parent=self.root)
+            else:
+                self._stop_fisch_automation(persist=False)
+
+    def _start_fisch_automation(self):
+        if self.automation_engine is not None:
+            return
+        if not self.running or self.last_frame is None or self.region is None:
+            raise RuntimeError("Start the screen monitor first (F6) and wait for a live frame.")
+        profile = next(
+            (item for item in self.rod_profiles
+             if item.name == self.active_rod_profile_name), None)
+        if profile is None:
+            raise RuntimeError("The selected rod profile no longer exists.")
+        calibration = self._get_or_create_calibration()
+        calibration, detectors = self.calibration_store.load(profile.name)
+        inputs = SafeInputController(
+            PynputBackend(), focus_check=roblox_is_foreground)
+        try:
+            engine = FischAutomationEngine(
+                profile, calibration, detectors, self.template_store, inputs,
+                screen_origin=(self.region["left"], self.region["top"]),
+            )
+            engine.start()
+        except Exception:
+            inputs.close()
+            raise
+        self.automation_inputs = inputs
+        self.automation_engine = engine
+        if self.automation_status_label is not None:
+            self.automation_status_label.configure(
+                text="RUNNING · CHECK_READY · visible-screen automation armed.",
+                fg="#50d890")
+
+    def _stop_fisch_automation(self, *, persist=True):
+        engine, inputs = self.automation_engine, self.automation_inputs
+        self.automation_engine = None
+        self.automation_inputs = None
+        if engine is not None:
+            try:
+                engine.stop()
+            except Exception:
+                pass
+        if inputs is not None:
+            try:
+                inputs.close()
+            except Exception:
+                pass
+        if persist and hasattr(self, "automation_vars"):
+            variable = self.automation_vars.get("auto_fishing")
+            if variable is not None:
+                variable.set(False)
+            self.automation_prefs.set_enabled("auto_fishing", False)
+            self.feature_store.save(self.automation_prefs, self.keybinds)
+        if self.automation_status_label is not None:
+            self.automation_status_label.configure(
+                text="STOPPED · All owned game inputs released.", fg="#9ba8b8")
+
+    def _process_fisch_automation_frame(self, frame):
+        engine = self.automation_engine
+        if engine is None:
+            return
+        update = engine.process_frame(frame)
+        if update.state.value == "ERROR":
+            reason = update.reason
+            self._stop_fisch_automation(persist=True)
+            if self.automation_status_label is not None:
+                self.automation_status_label.configure(
+                    text="STOPPED · " + reason, fg="#ff667d")
+            messagebox.showerror("Auto Fishing stopped safely", reason, parent=self.root)
+            return
+        if self.automation_status_label is not None:
+            self.automation_status_label.configure(
+                text=f"RUNNING · {update.state.value} · {update.reason}",
+                fg="#50d890")
 
     def _save_pause_preference(self):
         self.automation_prefs.set_pause_all(self.pause_all_var.get())
         self.feature_store.save(self.automation_prefs, self.keybinds)
+        if self.pause_all_var.get() and self.automation_engine is not None:
+            self._stop_fisch_automation(persist=True)
 
     def _toggle_automation_from_hotkey(self, feature):
         variable = self.automation_vars.get(feature)
