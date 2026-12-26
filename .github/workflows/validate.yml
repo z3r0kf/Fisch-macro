@@ -1,4 +1,4 @@
-name: Validate Python and Windows installer (rebuild path fix)
+name: Validate Python and Windows installer (rebuild final)
 on:
   push:
   pull_request:
@@ -6,7 +6,7 @@ on:
 
 concurrency:
   group: validate-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   checks:
