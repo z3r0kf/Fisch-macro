@@ -7,7 +7,7 @@ from typing import Literal
 from fisch_fishing_core import (
     BarReading, RectangleController, RectangleReading, choose_cast_release,
 )
-from fisch_detection import PromptStabilityGate, ShakePromptDetection
+from fisch_detection import ShakePromptDetection
 from zero_client_input import SafeInputController
 
 
@@ -99,18 +99,26 @@ class ReelController:
 
 
 class ShakePromptController:
-    """Click each confidently stable shake prompt once, using its detected bounds."""
+    """Click each stable, distinct shake prompt once using its detected bounds."""
     def __init__(self, inputs: SafeInputController, *, stable_frames: int = 2):
+        if not 1 <= stable_frames <= 30:
+            raise ValueError("stable_frames must be between 1 and 30")
         self.inputs = inputs
-        self.gate = PromptStabilityGate(stable_frames)
+        self.stable_frames = stable_frames
+        self._candidate_bounds: tuple[int, int, int, int] | None = None
+        self._candidate_frames = 0
         self._last_clicked_bounds: tuple[int, int, int, int] | None = None
 
     def update(self, detection: ShakePromptDetection) -> bool:
         if not detection.detected or detection.bounds is None:
-            self.gate.reset()
-            self._last_clicked_bounds = None
+            self.reset(clear_last=True)
             return False
-        if not self.gate.update(detection):
+        if detection.bounds != self._candidate_bounds:
+            self._candidate_bounds = detection.bounds
+            self._candidate_frames = 1
+        else:
+            self._candidate_frames += 1
+        if self._candidate_frames < self.stable_frames:
             return False
         if detection.bounds == self._last_clicked_bounds:
             return False
@@ -121,6 +129,8 @@ class ShakePromptController:
         self._last_clicked_bounds = detection.bounds
         return True
 
-    def reset(self) -> None:
-        self.gate.reset()
-        self._last_clicked_bounds = None
+    def reset(self, *, clear_last: bool = True) -> None:
+        self._candidate_bounds = None
+        self._candidate_frames = 0
+        if clear_last:
+            self._last_clicked_bounds = None
