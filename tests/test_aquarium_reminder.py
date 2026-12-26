@@ -3,6 +3,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from zero_client_ui_enhancements import ZeroClientEnhancements
+from fisch_automation_engine import EngineUpdate, FishingMetrics
+from fisch_fishing_core import FishingState
 
 
 class FakeRoot:
@@ -38,6 +40,8 @@ class AquariumReminderTests(unittest.TestCase):
         client.root = FakeRoot()
         client.automation_prefs = SimpleNamespace(aquarium_reminder=enabled)
         client.automation_engine = engine
+        client.automation_runtime = None
+        client.automation_inputs = None
         client.aquarium_reminder_status = FakeStatus()
         client.automation_status_label = FakeStatus()
         client._aquarium_reminder_after_id = None
@@ -61,11 +65,26 @@ class AquariumReminderTests(unittest.TestCase):
 
     def test_engine_arming_waits_for_roblox_foreground_focus(self):
         client = self.make_client(engine=None)
+        class FakeInputs:
+            def disarm(self): pass
+
         class FakeEngine:
             profile = SimpleNamespace(name="Standard")
-            state = "CHECK_READY"
+            state = FishingState.CHECK_READY
+            is_running = False
+            metrics = FishingMetrics()
+            auto_shake_enabled = True
+            auto_reel_enabled = True
+            perfect_cast_enabled = True
+            inputs = FakeInputs()
             def __init__(self): self.started = False
-            def start(self): self.started = True
+            def start(self):
+                self.started = True
+                self.is_running = True
+            def stop(self):
+                self.state = FishingState.STOPPED
+                self.is_running = False
+                return EngineUpdate(self.state, "stopped")
         engine = FakeEngine()
         inputs = object()
         client.automation_engine = engine
@@ -79,6 +98,8 @@ class AquariumReminderTests(unittest.TestCase):
         with patch("zero_client_ui_enhancements.roblox_is_foreground", return_value=True):
             client._arm_fisch_engine_after_focus(engine, inputs, 1)
         self.assertTrue(engine.started)
+        self.assertIsNotNone(client.automation_runtime)
+        client.automation_runtime.stop()
 
     def test_toggle_cancels_previous_timer_and_updates_status(self):
         client = self.make_client()
