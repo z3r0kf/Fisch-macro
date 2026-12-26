@@ -70,6 +70,33 @@ class FeaturePreferenceTests(unittest.TestCase):
             self.assertEqual(keys.emergency_stop, "F7")
 
 
+class FishingStatsTests(unittest.TestCase):
+    def test_confirmed_catches_persist_across_sessions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder)
+            stats_file = app / "stats.json"
+            with patch.object(core, "APP_DIR", app), patch.object(core, "STATS_FILE", stats_file):
+                stats = core.SessionStats()
+                stats.start()
+                stats.add_catch()
+                stats.add_catch()
+                stats.stop()
+                reloaded = core.SessionStats()
+                self.assertEqual(reloaded.data["fish_catches"], 2)
+                self.assertEqual(reloaded.session_catches, 0)
+                self.assertIn("Fish catches: 2", reloaded.summary())
+
+    def test_legacy_stats_file_gets_safe_zero_catch_default(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder)
+            stats_file = app / "stats.json"
+            stats_file.write_text(json.dumps({"sessions": 3, "frames": 10}),
+                                  encoding="utf-8")
+            with patch.object(core, "APP_DIR", app), patch.object(core, "STATS_FILE", stats_file):
+                stats = core.SessionStats()
+                self.assertEqual(stats.data["fish_catches"], 0)
+
+
 class WinVaultKeyring:
     __module__ = "keyring.backends.Windows"
     priority = 1
