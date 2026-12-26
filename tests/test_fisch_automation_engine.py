@@ -241,6 +241,7 @@ class AutomationEngineTests(unittest.TestCase):
         sequence = [
             empty_signals(),
             with_signals(cast=BarDetection(cast, .99, "cast")),
+            with_signals(cast_ui=td(True, (20, 10, 30, 20))),
             empty_signals(), empty_signals(),
             with_signals(shake=shake), with_signals(shake=shake),
             with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
