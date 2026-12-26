@@ -314,9 +314,10 @@ class ZeroClient(ZeroClientEnhancements):
             text="Ready · visual monitoring only · no game inputs",
             bg="#100d19", fg=MUTED, font=("Segoe UI", 8))
         self.status.pack(side="left")
-        tk.Label(footer, text=f"{self.settings.emergency_hotkey}  EMERGENCY STOP",
+        self.emergency_footer = tk.Label(footer, text=f"{self.settings.emergency_hotkey}  EMERGENCY STOP",
                  bg="#100d19", fg=PURPLE,
-                 font=("Segoe UI", 8, "bold")).pack(side="right")
+                 font=("Segoe UI", 8, "bold"))
+        self.emergency_footer.pack(side="right")
 
     def _page_heading(self, parent, title, subtitle):
         frame = tk.Frame(parent, bg=BG)
@@ -452,6 +453,10 @@ class ZeroClient(ZeroClientEnhancements):
             self.feature_store.save(self.automation_prefs, self.keybinds)
             self.settings_store.update(emergency_hotkey=key)
             self.settings.emergency_hotkey = key
+            if hasattr(self, "keybind_vars"):
+                self.keybind_vars["emergency_stop"].set(key)
+            if hasattr(self, "emergency_footer"):
+                self.emergency_footer.configure(text=f"{key}  EMERGENCY STOP")
             self._register_hotkey()
             self.status.configure(text=f"Emergency stop set to {key}.")
         except Exception as exc:
