@@ -267,7 +267,18 @@ class FischAutomationEngine:
                 self._enter_error(
                     "screen capture dimensions changed; automation disarmed and calibration must be repeated")
                 return EngineUpdate(self.state, self.last_reason)
-            signals = self.analyzer.detect(frame)
+            analysis_stages = {
+                FishingState.CHECK_READY: set(),
+                FishingState.CAST_CHARGE: {"cast"},
+                FishingState.CAST_VERIFY: {"cast_ui"},
+                FishingState.SHAKING: {"shake", "bite"},
+                FishingState.DETECTING_BITE: {"bite"},
+                FishingState.WAITING_FOR_MINIGAME: {"minigame"},
+                FishingState.REELING: {"reel", "progress", "catch"},
+                FishingState.CATCH_CONFIRMATION: {"catch"},
+                FishingState.RECOVERY: set(),
+            }.get(self.state, set())
+            signals = self.analyzer.detect(frame, stages=analysis_stages)
             elapsed = self.clock() - self.state_started_at
             timeout = self._timeout_for(self.state)
             if timeout is not None and elapsed > timeout:
