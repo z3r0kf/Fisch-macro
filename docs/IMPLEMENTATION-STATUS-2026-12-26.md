@@ -23,6 +23,8 @@ This report separates code that has been added from features that are genuinely 
 
 - Shake-required profiles cannot skip the shake state; no-shake profiles cannot enter it. Bite detection and minigame waiting remain ordered after that profile-specific branch. Unit tests cover both paths.
 
+- Shake-required profiles cannot skip the shake state; no-shake profiles cannot enter it. Bite detection and minigame waiting remain ordered after that profile-specific branch. Unit tests cover both paths.
+
 ## Still incomplete / not verified
 - The current drawn monkey is not the exact simple sunglasses-monkey reference selected by the user. The mascot click is wired, but the artwork must be replaced only when the exact reference can be recovered/provided; do not substitute a different design.
 - The main app still uses a left navigation rail and notebook tabs; it is not yet a fully custom polished navigation shell.
