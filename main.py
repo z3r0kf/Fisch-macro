@@ -1,7 +1,8 @@
-"""Zero Client — a visible, user-controlled screen monitor for Roblox Fisch.
+"""Zero Client — a visible, user-controlled screen automation client for Roblox Fisch.
 
-This application observes pixels in a user-selected region. It does not send
-gameplay input, automate fishing, or attempt to bypass game protections.
+The experimental standard-rod engine uses calibrated visible-screen detection
+and ordinary OS input. It does not read or modify Roblox memory or bypass game
+protections. Real-game accuracy is not release-validated yet.
 """
 from __future__ import annotations
 
