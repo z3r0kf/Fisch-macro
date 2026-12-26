@@ -19,7 +19,7 @@ class FischTemplateStore:
     def _path(self, rod_name: str, stage: str) -> Path:
         if not isinstance(rod_name, str) or not _NAME.fullmatch(rod_name.strip()):
             raise ValueError("invalid rod name")
-        if stage not in _STAGES:
+        if not isinstance(stage, str) or stage not in _STAGES:
             raise ValueError("unsupported template stage")
         normalized = rod_name.casefold()
         slug = re.sub(r"[^a-z0-9]+", "-", normalized).strip("-") or "rod"
