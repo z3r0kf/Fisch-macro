@@ -66,6 +66,7 @@ class ZeroClient(ZeroClientEnhancements):
         self.worker: threading.Thread | None = None
         self.hotkey = None
         self.start_hotkey = None
+        self.feature_hotkeys = []
         self.last_frame = None
         self.photo = None
         self.region: dict[str, int] | None = None
@@ -481,6 +482,25 @@ class ZeroClient(ZeroClientEnhancements):
                         "F6", lambda: self.root.after(0, self._toggle))
                 except Exception:
                     self.status.configure(text="F6 unavailable · use START / STOP on screen")
+                bindings = (
+                    (self.keybinds.pause_all, self._toggle_pause_from_hotkey),
+                    (self.keybinds.toggle_auto_fishing,
+                     lambda: self._toggle_automation_from_hotkey("auto_fishing")),
+                    (self.keybinds.toggle_auto_reel,
+                     lambda: self._toggle_automation_from_hotkey("auto_reel")),
+                    (self.keybinds.toggle_perfect_cast,
+                     lambda: self._toggle_automation_from_hotkey("perfect_cast")),
+                )
+                reserved = {"F6", self.settings.emergency_hotkey.upper()}
+                for key, callback in bindings:
+                    if key.upper() in reserved:
+                        self.status.configure(text=f"{key} conflicts with a reserved hotkey and was not registered")
+                        continue
+                    try:
+                        self.feature_hotkeys.append(keyboard.add_hotkey(
+                            key, lambda action=callback: self.root.after(0, action)))
+                    except Exception:
+                        self.status.configure(text=f"{key} unavailable · use the on-screen preference toggle")
 
     def _load_config(self) -> None:
         try:
@@ -649,7 +669,7 @@ class ZeroClient(ZeroClientEnhancements):
         self.closing = True
         self._stop()
         if keyboard is not None:
-            for binding in (self.hotkey, self.start_hotkey):
+            for binding in (self.hotkey, self.start_hotkey, *self.feature_hotkeys):
                 if binding is not None:
                     try:
                         keyboard.remove_hotkey(binding)
