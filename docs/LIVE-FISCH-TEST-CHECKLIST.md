@@ -1,0 +1,52 @@
+# Zero Client — live Fisch validation checklist
+
+The Windows build and deterministic tests verify the software logic, not live-game accuracy. Complete this checklist before treating Auto Fishing as release-ready.
+
+## Before opening Fisch
+
+- [ ] Use the Roblox Player application, not Roblox Studio. Zero Client's input guard rejects Studio.
+- [ ] Keep Roblox on the monitor being captured. For the first test, use 100% Windows display scaling and a stable resolution.
+- [ ] Check the current Fisch/Roblox rules before using automation. Zero Client uses visible-screen detection and ordinary OS input; it does not read/write Roblox memory or evade anti-cheat.
+- [ ] Start Zero Client and use **START MONITOR** only. Do not arm Auto Fishing while calibrating.
+
+## Calibrate one rod at a time
+
+- [ ] Create or select the exact rod profile.
+- [ ] Set **Shake Required** or **Skip** based on the rod/build. Fisch Wiki says effective 100% lure speed hooks as soon as the bobber touches water, so a shake stage may not occur.
+- [ ] Mark tight regions for cast, bite, reel, progress and catch. Mark shake only when the profile requires it.
+- [ ] Sample the cast target/indicator, reel rectangle/target and progress-fill colours.
+- [ ] Capture visual templates for cast UI, bite, reel minigame and catch result. Capture shake for profiles that require it.
+- [ ] Use **TEST CURRENT FRAME** and verify the detector's confidence and reason. A green “regions complete” status alone is not proof of accuracy.
+- [ ] Confirm the live capture dimensions match the calibration dimensions.
+
+## Test the loop in stages
+
+1. **Cast:** verify the charge indicator and green target are detected. Check both standard timing and Perfect Cast.
+2. **Cast verification:** verify the cast UI appears and then clears before the engine proceeds.
+3. **Shake:** with Auto Shake on, verify only the visible prompt is clicked; with it off, verify the player can click manually.
+4. **Bite:** verify the exclamation indicator must be stable before proceeding.
+5. **Minigame:** verify the reel UI is detected before any automatic reel input.
+6. **Reel:** test Auto Reel on and off. With it off, the client must not press the reel controls.
+7. **Catch:** verify catch confirmation is counted only after the catch, minigame and cast UI have cleared.
+8. **Recovery:** leave a UI screen visible after a timeout; the engine must wait and then stop safely rather than recast over it.
+
+## Emergency and edge-case tests
+
+- [ ] Press **F7** during cast charge and during reeling; confirm all Zero-owned inputs are released.
+- [ ] Press **F6** to start/stop the master automation flow.
+- [ ] Switch focus away from Roblox Player while an input is held; confirm the watchdog releases and disarms.
+- [ ] Try Roblox Studio in the foreground; confirm Auto Fishing refuses to arm.
+- [ ] Change capture dimensions; confirm the engine stops and asks for recalibration.
+- [ ] Try a custom minigame profile without a registered handler; confirm it is rejected instead of falling back to the standard reel handler.
+- [ ] Verify confirmed catches increment both the live metrics and persistent Statistics total.
+
+## Release gate
+
+Do not mark the client release-ready until:
+- [ ] At least one standard rod completes repeated catches without false clicks or unsafe recasts.
+- [ ] A no-shake profile completes its exact cast → bite → minigame → catch sequence.
+- [ ] Auto Shake, Auto Reel and Perfect Cast toggles behave correctly while running.
+- [ ] F6/F7, focus loss, shutdown and watchdog release tests pass on the actual Windows machine.
+- [ ] Logs contain no unhandled errors and Statistics match the observed catches.
+
+Keep the first live test low-stakes. If a detector is uncertain, stop and recalibrate instead of lowering its confidence threshold.
