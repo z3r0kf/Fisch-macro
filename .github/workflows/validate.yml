@@ -46,14 +46,14 @@ jobs:
           $installer = Get-ChildItem "dist/installer/ZeroClient-Setup-*.exe" | Select-Object -First 1
           if (!$installer) { throw "Installer executable not found for smoke test" }
           $installDir = Join-Path $env:RUNNER_TEMP "ZeroClientInstallSmoke"
-          & $installer.FullName /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$installDir"
-          if ($LASTEXITCODE -ne 0) { throw "Silent installer smoke test failed with exit code $LASTEXITCODE" }
+          $installResult = Start-Process -FilePath $installer.FullName -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$installDir") -Wait -PassThru -NoNewWindow
+          if ($installResult.ExitCode -ne 0) { throw "Silent installer smoke test failed with exit code $($installResult.ExitCode)" }
           $installedExe = Join-Path $installDir "ZeroClient.exe"
           if (!(Test-Path $installedExe)) { throw "Installer did not place ZeroClient.exe in the selected directory" }
           $uninstaller = Join-Path $installDir "unins000.exe"
           if (!(Test-Path $uninstaller)) { throw "Installer did not create its uninstaller" }
-          & $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-          if ($LASTEXITCODE -ne 0) { throw "Silent uninstall smoke test failed with exit code $LASTEXITCODE" }
+          $uninstallResult = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait -PassThru -NoNewWindow
+          if ($uninstallResult.ExitCode -ne 0) { throw "Silent uninstall smoke test failed with exit code $($uninstallResult.ExitCode)" }
           if (Test-Path $installedExe) { throw "Uninstall smoke test left the application executable behind" }
       - name: Upload Windows installer and portable executable
         uses: actions/upload-artifact@v4
