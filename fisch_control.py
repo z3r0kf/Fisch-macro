@@ -9,7 +9,7 @@ from typing import Literal
 from fisch_fishing_core import (
     BarReading, ControlDecision, RectangleController, RectangleReading, choose_cast_release,
 )
-from fisch_detection import ShakePromptDetection
+from fisch_detection import ProgressDetection, ShakePromptDetection
 from zero_client_input import SafeInputController
 
 
@@ -69,6 +69,7 @@ class ReelController:
                  minimum_overlap: float = 0.92,
                  startup_lock_seconds: float = 1.2,
                  unlock_progress_threshold: float = 0.20,
+                 minimum_progress_confidence: float = 0.85,
                  clock=time.monotonic):
         if control not in {"left", "space"}:
             raise ValueError("control must be left or space")
@@ -76,10 +77,13 @@ class ReelController:
             raise ValueError("startup_lock_seconds must be between 0 and 5")
         if not 0.0 <= unlock_progress_threshold <= 1.0:
             raise ValueError("unlock_progress_threshold must be between 0 and 1")
+        if not 0.5 <= minimum_progress_confidence <= 1.0:
+            raise ValueError("minimum_progress_confidence must be between 0.5 and 1")
         self.inputs = inputs
         self.control = control
         self.startup_lock_seconds = startup_lock_seconds
         self.unlock_progress_threshold = unlock_progress_threshold
+        self.minimum_progress_confidence = minimum_progress_confidence
         self.clock = clock
         self.started_at: float | None = None
         self.controller = RectangleController(
@@ -92,17 +96,27 @@ class ReelController:
         self.controller.reset()
         self.inputs.release_all()
 
-    def update(self, reading: RectangleReading, *, progress: float | None = None):
-        if progress is not None and (
-                isinstance(progress, bool) or not isinstance(progress, (int, float))
-                or not math.isfinite(progress) or not 0.0 <= progress <= 1.0):
-            raise ValueError("progress must be a finite normalized value")
+    def update(self, reading: RectangleReading, *,
+               progress: ProgressDetection | None = None):
+        if progress is not None:
+            if not isinstance(progress, ProgressDetection):
+                raise TypeError("progress must be a ProgressDetection result")
+            if (not math.isfinite(progress.confidence)
+                    or not 0.0 <= progress.confidence <= 1.0):
+                raise ValueError("progress confidence must be normalized")
+            if (progress.progress is not None
+                    and (not math.isfinite(progress.progress)
+                         or not 0.0 <= progress.progress <= 1.0)):
+                raise ValueError("progress value must be normalized")
         if self.started_at is None:
             self.start()
         elapsed = self.clock() - self.started_at
         unlocked_by_time = elapsed >= self.startup_lock_seconds
         unlocked_by_progress = (
-            progress is not None and progress >= self.unlock_progress_threshold)
+            progress is not None
+            and progress.progress is not None
+            and progress.confidence >= self.minimum_progress_confidence
+            and progress.progress >= self.unlock_progress_threshold)
         if not (unlocked_by_time or unlocked_by_progress):
             self.inputs.release_left()
             self.inputs.release_space()
