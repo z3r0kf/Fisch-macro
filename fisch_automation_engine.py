@@ -161,7 +161,7 @@ class FischAutomationEngine:
 
     def set_auto_reel_enabled(self, enabled: bool) -> None:
         self.auto_reel_enabled = bool(enabled)
-        if not self.auto_reel_enabled:
+        if not self.auto_reel_enabled and self.state == FishingState.REELING:
             self.reel_controller.pause()
 
     @property
