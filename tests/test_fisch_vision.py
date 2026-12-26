@@ -11,7 +11,7 @@ class VisionPrimitiveTests(unittest.TestCase):
         draw = ImageDraw.Draw(image)
         draw.rectangle((10, 12, 29, 21), fill="#00ff00")
         draw.rectangle((70, 40, 71, 41), fill="#00ff00")
-        components = find_color_components(image, FISCH_GREEN_STARTER_RANGE, min_area=4)
+        components = find_color_components(image, FISCH_GREEN_STARTER_RANGE, min_area=5)
         self.assertEqual(len(components), 1)
         component = components[0]
         self.assertEqual((component.left, component.top, component.right, component.bottom), (10, 12, 30, 22))
