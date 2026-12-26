@@ -1,6 +1,6 @@
 # Zero Client
 
-**Zero Client** is a Windows desktop screen-monitoring companion for Roblox Fisch, branded with a seated monkey mascot and a purple-to-black visual identity.
+**Zero Client** is a Windows desktop screen-monitoring companion for Roblox Fisch, branded with a smiling sunglasses-monkey mascot and a purple-to-black visual identity.
 
 ## Current features
 - Seven navigation areas: Dashboard, Automations, Capture, Settings, Statistics, Logs and Rod profiles.
@@ -18,7 +18,12 @@
 - Theme selector: Midnight Purple, Deep Ocean, Forest and Mono.
 - Persistent statistics: sessions, total monitor time and captured frames.
 - Rotating diagnostic log with an **OPEN LOG** shortcut.
-- Local extension discovery (extensions are not executed automatically).\n- Versioned per-rod calibration profile storage with normalized screen regions and confidence thresholds.\n- Disarmed-by-default input safety adapter with foreground checks, heartbeat watchdog, bounded holds and release cleanup.\n- Unit-tested cast-charge and reel hold/release controllers built on the safe input adapter.\n- Interactive per-rod screen-region selection from a live capture in Rod Profiles.
+- Local extension discovery (extensions are not executed automatically).
+- Versioned per-rod calibration profile storage with normalized screen regions and confidence thresholds.
+- Disarmed-by-default input safety adapter with foreground checks, independent heartbeat watchdog, bounded holds and release cleanup.
+- Unit-tested cast-charge and reel hold/release controllers built on the safe input adapter.
+- Interactive per-rod screen-region selection from a live capture in Rod Profiles.
+- Reusable coarse-to-fine template matching for user-provided visual samples, including shake prompts.
 - Game registry foundation, currently with Fisch registered.
 - GitHub latest-release checker; it only reports release metadata and never silently installs updates.
 - Windows launch and executable-build scripts.
