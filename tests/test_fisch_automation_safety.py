@@ -42,26 +42,26 @@ class CostProtectionTests(unittest.TestCase):
 
     def test_session_limits_account_only_for_confirmed_transactions(self):
         settings = CostProtectionSettings()
-        budget = settings.budgets["auto_appraisal"]
+        budget = settings.budgets["auto_appraiser"]
         budget.enabled = True
         budget.require_confirmation = False
         budget.max_currency_per_action = 60
         budget.max_currency_per_session = 100
-        settings.authorize("auto_appraisal", currency_cost=60)
+        settings.authorize("auto_appraiser", currency_cost=60)
         self.assertEqual(budget.currency_spent_session, 0)
-        settings.record_confirmed_transaction("auto_appraisal", currency_spent=60)
-        result = settings.authorize("auto_appraisal", currency_cost=50)
+        settings.record_confirmed_transaction("auto_appraiser", currency_spent=60)
+        result = settings.authorize("auto_appraiser", currency_cost=50)
         self.assertEqual(result.status, TransactionStatus.LIMIT_REACHED)
 
     def test_turning_off_blocks_next_transaction(self):
         settings = CostProtectionSettings()
-        budget = settings.budgets["auto_treasure_appraisal"]
+        budget = settings.budgets["auto_treasure_appraiser"]
         budget.enabled = True
         budget.require_confirmation = False
         budget.max_currency_per_action = 10
         budget.max_currency_per_session = 20
         budget.enabled = False
-        self.assertEqual(settings.authorize("auto_treasure_appraisal", currency_cost=1).status, TransactionStatus.DISABLED)
+        self.assertEqual(settings.authorize("auto_treasure_appraiser", currency_cost=1).status, TransactionStatus.DISABLED)
 
     def test_invalid_costs_fail_closed(self):
         settings = CostProtectionSettings()
