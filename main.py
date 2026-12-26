@@ -688,6 +688,8 @@ class ZeroClient(ZeroClientEnhancements):
         if latest is not None and self.running:
             frame, change = latest
             self.last_frame = frame
+            if hasattr(self, "_process_fisch_automation_frame"):
+                self._process_fisch_automation_frame(frame)
             display = frame.copy()
             display.thumbnail((max(320, self.preview.winfo_width() - 12),
                                max(180, self.preview.winfo_height() - 12)))
@@ -730,6 +732,8 @@ class ZeroClient(ZeroClientEnhancements):
             messagebox.showerror("Save calibration sample", str(exc))
 
     def _stop(self) -> None:
+        if hasattr(self, "_stop_fisch_automation"):
+            self._stop_fisch_automation(persist=True)
         if not self.running:
             return
         self.running = False
