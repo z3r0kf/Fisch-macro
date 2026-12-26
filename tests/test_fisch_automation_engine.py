@@ -125,6 +125,7 @@ class AutomationEngineTests(unittest.TestCase):
             clock=self.clock,
             timeouts=timeouts or FishingTimeouts(),
             auto_shake_enabled=auto_shake_enabled,
+            auto_shake_enabled=auto_shake_enabled,
             auto_reel_enabled=auto_reel_enabled,
             perfect_cast_enabled=perfect_cast_enabled,
         )
@@ -211,6 +212,24 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertFalse(engine.cast_controller.perfect_cast_enabled)
         engine.set_perfect_cast_enabled(True)
         self.assertTrue(engine.cast_controller.perfect_cast_enabled)
+
+    def test_auto_shake_off_leaves_prompts_for_manual_player_input(self):
+        cast = BarReading(.3, .2, .4, .99)
+        shake = ShakePromptDetection(True, (10, 20, 30, 40), .99, "shake")
+        bite = td(True, (40, 20, 50, 30))
+        sequence = [
+            empty_signals(),
+            with_signals(cast=BarDetection(cast, .99, "cast")),
+            empty_signals(), empty_signals(),
+            with_signals(shake=shake), with_signals(shake=shake),
+            with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
+        ]
+        engine = self.make_engine(sequence, auto_shake_enabled=False)
+        engine.start()
+        states = [engine.process_frame(self.frame).state for _ in sequence]
+        self.assertEqual(states[-1], FishingState.WAITING_FOR_MINIGAME)
+        self.assertFalse(any(isinstance(event, tuple) and event[0] == "click_at"
+                             for event in self.backend.events))
 
     def test_auto_reel_off_leaves_reel_minigame_to_the_player(self):
         cast = BarReading(.3, .2, .4, .99)
