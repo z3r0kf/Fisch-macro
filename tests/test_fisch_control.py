@@ -38,6 +38,12 @@ class ControlTests(unittest.TestCase):
         self.assertFalse(shake.update(detection))
         self.assertEqual(self.backend.events, [("click_at", 120, 220)])
 
+    def test_shake_prompt_ignores_low_confidence_match(self):
+        shake = ShakePromptController(self.inputs, stable_frames=1, minimum_confidence=.95)
+        weak = ShakePromptDetection(True, (10, 20, 30, 40), .7, "weak")
+        self.assertFalse(shake.update(weak))
+        self.assertEqual(self.backend.events, [])
+
     def test_shake_prompt_rearms_after_prompt_disappears(self):
         shake = ShakePromptController(self.inputs, stable_frames=1)
         first = ShakePromptDetection(True, (10, 20, 30, 40), .99, "match")
