@@ -1,0 +1,305 @@
+"""Guarded Fisch automation orchestration.
+
+The engine is deliberately gated by a complete, per-rod calibration. It uses
+visible-frame detections and ordinary OS input only; it never reads Roblox
+memory. Custom minigames remain disabled until their own handler is registered
+and calibrated.
+"""
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass
+import math
+import time
+from typing import Callable
+
+from PIL import Image
+
+from fisch_calibration import FischCalibration, FischCalibrationBundle
+from fisch_control import CastChargeController, ReelController, ShakePromptController
+from fisch_detection import TemplateStabilityGate
+from fisch_fishing_core import FishingState, FishingStateMachine, InvalidTransition
+from fisch_frame_analyzer import FischFrameAnalyzer, FischFrameSignals
+from fisch_templates import FischTemplateStore
+from rod_profiles import RodProfile
+from zero_client_input import SafeInputController
+
+
+@dataclass(frozen=True)
+class FishingTimeouts:
+    cast_charge: float = 4.0
+    cast_verify: float = 3.0
+    shaking: float = 180.0
+    detecting_bite: float = 180.0
+    waiting_for_minigame: float = 20.0
+    reeling: float = 180.0
+    catch_confirmation: float = 10.0
+    recovery_delay: float = 1.0
+
+    def __post_init__(self):
+        for name, value in self.__dict__.items():
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not math.isfinite(value) or value <= 0 or value > 600):
+                raise ValueError(f"{name} must be finite and between 0 and 600 seconds")
+
+
+@dataclass(frozen=True)
+class FishingStateEvent:
+    timestamp: float
+    previous: FishingState
+    current: FishingState
+    reason: str
+
+
+@dataclass(frozen=True)
+class EngineUpdate:
+    state: FishingState
+    reason: str
+    signals: FischFrameSignals | None = None
+
+
+class FischAutomationEngine:
+    """Profile-gated state engine for the standard Fisch fishing workflow."""
+    def __init__(
+        self,
+        profile: RodProfile,
+        calibration: FischCalibration,
+        detectors: FischCalibrationBundle,
+        templates: FischTemplateStore,
+        inputs: SafeInputController,
+        *,
+        analyzer: FischFrameAnalyzer | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        screen_origin: tuple[int, int] = (0, 0),
+        timeouts: FishingTimeouts | None = None,
+        max_recoveries: int = 3,
+    ):
+        if profile.minigame_type != "standard":
+            raise ValueError(
+                "This engine currently supports standard minigames only; "
+                "custom profiles remain safely disabled until a handler is registered.")
+        if profile.name.casefold() != calibration.rod_name.casefold():
+            raise ValueError("active rod profile and calibration rod name do not match")
+        if profile.shake_required != calibration.shake_required:
+            raise ValueError("rod profile shake setting and calibration do not match")
+        if calibration.capture_size is None:
+            raise ValueError("capture dimensions are not calibrated")
+        required_regions = ["cast", "bite", "reel", "progress", "catch"]
+        if profile.shake_required:
+            required_regions.append("shake")
+        missing_regions = [
+            name for name in required_regions
+            if getattr(calibration.regions, name) is None
+        ]
+        if missing_regions:
+            raise ValueError("missing calibrated regions: " + ", ".join(missing_regions))
+        if not detectors.configured:
+            raise ValueError("all cast/reel/progress HSV colours must be calibrated")
+        required_templates = ["cast", "bite", "reel", "progress", "catch"]
+        if profile.shake_required:
+            required_templates.append("shake")
+        missing_templates = [
+            name for name in required_templates
+            if name not in set(templates.list_stages(profile.name))
+        ]
+        if missing_templates:
+            raise ValueError("missing visual templates: " + ", ".join(missing_templates))
+        if type(max_recoveries) is not int or not 1 <= max_recoveries <= 10:
+            raise ValueError("max_recoveries must be an integer from 1 to 10")
+        if (len(screen_origin) != 2
+                or any(type(value) is not int or not -32768 <= value <= 32767
+                       for value in screen_origin)):
+            raise ValueError("screen_origin must be a pair of signed screen coordinates")
+
+        self.profile = profile
+        self.calibration = calibration
+        self.detectors = detectors
+        self.templates = templates
+        self.inputs = inputs
+        self.clock = clock
+        self.timeouts = timeouts or FishingTimeouts()
+        self.max_recoveries = max_recoveries
+        self.analyzer = analyzer or FischFrameAnalyzer(calibration, detectors, templates)
+        self.machine = FishingStateMachine(shake_required=profile.shake_required)
+        self.cast_controller = CastChargeController(
+            inputs, clock=clock, timeout_seconds=self.timeouts.cast_charge)
+        self.shake_controller = ShakePromptController(
+            inputs, stable_frames=2, minimum_confidence=0.94,
+            screen_origin=screen_origin)
+        self.reel_controller = ReelController(inputs, clock=clock)
+        self.bite_gate = TemplateStabilityGate(2, 0.94)
+        self.minigame_gate = TemplateStabilityGate(2, 0.94)
+        self.catch_gate = TemplateStabilityGate(2, 0.94)
+        self.state_started_at = clock()
+        self.state_history: deque[FishingStateEvent] = deque(maxlen=500)
+        self.last_reason = "engine created"
+        self.recovery_count = 0
+        self._cast_absent_frames = 0
+
+    @property
+    def state(self) -> FishingState:
+        return self.machine.state
+
+    @property
+    def is_running(self) -> bool:
+        return self.state not in {FishingState.IDLE, FishingState.STOPPED, FishingState.ERROR}
+
+    def _transition(self, next_state: FishingState, reason: str) -> None:
+        previous = self.machine.state
+        self.machine.transition(next_state)
+        self.state_started_at = self.clock()
+        self.last_reason = reason
+        self.state_history.append(FishingStateEvent(
+            self.state_started_at, previous, self.machine.state, reason))
+
+    def _reset_gates(self) -> None:
+        self.bite_gate.reset()
+        self.minigame_gate.reset()
+        self.catch_gate.reset()
+        self.shake_controller.reset()
+        self._cast_absent_frames = 0
+
+    def start(self) -> EngineUpdate:
+        if self.state not in {FishingState.IDLE, FishingState.STOPPED}:
+            raise RuntimeError(f"cannot start engine while in {self.state.value}")
+        self.inputs.arm()
+        self.recovery_count = 0
+        self._reset_gates()
+        self._transition(FishingState.CHECK_READY, "automation armed; beginning fishing cycle")
+        return EngineUpdate(self.state, self.last_reason)
+
+    def stop(self) -> EngineUpdate:
+        try:
+            self.cast_controller.cancel()
+            self.reel_controller.stop()
+        finally:
+            self.inputs.disarm()
+            previous = self.machine.state
+            self.machine.stop()
+            if self.machine.state != previous:
+                self.state_started_at = self.clock()
+                self.last_reason = "emergency stop; all owned inputs released"
+                self.state_history.append(FishingStateEvent(
+                    self.state_started_at, previous, self.machine.state, self.last_reason))
+            self._reset_gates()
+        return EngineUpdate(self.state, self.last_reason)
+
+    def _timeout_for(self, state: FishingState) -> float | None:
+        return {
+            FishingState.CAST_CHARGE: self.timeouts.cast_charge,
+            FishingState.CAST_VERIFY: self.timeouts.cast_verify,
+            FishingState.SHAKING: self.timeouts.shaking,
+            FishingState.DETECTING_BITE: self.timeouts.detecting_bite,
+            FishingState.WAITING_FOR_MINIGAME: self.timeouts.waiting_for_minigame,
+            FishingState.REELING: self.timeouts.reeling,
+            FishingState.CATCH_CONFIRMATION: self.timeouts.catch_confirmation,
+        }.get(state)
+
+    def _enter_error(self, reason: str) -> None:
+        try:
+            self.cast_controller.cancel()
+            self.reel_controller.stop()
+        except Exception:
+            pass
+        try:
+            self.inputs.disarm()
+        except Exception:
+            pass
+        previous = self.machine.state
+        if previous not in {FishingState.ERROR, FishingState.STOPPED, FishingState.IDLE}:
+            try:
+                self._transition(FishingState.ERROR, reason)
+            except InvalidTransition:
+                self.machine.state = FishingState.ERROR
+        else:
+            self.machine.state = FishingState.ERROR
+            self.state_started_at = self.clock()
+            self.last_reason = reason
+        self.last_reason = reason
+
+    def _recover(self, reason: str) -> None:
+        self.recovery_count += 1
+        if self.recovery_count > self.max_recoveries:
+            self._enter_error(f"recovery limit reached: {reason}")
+            return
+        try:
+            self.cast_controller.cancel()
+            self.reel_controller.stop()
+            self.inputs.release_all()
+            self._reset_gates()
+            self._transition(FishingState.RECOVERY, reason)
+        except Exception as exc:
+            self._enter_error(f"recovery failed: {exc}")
+
+    def process_frame(self, frame: Image.Image) -> EngineUpdate:
+        if not self.is_running:
+            return EngineUpdate(self.state, self.last_reason)
+        if not self.inputs.armed:
+            self._enter_error("input controller unexpectedly disarmed")
+            return EngineUpdate(self.state, self.last_reason)
+        try:
+            signals = self.analyzer.detect(frame)
+            elapsed = self.clock() - self.state_started_at
+            timeout = self._timeout_for(self.state)
+            if timeout is not None and elapsed > timeout:
+                self._recover(f"{self.state.value.lower()} timed out after {elapsed:.1f}s")
+                return EngineUpdate(self.state, self.last_reason, signals)
+
+            if self.state == FishingState.CHECK_READY:
+                self.cast_controller.start()
+                self._transition(FishingState.CAST_CHARGE, "started cast charge")
+            elif self.state == FishingState.CAST_CHARGE:
+                if signals.cast.reading is None:
+                    self.inputs.hold_left()  # keep the bounded cast hold alive while waiting for pixels
+                else:
+                    result = self.cast_controller.update(signals.cast.reading)
+                    if result.status == "released":
+                        self._transition(FishingState.CAST_VERIFY, result.reason)
+                    elif result.status == "timeout":
+                        self._recover(result.reason)
+            elif self.state == FishingState.CAST_VERIFY:
+                if signals.cast_ui.detected:
+                    self._cast_absent_frames = 0
+                else:
+                    self._cast_absent_frames += 1
+                if self._cast_absent_frames >= 2:
+                    next_state = (
+                        FishingState.SHAKING if self.profile.shake_required
+                        else FishingState.DETECTING_BITE)
+                    self._transition(next_state, "cast UI cleared; cast verified")
+            elif self.state == FishingState.SHAKING:
+                self.shake_controller.update(signals.shake)
+                if self.bite_gate.update(signals.bite):
+                    self._transition(FishingState.DETECTING_BITE, "bite indicator confirmed after shake stage")
+            elif self.state == FishingState.DETECTING_BITE:
+                if self.bite_gate.update(signals.bite):
+                    self._transition(FishingState.WAITING_FOR_MINIGAME, "bite confirmed")
+            elif self.state == FishingState.WAITING_FOR_MINIGAME:
+                if self.minigame_gate.update(signals.minigame):
+                    self.reel_controller.start()
+                    self._transition(FishingState.REELING, "reel minigame detected")
+            elif self.state == FishingState.REELING:
+                if self.catch_gate.update(signals.catch):
+                    self.reel_controller.stop()
+                    self._transition(FishingState.CATCH_CONFIRMATION, "catch result detected")
+                elif signals.reel.reading is None:
+                    self.reel_controller.pause()
+                else:
+                    self.reel_controller.update(
+                        signals.reel.reading, progress=signals.progress)
+            elif self.state == FishingState.CATCH_CONFIRMATION:
+                if self.catch_gate.update(signals.catch):
+                    self.recovery_count = 0
+                    self._transition(FishingState.CHECK_READY, "catch confirmed; starting next cycle")
+            elif self.state == FishingState.RECOVERY:
+                if elapsed >= self.timeouts.recovery_delay:
+                    previous = self.machine.state
+                    self.machine.recover()
+                    self.state_started_at = self.clock()
+                    self.last_reason = "recovery delay complete; retrying"
+                    self.state_history.append(FishingStateEvent(
+                        self.state_started_at, previous, self.machine.state, self.last_reason))
+            return EngineUpdate(self.state, self.last_reason, signals)
+        except Exception as exc:
+            self._enter_error(f"automation error: {exc}")
+            return EngineUpdate(self.state, self.last_reason)
