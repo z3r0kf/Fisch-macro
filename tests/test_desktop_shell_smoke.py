@@ -14,6 +14,7 @@ class DesktopShellSmokeTests(unittest.TestCase):
             self.skipTest(f"Tk desktop session unavailable: {exc}")
 
         from main import ZeroClient
+        from rod_profiles import RodProfile
 
         app = None
         try:
@@ -31,9 +32,20 @@ class DesktopShellSmokeTests(unittest.TestCase):
             self.assertIsNotNone(app.nav_frame)
             self.assertIsNotNone(app.drawer)
 
+            app.rod_profiles = [RodProfile("No Shake Test Rod", shake_required=False)]
+            app.rod_profile_store.save(app.rod_profiles)
+            app.active_rod_profile_name = "No Shake Test Rod"
+            app.active_rod_profile_var.set(app.active_rod_profile_name)
+
             app._open_rod_setup_wizard()
             wizard = app._rod_wizard_window
             root.update_idletasks()
+            body = wizard.winfo_children()[1]
+            stage_selector = next(
+                child for child in body.winfo_children()
+                if isinstance(child, ttk.Combobox)
+            )
+            self.assertNotIn("shake", tuple(stage_selector.cget("values")))
             for _ in range(4):
                 footer = wizard.winfo_children()[-1]
                 next_button = next(
