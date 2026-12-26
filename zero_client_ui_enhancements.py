@@ -16,12 +16,15 @@ from zero_client_calibration_ui import CalibrationToolsMixin
 from fisch_automation_engine import FischAutomationEngine
 from zero_client_input import SafeInputController, PynputBackend, roblox_is_foreground
 from fisch_automation_safety import CostProtectionSettings, CostProtectionStore, PROTECTED_FEATURES
+from zero_client_discord import DiscordWebhookClient, DiscordWebhookStore, DiscordConfigurationError, DiscordDeliveryError
 
 
 class ZeroClientEnhancements(CalibrationToolsMixin):
     def _build_enhancements(self):
         self.ai_key_store = AIKeyStore()
         self.ai_assistant = OpenAIAssistant(self.ai_key_store)
+        self.discord_webhook_store = DiscordWebhookStore()
+        self.discord_webhook_client = DiscordWebhookClient(self.discord_webhook_store)
         self.feature_store = FeatureSettingsStore(Path.home() / ".zero-client" / "feature-settings.json")
         self.cost_protection_store = CostProtectionStore(Path.home() / ".zero-client" / "cost-protection.json")
         self.cost_protection = self.cost_protection_store.load()
@@ -270,7 +273,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 ("auto_reconnect", "Auto Reconnect", "Locked until bounded retries, backoff, foreground checks and manual cancellation are implemented and tested.", False),
             )),
             ("Discord & Reports", "Optional notifications and periodic summaries.", (
-                ("discord_catch_alerts", "Catch Alerts", "Locked until a secure Discord webhook/bot connection, privacy controls and delivery tests exist.", False),
+                ("discord_catch_alerts", "Discord Catch Alerts", "Sends a short catch-count notification to your configured Discord webhook. Configure and test the webhook in Settings first.", True),
                 ("rare_catch_alerts", "Rare Catch Alerts", "Locked until catch identity and rarity can be verified from visible game output.", False),
                 ("hourly_reports", "Hourly Reports", "Locked until verified session events and notification delivery are implemented.", False),
             )),
@@ -356,7 +359,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(20, 8))
         account_actions = (
             ("AI ASSISTANT SETUP", self._configure_ai, True),
-            ("DISCORD CONNECTION · NOT AVAILABLE", None, False),
+            ("DISCORD WEBHOOK SETUP", self._configure_discord_webhook, True),
+            ("REMOVE DISCORD WEBHOOK", self._remove_discord_webhook, True),
             ("ACCOUNT INFORMATION · NOT AVAILABLE", None, False),
             ("CHECK FOR UPDATES", self._check_updates, True),
             ("COMMUNITY SERVER · NOT CONFIGURED", None, False),
@@ -503,7 +507,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             if variable is None:
                 variable = tk.BooleanVar(value=getattr(self.automation_prefs, key))
                 self.automation_vars[key] = variable
-            available = key in {"auto_fishing", "auto_shake", "auto_reel", "perfect_cast", "aquarium_reminder"}
+            available = key in {"auto_fishing", "auto_shake", "auto_reel", "perfect_cast", "aquarium_reminder", "discord_catch_alerts"}
             shown_label = label if available else label + " · soon"
             control = ttk.Checkbutton(
                 grid, text=shown_label, variable=variable,
@@ -744,6 +748,14 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
 
     def _save_automation_preference(self, feature):
         enabled = self.automation_vars[feature].get()
+        if feature == "discord_catch_alerts" and enabled:
+            try:
+                if not self.discord_webhook_store.get():
+                    raise DiscordConfigurationError("Configure a Discord webhook in Settings before enabling catch alerts.")
+            except DiscordConfigurationError as exc:
+                self.automation_vars[feature].set(False)
+                messagebox.showerror("Discord notifications", str(exc), parent=self.root)
+                return
         self.automation_prefs.set_enabled(feature, enabled)
         self.feature_store.save(self.automation_prefs, self.keybinds)
         if feature == "aquarium_reminder":
@@ -970,6 +982,11 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             for _ in range(new_catches):
                 self.stats.add_catch()
             self._last_engine_catch_count = engine.metrics.catches_confirmed
+            if self.automation_prefs.discord_catch_alerts:
+                self._send_discord_notification(
+                    f"🎣 Zero Client detected {new_catches} catch(es). "
+                    f"Session catches: {engine.metrics.catches_confirmed}."
+                )
             self._refresh_stats()
         self.last_fishing_metrics_summary = engine.metrics.summary()
         if self.fishing_stats_summary is not None:
@@ -994,6 +1011,71 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.automation_status_label.configure(
                 text=f"RUNNING · {update.state.value} · {shake_mode} · {reel_mode} · {cast_mode} · {update.reason}",
                 fg="#50d890")
+
+    def _configure_discord_webhook(self):
+        """Save a Discord webhook securely and optionally send a test notification."""
+        value = simpledialog.askstring(
+            "Discord webhook setup",
+            "Paste a Discord channel webhook URL. It is stored in Windows Credential Manager, not in settings or logs.",
+            show="•", parent=self.root,
+        )
+        if not value:
+            return
+        try:
+            self.discord_webhook_store.save(value)
+        except DiscordConfigurationError as exc:
+            messagebox.showerror("Discord webhook", str(exc), parent=self.root)
+            return
+        if messagebox.askyesno(
+            "Discord webhook saved",
+            "The webhook was saved securely. Send a test message to the Discord channel now?",
+            parent=self.root,
+        ):
+            self._send_discord_notification("🟣 Zero Client Discord notifications are connected.", show_result=True)
+        else:
+            messagebox.showinfo("Discord webhook", "Webhook saved securely. Notifications remain controlled by their individual switches.", parent=self.root)
+
+    def _remove_discord_webhook(self):
+        if not messagebox.askyesno(
+            "Remove Discord webhook",
+            "Remove the saved Discord webhook from Windows Credential Manager? Catch notifications will stop working.",
+            parent=self.root,
+        ):
+            return
+        try:
+            self.discord_webhook_store.delete()
+        except DiscordConfigurationError as exc:
+            messagebox.showerror("Discord webhook", str(exc), parent=self.root)
+            return
+        if "discord_catch_alerts" in self.automation_vars:
+            self.automation_vars["discord_catch_alerts"].set(False)
+        self.automation_prefs.set_enabled("discord_catch_alerts", False)
+        self.feature_store.save(self.automation_prefs, self.keybinds)
+        messagebox.showinfo("Discord webhook", "Saved webhook removed and catch alerts disabled.", parent=self.root)
+
+    def _send_discord_notification(self, content, *, show_result=False):
+        """Deliver notifications off the UI thread; never log the webhook URL."""
+        def work():
+            error = None
+            try:
+                self.discord_webhook_client.send(content)
+            except (DiscordConfigurationError, DiscordDeliveryError) as exc:
+                error = str(exc)
+            except Exception:
+                error = "Unexpected Discord notification error."
+            def finish():
+                if error:
+                    if hasattr(self, "logger"):
+                        self.logger.warning("Discord notification failed: %s", error)
+                    if show_result and self.root.winfo_exists():
+                        messagebox.showerror("Discord notification", error, parent=self.root)
+                elif show_result and self.root.winfo_exists():
+                    messagebox.showinfo("Discord notification", "Test message delivered successfully.", parent=self.root)
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                pass
+        threading.Thread(target=work, name="ZeroClientDiscord", daemon=True).start()
 
     def _set_aquarium_reminder(self, enabled: bool) -> None:
         if self._aquarium_reminder_after_id is not None:
