@@ -8,11 +8,13 @@ from tkinter import messagebox, ttk
 from PIL import ImageTk
 
 from fisch_calibration import FischCalibration, FischCalibrationStore, NormalizedRegion
+from fisch_templates import FischTemplateStore
 
 
 class CalibrationToolsMixin:
     def _build_calibration_tools(self):
         self.calibration_store = FischCalibrationStore()
+        self.template_store = FischTemplateStore()
         section = tk.Frame(self.rod_profiles_page, bg="#171321", padx=15, pady=13)
         section.pack(fill="x", pady=(16, 0))
         tk.Label(section, text="SCREEN CALIBRATION", bg="#171321", fg="#b58cff",
@@ -29,6 +31,8 @@ class CalibrationToolsMixin:
                      width=14).pack(side="left")
         ttk.Button(row, text="SELECT REGION FROM LIVE FRAME",
                    command=self._open_calibration_selector).pack(side="left", padx=(8, 0))
+        ttk.Button(row, text="CAPTURE VISUAL TEMPLATE",
+                   command=self._open_template_selector).pack(side="left", padx=(8, 0))
         ttk.Button(row, text="CLEAR SELECTED REGION",
                    command=self._clear_calibration_region).pack(side="left", padx=(8, 0))
         ttk.Button(row, text="REFRESH STATUS",
@@ -92,6 +96,91 @@ class CalibrationToolsMixin:
         except Exception as exc:
             self.calibration_status_label.configure(
                 text="Calibration unavailable: " + str(exc), fg="#ff667d")
+
+    def _open_template_selector(self):
+        if self.last_frame is None:
+            messagebox.showinfo("Live frame required",
+                "Start screen monitoring, show the Fisch UI element, then try again.",
+                parent=self.root)
+            return
+        rod = next((p for p in self.rod_profiles
+                    if p.name == self.active_rod_profile_name), None)
+        if rod is None:
+            messagebox.showerror("Template", "Select a saved rod profile first.", parent=self.root)
+            return
+        stage = self.calibration_stage_var.get()
+        frame = self.last_frame.copy().convert("RGB")
+        original_width, original_height = frame.size
+        scale = min(1.0, 920 / original_width, 620 / original_height)
+        shown_width = max(1, int(original_width * scale))
+        shown_height = max(1, int(original_height * scale))
+        window = tk.Toplevel(self.root)
+        window.title(f"Zero Client · Capture {stage} template")
+        window.configure(bg="#0b0a12")
+        tk.Label(window,
+            text=f"Drag a tight rectangle around the {stage} visual itself (not the whole search area).",
+            bg="#0b0a12", fg="#edf2f7", font=("Segoe UI", 9),
+            wraplength=900).pack(anchor="w", padx=12, pady=10)
+        canvas = tk.Canvas(window, width=shown_width, height=shown_height,
+            bg="#08070d", highlightthickness=1, highlightbackground="#49336a")
+        canvas.pack(padx=12, pady=(0, 8))
+        photo = ImageTk.PhotoImage(frame.resize((shown_width, shown_height)))
+        canvas.create_image(0, 0, image=photo, anchor="nw")
+        canvas.image = photo
+        selection = {"start": None, "end": None, "rect": None}
+
+        def down(event):
+            x, y = max(0, min(shown_width, event.x)), max(0, min(shown_height, event.y))
+            selection["start"] = (x, y)
+            selection["end"] = (x, y)
+            if selection["rect"] is not None:
+                canvas.delete(selection["rect"])
+            selection["rect"] = canvas.create_rectangle(
+                x, y, x + 1, y + 1, outline="#f2c66d", width=2)
+
+        def move(event):
+            if selection["start"] is None:
+                return
+            x, y = max(0, min(shown_width, event.x)), max(0, min(shown_height, event.y))
+            selection["end"] = (x, y)
+            canvas.coords(selection["rect"], *selection["start"], x, y)
+
+        def save():
+            if selection["start"] is None or selection["end"] is None:
+                messagebox.showwarning("Select a template", "Drag around the visual first.", parent=window)
+                return
+            x0, y0 = selection["start"]
+            x1, y1 = selection["end"]
+            left, right = sorted((x0, x1))
+            top, bottom = sorted((y0, y1))
+            left_px = round(left / shown_width * original_width)
+            right_px = round(right / shown_width * original_width)
+            top_px = round(top / shown_height * original_height)
+            bottom_px = round(bottom / shown_height * original_height)
+            if right_px - left_px < 4 or bottom_px - top_px < 4:
+                messagebox.showwarning("Template too small",
+                    "Select at least a 4 by 4 pixel area.", parent=window)
+                return
+            try:
+                path = self.template_store.save(
+                    rod.name, stage, frame.crop((left_px, top_px, right_px, bottom_px)))
+            except Exception as exc:
+                messagebox.showerror("Template", str(exc), parent=window)
+                return
+            window.destroy()
+            messagebox.showinfo("Template saved",
+                f"Saved the {stage} template for {rod.name}.\n{path}",
+                parent=self.root)
+
+        canvas.bind("<Button-1>", down)
+        canvas.bind("<B1-Motion>", move)
+        actions = tk.Frame(window, bg="#0b0a12")
+        actions.pack(fill="x", padx=12, pady=(0, 10))
+        ttk.Button(actions, text="SAVE TEMPLATE", command=save).pack(side="left")
+        ttk.Button(actions, text="CANCEL", command=window.destroy).pack(side="left", padx=8)
+        window.geometry(f"{min(shown_width + 36, 980)}x{min(shown_height + 105, 760)}")
+        window.transient(self.root)
+        window.grab_set()
 
     def _clear_calibration_region(self):
         try:
