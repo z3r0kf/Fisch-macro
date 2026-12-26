@@ -330,6 +330,9 @@ class FischAutomationEngine:
         if not self.inputs.armed:
             self._enter_error("input controller unexpectedly disarmed")
             return EngineUpdate(self.state, self.last_reason)
+        if not self.inputs.focus_check():
+            self._enter_error("Roblox lost foreground focus; automation stopped before sending another input")
+            return EngineUpdate(self.state, self.last_reason)
         try:
             if frame.size != self.calibration.capture_size:
                 self._enter_error(
