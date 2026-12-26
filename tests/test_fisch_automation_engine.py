@@ -218,6 +218,18 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(result.state, FishingState.ERROR)
         self.assertFalse(self.inputs.armed)
 
+    def test_watchdog_trip_stops_engine_without_repressing_timed_out_control(self):
+        engine = self.make_engine([empty_signals(), empty_signals()])
+        engine.start()
+        engine.process_frame(self.frame)  # start cast and hold left
+        self.clock.advance(.6)
+        self.inputs.tick()  # watchdog releases the stale hold and marks the trip
+        self.assertTrue(self.inputs.watchdog_tripped)
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.ERROR)
+        self.assertFalse(self.inputs.armed)
+        self.assertEqual(self.backend.events.count("press_left"), 1)
+
     def test_capture_dimensions_change_immediately_disarms_engine(self):
         engine = self.make_engine([empty_signals()])
         engine.start()
