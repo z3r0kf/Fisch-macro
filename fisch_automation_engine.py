@@ -277,7 +277,7 @@ class FischAutomationEngine:
                 FishingState.DETECTING_BITE: {"bite"},
                 FishingState.WAITING_FOR_MINIGAME: {"minigame"},
                 FishingState.REELING: {"reel", "progress", "catch"},
-                FishingState.CATCH_CONFIRMATION: {"catch"},
+                FishingState.CATCH_CONFIRMATION: {"catch", "minigame"},
                 FishingState.RECOVERY: set(),
             }.get(self.state, set())
             signals = self.analyzer.detect(frame, stages=analysis_stages)
