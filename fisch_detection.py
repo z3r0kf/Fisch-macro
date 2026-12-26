@@ -248,6 +248,7 @@ def detect_visual_template(
     # Search for a second distinct match outside the best candidate's footprint.
     # This is a second coarse pass, not a full-resolution screen scan.
     second_error = float("inf")
+    second_xy = None
     coarse_x, coarse_y = best_xy
     for y in ys:
         for x in xs:
@@ -255,7 +256,7 @@ def detect_visual_template(
                 continue
             error = score_at(x, y)
             if error < second_error:
-                second_error = error
+                second_error, second_xy = error, (x, y)
 
     # Refine every pixel in the local stride-sized neighbourhood. The final
     # position is pixel-accurate without scanning every possible screen pixel.
@@ -269,6 +270,18 @@ def detect_visual_template(
             error = score_at(x, y)
             if error < best_error:
                 best_error, best_xy = error, (x, y)
+
+    # Refine the runner-up too, so off-grid duplicate matches cannot slip past
+    # the ambiguity guard merely because the coarse stride missed their centre.
+    if second_xy is not None:
+        sx, sy = second_xy
+        for y in range(max(0, sy - stride + 1), min(sh - th, sy + stride - 1) + 1):
+            for x in range(max(0, sx - stride + 1), min(sw - tw, sx + stride - 1) + 1):
+                if abs(x - best_xy[0]) < tw and abs(y - best_xy[1]) < th:
+                    continue
+                error = score_at(x, y)
+                if error < second_error:
+                    second_error = error
 
     # Two similarly good matches at distinct screen positions are ambiguous;
     # never guess which prompt/control the user intended.
