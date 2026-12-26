@@ -462,6 +462,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             raise RuntimeError("The selected rod profile no longer exists.")
         calibration = self._get_or_create_calibration()
         calibration, detectors = self.calibration_store.load(profile.name)
+        if self.last_frame.size != calibration.capture_size:
+            raise RuntimeError(
+                "Current capture dimensions do not match this rod's calibration. "
+                "Re-mark the regions and recapture templates.")
         inputs = SafeInputController(
             PynputBackend(), focus_check=roblox_is_foreground, max_hold_seconds=0.5)
         try:
