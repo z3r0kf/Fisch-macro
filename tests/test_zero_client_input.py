@@ -63,14 +63,16 @@ class SafeInputTests(unittest.TestCase):
         self.assertEqual(self.backend.events, ["press_left", "release_left"])
         self.assertFalse(self.controller.held_inputs)
 
-    def test_repeated_hold_does_not_extend_maximum_duration(self):
+    def test_heartbeat_keeps_control_held_but_stall_releases_it(self):
         self.controller.arm()
         self.controller.hold_left()
         self.clock.advance(.15)
         self.controller.hold_left()
-        self.clock.advance(.06)
-        with self.assertRaises(RuntimeError):
-            self.controller.hold_left()
+        self.clock.advance(.15)
+        self.controller.tick()
+        self.assertEqual(self.backend.events, ["press_left"])
+        self.clock.advance(.21)
+        self.controller.tick()
         self.assertEqual(self.backend.events, ["press_left", "release_left"])
 
     def test_close_always_disarms(self):
