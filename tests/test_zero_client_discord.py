@@ -68,6 +68,7 @@ class DiscordWebhookTests(unittest.TestCase):
             "https://discord.com.evil.example/api/webhooks/1/token",
             "https://user:pass@discord.com/api/webhooks/1/token",
             "https://discord.com/api/webhooks/1/token?x=1",
+            "https://discord.com:invalid/api/webhooks/1/token",
         ):
             with self.subTest(value=value), self.assertRaises(DiscordConfigurationError):
                 validate_webhook_url(value)
