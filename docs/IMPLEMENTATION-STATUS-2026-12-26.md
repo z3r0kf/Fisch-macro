@@ -25,22 +25,22 @@ This report separates code that has been added from features that are genuinely 
 
 - Shake-required profiles cannot skip the shake state; no-shake profiles cannot enter it. Bite detection and minigame waiting remain ordered after that profile-specific branch. Unit tests cover both paths.
 
-## Still incomplete / not verified
-- The current drawn monkey is not the exact simple sunglasses-monkey reference selected by the user. The mascot click is wired, but the artwork must be replaced only when the exact reference can be recovered/provided; do not substitute a different design.
+## Still incomplete / not verified\n\n- Live fishing is not complete. Cast/reel control primitives and safe input are separately tested, but there is no live detection-to-state-to-input loop.
+- The app now draws an original smiling monkey wearing purple sunglasses in the black/purple palette. It is a fresh approximation of the user's requested mascot style; exact visual matching to the original reference still needs the reference image.
 - The main app still uses a left navigation rail and notebook tabs; it is not yet a fully custom polished navigation shell.
 - Keybinds are editable and collision-checked. The F8-F11 automation shortcuts only change saved preference states; they do not control Fisch until an automation engine exists.
 - Discord connection, account information, official community link and support portal are placeholders.
 - Auto Fishing, Auto Reel and Perfect Cast do not control Fisch. The state machine now enforces the corrected rod-specific order: cast → shake → detect bite → wait for minigame → reel → confirm catch when shaking is required; profiles that skip shaking go cast → detect bite → wait for minigame → reel → confirm catch. Rod profiles can create the matching guarded state machine, but live screen recognition, rod identification and game input are not connected.
-- No real-game calibration or end-to-end Fisch automation test has been possible from repository-only changes.
+- No real-game calibration or end-to-end Fisch automation test has been possible from repository-only changes. Generic template matching is now coarse-to-fine (pixel-refined locally) rather than an expensive full-screen pixel scan.
 - AI key format is checked before storage; actual validity is determined by the first API request. API use can cost money.
 - Automated tests mock the API and credential store; no real user key or live billable API request has been used.
-- The new Windows CI run must pass compilation, all unit tests and executable packaging before the build can be called CI-verified.
+- The Windows validation workflow has passed unit tests and built/uploaded a Windows executable for the tested commit. Later changes to the detector and input watchdog require a fresh run before the latest source can be called CI-verified.
 - The UI still needs manual Windows interaction testing at different display scales and window sizes.
 
 ## Next engineering priorities
 1. Collect current Fisch screenshots for cast, shake, reel, and catch-confirmation states; create labelled fixtures from them.
 3. Calibrate detector profiles against genuine Fisch captures, then add shape/temporal validation and false-positive tests.
 4. Add capture annotation tools for target rectangles, bar bounds, prompt regions and confidence labels so every detector change can be regression-tested.
-5. Connect only validated detections to a transparent, cancellable OS-level input adapter with guaranteed release on stop, focus loss, exceptions, and shutdown.
+5. Connect only validated detections to the OS-level input adapter; wire emergency stop, focus-loss handling and app shutdown to release/disarm it.
 6. Implement catch confirmation and recovery before enabling continuous fishing.
 7. Replace the temporary mascot only when the exact user-approved sunglasses-monkey reference is available; finish manual UI/accessibility testing.
