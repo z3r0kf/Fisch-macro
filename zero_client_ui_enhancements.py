@@ -11,6 +11,7 @@ from tkinter import messagebox, simpledialog, ttk
 from zero_client_ai import AIKeyStore, OpenAIAssistant, AIConfigurationError, AIRequestError
 from zero_client_core import THEMES
 from zero_client_features import AutomationPreferences, FeatureSettingsStore, Keybinds
+from rod_profiles import RodProfile, RodProfileStore
 
 
 class ZeroClientEnhancements:
@@ -19,6 +20,17 @@ class ZeroClientEnhancements:
         self.ai_assistant = OpenAIAssistant(self.ai_key_store)
         self.feature_store = FeatureSettingsStore(Path.home() / ".zero-client" / "feature-settings.json")
         self.automation_prefs, self.keybinds = self.feature_store.load()
+        self.rod_profile_store = RodProfileStore(Path.home() / ".zero-client" / "rod-profiles.json")
+        self.rod_profiles = self.rod_profile_store.load()
+        self.rod_profile_selection_path = Path.home() / ".zero-client" / "active-rod-profile.txt"
+        try:
+            saved_profile_name = self.rod_profile_selection_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            saved_profile_name = ""
+        self.active_rod_profile_name = next(
+            (p.name for p in self.rod_profiles if p.name.casefold() == saved_profile_name.casefold()),
+            self.rod_profiles[0].name,
+        )
         if not self.feature_store.path.exists():
             self.keybinds.emergency_stop = self.settings.emergency_hotkey
         self.settings.emergency_hotkey = self.keybinds.emergency_stop
@@ -80,10 +92,14 @@ class ZeroClientEnhancements:
         ttk.Button(self.logs_page, text="OPEN LOG FILE", command=self._open_log).pack(anchor="w")
 
         self._page_heading(self.rod_profiles_page, "Rod profiles",
-            "Rod-specific calibration is planned. Current saved profiles only contain screen-capture regions.")
-        tk.Label(self.rod_profiles_page,
-            text="Not implemented yet — no rod detection or rod-specific behaviour is claimed.",
-            bg="#0b0a12", fg="#9ba8b8", font=("Segoe UI", 9)).pack(anchor="w")
+            "Give each rod its own fishing sequence and minigame configuration.")
+        self.rod_profiles_summary = tk.Label(
+            self.rod_profiles_page, text="", bg="#0b0a12", fg="#edf2f7",
+            font=("Segoe UI", 9), justify="left", anchor="w")
+        self.rod_profiles_summary.pack(anchor="w", fill="x", pady=(0, 12))
+        ttk.Button(self.rod_profiles_page, text="MANAGE ROD PROFILES",
+                   command=self._open_rod_profiles_manager).pack(anchor="w")
+        self._refresh_rod_profiles_summary()
 
         self.drawer_open = False
         self.drawer = tk.Frame(self.root, bg="#171321", highlightthickness=1,
@@ -95,6 +111,7 @@ class ZeroClientEnhancements:
                  font=("Segoe UI", 11, "bold")).pack(side="left")
         ttk.Button(head, text="×", width=3, command=self._hide_drawer).pack(side="right")
         self._build_drawer_automation_controls()
+        self._build_drawer_rod_profiles()
         tk.Label(self.drawer, text="KEYBINDS", bg="#171321", fg="#b58cff",
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(4, 8))
         self.hotkey_var.set(self.keybinds.emergency_stop)
@@ -182,6 +199,193 @@ class ZeroClientEnhancements:
         tk.Label(section, text="Preferences save locally. Unavailable engines stay inactive.",
                  bg="#171321", fg="#f2c66d", wraplength=300, justify="left",
                  font=("Segoe UI", 7)).pack(anchor="w", pady=(5, 0))
+
+
+    def _build_drawer_rod_profiles(self):
+        """Compact Rod Profiles selector in the three-line settings drawer."""
+        section = tk.Frame(self.drawer, bg="#171321")
+        section.pack(fill="x", pady=(0, 10))
+        tk.Label(section, text="ROD PROFILES", bg="#171321", fg="#b58cff",
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(2, 5))
+        self.active_rod_profile_var = tk.StringVar(value=self.active_rod_profile_name)
+        self.rod_profile_selector = ttk.Combobox(
+            section, textvariable=self.active_rod_profile_var, state="readonly",
+            values=[profile.name for profile in self.rod_profiles])
+        self.rod_profile_selector.pack(fill="x", pady=(0, 5))
+        self.rod_profile_selector.bind("<<ComboboxSelected>>", self._select_active_rod_profile)
+        ttk.Button(section, text="MANAGE ROD PROFILES",
+                   command=self._open_rod_profiles_manager).pack(fill="x")
+        tk.Label(section, text="Standard and custom minigames can use separate workflows.",
+                 bg="#171321", fg="#9ba8b8", wraplength=275, justify="left",
+                 font=("Segoe UI", 7)).pack(anchor="w", pady=(4, 0))
+
+    def _select_active_rod_profile(self, _event=None):
+        selected = self.active_rod_profile_var.get()
+        if any(profile.name == selected for profile in self.rod_profiles):
+            self.active_rod_profile_name = selected
+            self.rod_profile_selection_path.parent.mkdir(parents=True, exist_ok=True)
+            self.rod_profile_selection_path.write_text(selected, encoding="utf-8")
+            self._refresh_rod_profiles_summary()
+
+    def _refresh_rod_profiles_summary(self):
+        if not hasattr(self, "rod_profiles_summary"):
+            return
+        lines = []
+        for profile in self.rod_profiles:
+            active = "  <- ACTIVE" if profile.name == self.active_rod_profile_name else ""
+            shake = "Shake required" if profile.shake_required else "Skips shake"
+            game = profile.minigame_name if profile.minigame_type == "custom" else "Standard minigame"
+            lines.append(f"- {profile.name}{active}\n  {shake} · {game}")
+        self.rod_profiles_summary.configure(text="\n\n".join(lines))
+
+    def _refresh_rod_profile_controls(self):
+        if hasattr(self, "rod_profile_selector"):
+            self.rod_profile_selector.configure(values=[p.name for p in self.rod_profiles])
+            self.active_rod_profile_var.set(self.active_rod_profile_name)
+        self._refresh_rod_profiles_summary()
+
+    def _open_rod_profiles_manager(self):
+        existing = getattr(self, "_rod_profile_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            return
+        window = tk.Toplevel(self.root)
+        self._rod_profile_window = window
+        window.title("Zero Client · Rod Profiles")
+        window.geometry("500x480")
+        window.minsize(440, 420)
+        window.configure(bg="#0b0a12")
+        tk.Label(window, text="ROD PROFILES", bg="#0b0a12", fg="#edf2f7",
+                 font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=18, pady=(16, 3))
+        tk.Label(window, text="Standard rods: cast → shake → detect bite → wait for minigame → confirm catch. Rods that skip shaking: cast → detect bite → minigame → catch.",
+                 bg="#0b0a12", fg="#9ba8b8", wraplength=455, justify="left",
+                 font=("Segoe UI", 8)).pack(anchor="w", padx=18, pady=(0, 12))
+        body = tk.Frame(window, bg="#0b0a12")
+        body.pack(fill="both", expand=True, padx=18, pady=(0, 14))
+        left = tk.Frame(body, bg="#171321", padx=8, pady=8)
+        left.pack(side="left", fill="y")
+        tk.Label(left, text="SAVED PROFILES", bg="#171321", fg="#b58cff",
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w")
+        listing = tk.Listbox(left, width=18, bg="#100d18", fg="#edf2f7",
+                             selectbackground="#49336a", relief="flat",
+                             highlightthickness=0, exportselection=False)
+        listing.pack(fill="y", expand=True, pady=(6, 0))
+        right = tk.Frame(body, bg="#0b0a12")
+        right.pack(side="left", fill="both", expand=True, padx=(14, 0))
+        name_var = tk.StringVar()
+        shake_var = tk.StringVar(value="Required")
+        game_var = tk.StringVar(value="Standard")
+        custom_name_var = tk.StringVar()
+
+        def field(label, widget):
+            tk.Label(right, text=label, bg="#0b0a12", fg="#edf2f7",
+                     font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(5, 3))
+            widget.pack(fill="x")
+
+        field("ROD / PROFILE NAME", ttk.Entry(right, textvariable=name_var))
+        field("SHAKE STEP", ttk.Combobox(right, textvariable=shake_var,
+              values=("Required", "Skip"), state="readonly"))
+        field("MINIGAME TYPE", ttk.Combobox(right, textvariable=game_var,
+              values=("Standard", "Custom"), state="readonly"))
+        field("CUSTOM MINIGAME NAME", ttk.Entry(right, textvariable=custom_name_var))
+        tk.Label(right, text="Custom minigames get their own named profile and can be calibrated independently.",
+                 bg="#0b0a12", fg="#9ba8b8", wraplength=235, justify="left",
+                 font=("Segoe UI", 8)).pack(anchor="w", pady=(8, 0))
+        selected_name = [None]
+
+        def load_editor(profile):
+            selected_name[0] = profile.name
+            name_var.set(profile.name)
+            shake_var.set("Required" if profile.shake_required else "Skip")
+            game_var.set("Custom" if profile.minigame_type == "custom" else "Standard")
+            custom_name_var.set(profile.minigame_name)
+
+        def refresh_list(select_name=None):
+            listing.delete(0, "end")
+            for profile in self.rod_profiles:
+                listing.insert("end", profile.name)
+            target = select_name or self.active_rod_profile_name
+            for index, profile in enumerate(self.rod_profiles):
+                if profile.name == target:
+                    listing.selection_set(index)
+                    listing.activate(index)
+                    load_editor(profile)
+                    break
+
+        def on_select(_event=None):
+            selected = listing.curselection()
+            if selected:
+                load_editor(self.rod_profiles[selected[0]])
+
+        listing.bind("<<ListboxSelect>>", on_select)
+
+        def new_profile():
+            selected_name[0] = None
+            listing.selection_clear(0, "end")
+            name_var.set("")
+            shake_var.set("Required")
+            game_var.set("Standard")
+            custom_name_var.set("")
+
+        def save_profile():
+            try:
+                profile = RodProfile(
+                    name=name_var.get().strip(),
+                    shake_required=shake_var.get() == "Required",
+                    minigame_type="custom" if game_var.get() == "Custom" else "standard",
+                    minigame_name=custom_name_var.get().strip(),
+                )
+                profiles = list(self.rod_profiles)
+                match = next((i for i, item in enumerate(profiles)
+                              if item.name.casefold() == (selected_name[0] or profile.name).casefold()), None)
+                if match is None:
+                    if any(item.name.casefold() == profile.name.casefold() for item in profiles):
+                        raise ValueError("A profile with that name already exists.")
+                    profiles.append(profile)
+                else:
+                    if any(i != match and item.name.casefold() == profile.name.casefold()
+                           for i, item in enumerate(profiles)):
+                        raise ValueError("A profile with that name already exists.")
+                    profiles[match] = profile
+                self.rod_profile_store.save(profiles)
+                self.rod_profiles = profiles
+                self.active_rod_profile_name = profile.name
+                self.rod_profile_selection_path.parent.mkdir(parents=True, exist_ok=True)
+                self.rod_profile_selection_path.write_text(profile.name, encoding="utf-8")
+                self._refresh_rod_profile_controls()
+                selected_name[0] = profile.name
+                refresh_list(profile.name)
+                messagebox.showinfo("Rod profile", "Profile saved locally.", parent=window)
+            except (OSError, TypeError, ValueError) as exc:
+                messagebox.showerror("Rod profile", str(exc), parent=window)
+
+        def delete_profile():
+            if len(self.rod_profiles) <= 1:
+                messagebox.showinfo("Rod profile", "Keep at least one saved profile.", parent=window)
+                return
+            target = selected_name[0]
+            if not target:
+                return
+            profiles = [profile for profile in self.rod_profiles if profile.name != target]
+            try:
+                self.rod_profile_store.save(profiles)
+                self.rod_profiles = profiles
+                if self.active_rod_profile_name == target:
+                    self.active_rod_profile_name = profiles[0].name
+                    self.rod_profile_selection_path.write_text(self.active_rod_profile_name, encoding="utf-8")
+                self._refresh_rod_profile_controls()
+                selected_name[0] = None
+                refresh_list()
+            except (OSError, ValueError) as exc:
+                messagebox.showerror("Rod profile", str(exc), parent=window)
+
+        actions = tk.Frame(right, bg="#0b0a12")
+        actions.pack(fill="x", pady=(16, 0))
+        ttk.Button(actions, text="NEW", command=new_profile).pack(fill="x", pady=2)
+        ttk.Button(actions, text="SAVE PROFILE", command=save_profile).pack(fill="x", pady=2)
+        ttk.Button(actions, text="DELETE", command=delete_profile).pack(fill="x", pady=2)
+
+        refresh_list()
 
     def _save_keybinds(self):
         try:
