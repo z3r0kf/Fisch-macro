@@ -19,9 +19,11 @@ class FischFrameAnalyzerTests(unittest.TestCase):
             for index, stage in enumerate(("shake", "bite", "reel", "catch")):
                 template = Image.new("RGB", (8, 7), "#e0e0e0")
                 ImageDraw.Draw(template).rectangle((1, 1, 3, 5), fill="#252525")
-                frame.paste(template, (10 + index * 25, 20))
+                left = 10 + index * 25
+                frame.paste(template, (left, 20))
                 store.save("Test Rod", stage, template)
-                regions[stage] = NormalizedRegion(0, 0, 1, 1)
+                regions[stage] = NormalizedRegion(
+                    left / 120, 20 / 80, 8 / 120, 7 / 80)
             calibration = FischCalibration("Test Rod", regions=RegionSet(**regions))
             analyzer = FischFrameAnalyzer(
                 calibration, FischCalibrationBundle(), store)
