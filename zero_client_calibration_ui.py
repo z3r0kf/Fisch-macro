@@ -30,6 +30,8 @@ class CalibrationToolsMixin:
         section.pack(fill="x", pady=(16, 0))
         tk.Label(section, text="SCREEN CALIBRATION", bg="#171321", fg="#b58cff",
                  font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        ttk.Button(section, text="START ROD SETUP WIZARD",
+                   command=self._open_rod_setup_wizard).pack(anchor="w", pady=(7, 8))
         tk.Label(section,
                  text="Setup: start the monitor (not Auto Fishing), select a stage, mark its region, then capture its visual template. For automatic rod selection, capture the same hotbar rod-icon area for each rod profile using rod_identity. Sample HSV colours and test current frames before enabling Auto Fishing. Everything is saved locally per rod.",
                  bg="#171321", fg="#9ba8b8", wraplength=700, justify="left",
@@ -68,6 +70,123 @@ class CalibrationToolsMixin:
             font=("Segoe UI", 8), justify="left", anchor="w")
         self.calibration_status_label.pack(fill="x", pady=(9, 0))
         self._refresh_calibration_status()
+
+    def _open_rod_setup_wizard(self):
+        """Guide the user through profile, visual calibration and verification steps."""
+        existing = getattr(self, "_rod_wizard_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            return
+        window = tk.Toplevel(self.root)
+        self._rod_wizard_window = window
+        window.title("Zero Client · Rod Setup Wizard")
+        window.geometry("650x500")
+        window.minsize(580, 450)
+        window.configure(bg="#0b0a12")
+
+        header = tk.Frame(window, bg="#171321", padx=18, pady=14)
+        header.pack(fill="x")
+        tk.Label(header, text="ROD SETUP WIZARD", bg="#171321", fg="#edf2f7",
+                 font=("Segoe UI", 13, "bold")).pack(anchor="w")
+        progress = tk.Label(header, text="", bg="#171321", fg="#b58cff",
+                            font=("Segoe UI", 8, "bold"))
+        progress.pack(anchor="w", pady=(4, 0))
+        body = tk.Frame(window, bg="#0b0a12", padx=20, pady=18)
+        body.pack(fill="both", expand=True)
+        footer = tk.Frame(window, bg="#0b0a12", padx=20, pady=14)
+        footer.pack(fill="x")
+        step = [0]
+        titles = (
+            "1 · Create or select a rod profile",
+            "2 · Capture the fishing UI regions and templates",
+            "3 · Sample the required HSV colours",
+            "4 · Set up optional automatic rod identification",
+            "5 · Test calibration before enabling automation",
+        )
+
+        def action_button(parent, label, callback):
+            ttk.Button(parent, text=label, command=callback).pack(anchor="w", pady=4)
+
+        def render():
+            for child in body.winfo_children():
+                child.destroy()
+            progress.configure(text=f"STEP {step[0] + 1} OF {len(titles)}")
+            tk.Label(body, text=titles[step[0]], bg="#0b0a12", fg="#edf2f7",
+                     font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 10))
+            if step[0] == 0:
+                tk.Label(body,
+                    text="Create a profile for the exact rod you have equipped. Set whether the rod requires the shake stage and choose Standard or Custom for its minigame. Custom profiles are saved separately, but automation stays disabled until that custom handler is implemented and registered.",
+                    bg="#0b0a12", fg="#9ba8b8", wraplength=590, justify="left",
+                    font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 12))
+                tk.Label(body, text="Current active profile: " + self.active_rod_profile_name,
+                         bg="#171321", fg="#b58cff", padx=12, pady=9).pack(anchor="w", pady=(0, 10))
+                action_button(body, "MANAGE ROD PROFILES", self._open_rod_profiles_manager)
+            elif step[0] == 1:
+                tk.Label(body,
+                    text="Start the screen monitor first. Select each stage, mark the smallest stable region containing that UI element, then capture a visual template from a frame where it is visible. Required stages depend on the active profile; standard rods need cast, shake, bite, reel, progress and catch. Rods that skip shaking do not need a shake template.",
+                    bg="#0b0a12", fg="#9ba8b8", wraplength=590, justify="left",
+                    font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 12))
+                self.calibration_stage_var.set("cast")
+                ttk.Combobox(body, textvariable=self.calibration_stage_var, state="readonly",
+                    values=("cast", "shake", "bite", "reel", "progress", "catch"),
+                    width=18).pack(anchor="w", pady=(0, 10))
+                action_button(body, "1 · SELECT REGION FROM LIVE FRAME", self._open_calibration_selector)
+                action_button(body, "2 · CAPTURE VISUAL TEMPLATE", self._open_template_selector)
+                tk.Label(body,
+                    text="Repeat both actions for every required stage. Use tight regions and avoid moving the Fisch window after calibration.",
+                    bg="#0b0a12", fg="#f2c66d", wraplength=590, justify="left",
+                    font=("Segoe UI", 8)).pack(anchor="w", pady=(10, 0))
+            elif step[0] == 2:
+                tk.Label(body,
+                    text="Sample each colour from a live frame. Select the colour role, then sample a small, clean patch from the target/indicator. You must configure all five roles: cast target, cast indicator, reel rectangle, reel target and progress fill.",
+                    bg="#0b0a12", fg="#9ba8b8", wraplength=590, justify="left",
+                    font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 12))
+                ttk.Combobox(body, textvariable=self.calibration_color_var, state="readonly",
+                    values=("cast_target", "cast_indicator", "reel_rectangle",
+                            "reel_target", "progress_fill"), width=22).pack(anchor="w", pady=(0, 10))
+                action_button(body, "SAMPLE SELECTED HSV COLOUR", self._open_color_selector)
+                tk.Label(body,
+                    text="Return here, choose the next colour role and repeat until all five are sampled.",
+                    bg="#0b0a12", fg="#f2c66d", wraplength=590, justify="left",
+                    font=("Segoe UI", 8)).pack(anchor="w", pady=(10, 0))
+            elif step[0] == 3:
+                tk.Label(body,
+                    text="Automatic rod recognition is optional. To enable it, keep the rod icon visible in the same hotbar slot and capture the rod_identity region and template for each profile you want recognised. If templates are missing or ambiguous, Zero Client falls back to your manual profile selection.",
+                    bg="#0b0a12", fg="#9ba8b8", wraplength=590, justify="left",
+                    font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 12))
+                self.calibration_stage_var.set("rod_identity")
+                action_button(body, "SELECT ROD ICON REGION", self._open_calibration_selector)
+                action_button(body, "CAPTURE ROD IDENTITY TEMPLATE", self._open_template_selector)
+                tk.Label(body, text="You can skip this and continue using manual rod selection.",
+                         bg="#0b0a12", fg="#50d890", font=("Segoe UI", 8)).pack(anchor="w", pady=(10, 0))
+            else:
+                tk.Label(body,
+                    text="Start the monitor and keep Fisch visible. Test the current frame, check the calibration status, and test rod identification if you captured identity templates. A complete checklist is not proof of real-game accuracy; validate each stage carefully before relying on automation.",
+                    bg="#0b0a12", fg="#9ba8b8", wraplength=590, justify="left",
+                    font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 12))
+                action_button(body, "TEST CURRENT FRAME", self._test_current_frame)
+                action_button(body, "TEST ROD IDENTIFICATION", self._test_rod_identity)
+                action_button(body, "REFRESH CALIBRATION STATUS", self._refresh_calibration_status)
+                status = getattr(self, "calibration_status_label", None)
+                if status is not None:
+                    tk.Label(body, text=status.cget("text"), bg="#171321", fg="#f2c66d",
+                             wraplength=590, justify="left", padx=10, pady=10).pack(
+                                 anchor="w", fill="x", pady=(8, 0))
+
+            for child in footer.winfo_children():
+                child.destroy()
+            if step[0] > 0:
+                ttk.Button(footer, text="BACK", command=lambda: change_step(-1)).pack(side="left")
+            if step[0] < len(titles) - 1:
+                ttk.Button(footer, text="NEXT", command=lambda: change_step(1)).pack(side="right")
+            else:
+                ttk.Button(footer, text="FINISH", command=window.destroy).pack(side="right")
+
+        def change_step(delta):
+            step[0] = max(0, min(len(titles) - 1, step[0] + delta))
+            render()
+
+        render()
 
     def _get_or_create_calibration(self):
         rod = next((p for p in self.rod_profiles
