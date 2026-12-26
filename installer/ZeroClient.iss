@@ -13,7 +13,7 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\Zero Client
 DefaultGroupName=Zero Client
 DisableProgramGroupPage=yes
-OutputDir=dist\installer
+OutputDir=..\dist\installer
 OutputBaseFilename=ZeroClient-Setup-{#MyAppVersion}
 Compression=lzma2
 SolidCompression=yes
@@ -30,7 +30,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
-Source: "dist\ZeroClient.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\ZeroClient.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Zero Client"; Filename: "{app}\{#MyAppExeName}"
