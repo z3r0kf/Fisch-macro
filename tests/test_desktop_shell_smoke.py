@@ -40,6 +40,21 @@ class DesktopShellSmokeTests(unittest.TestCase):
                 ["DASHBOARD", "AUTOMATIONS", "CAPTURE", "SETTINGS",
                  "STATISTICS", "LOGS", "ROD PROFILES"],
             )
+            fishing_page = app.automation_detail_pages["Auto Fishing"]
+            action_frame = next(
+                child for child in fishing_page.winfo_children()
+                if any(isinstance(item, ttk.Button) for item in child.winfo_children())
+            )
+            action_buttons = [
+                item for item in action_frame.winfo_children()
+                if isinstance(item, ttk.Button)
+            ]
+            self.assertEqual(len(action_buttons), 4)
+            self.assertEqual(
+                {(int(item.grid_info()["row"]), int(item.grid_info()["column"]))
+                 for item in action_buttons},
+                {(0, 0), (0, 1), (1, 0), (1, 1)},
+            )
 
             app.rod_profiles = [RodProfile("No Shake Test Rod", shake_required=False)]
             app.rod_profile_store.save(app.rod_profiles)
