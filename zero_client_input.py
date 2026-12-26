@@ -139,11 +139,9 @@ class SafeInputController:
     def _release(self, name: str) -> None:
         if name not in self._held:
             return
-        try:
-            getattr(self.backend, "release_" + name)()
-        finally:
-            self._held.discard(name)
-            self._last_heartbeat.pop(name, None)
+        getattr(self.backend, "release_" + name)()
+        self._held.discard(name)
+        self._last_heartbeat.pop(name, None)
 
     def hold_left(self) -> None:
         self._press("left")
@@ -178,6 +176,9 @@ class SafeInputController:
     def tick(self) -> None:
         """Call from the control loop; releases a key if its bounded hold elapsed."""
         with self._lock:
+            if self._held and not self._armed:
+                self.release_all()
+                return
             if self._held and not self.focus_check():
                 try:
                     self.release_all()
