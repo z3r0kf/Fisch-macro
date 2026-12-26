@@ -1,0 +1,52 @@
+# Fisch feature research — Zero Client
+
+Research checked: 26 December 2026. This document records public behaviour and product ideas only. Zero Client must implement its own code, artwork and UI; it must not copy ExoPanda source, private interfaces, binaries or proprietary assets.
+
+## Verified Fisch loop
+
+The current Fisch Wiki describes:
+- Cast charge: hold the cast control and release while the moving indicator is inside the green target to obtain the longest cast.
+- Shake prompts: appear at random screen positions after casting; pressing them reduces lure time. They are helpful, but not mandatory in every build/rod setup.
+- Bite: an exclamation indicator and sound signal a hooked fish.
+- Reel minigame: the fish marker moves across the minigame. The player moves the control rectangle by holding left-click/Space; release moves it back. Keep the fish marker inside the control rectangle while the lower progress meter fills.
+- Perfect catch: keeping the fish inside the bar for the full catch is a distinct success outcome and provides a reward/XP bonus.
+
+Sources:
+- Fisch Wiki, Fishing: https://fisch.wiki/wiki/fishing/
+- Fisch Wiki, Casting: https://fisch.wiki/wiki/casting/
+- Fisch Wiki, Mechanics: https://fischepedia.com/wiki/mechanics/
+- Roblox Fisch experience description: https://www.roblox.com/games/16732694052/Fisch
+
+The wiki describes the broad game loop. Zero Client must preserve the user's explicitly specified profile sequence: standard rod = cast → shake → bite → minigame → catch; no-shake profile = cast → bite → minigame → catch. A profile must never be silently reclassified.
+
+## Public ExoPanda feature ideas
+
+The current public ExoPanda Fisch guide describes normal-rod and custom-rod modes, per-feature dashboard status, Auto Cast, Perfect Cast, Auto Shake, Auto Reel, Auto Aquarium, Auto Totems and Auto Appraisal:
+- https://exopanda.com/guides/fisch
+- https://exopanda.com/guides/fisch/custom-rods
+- https://exopanda.com/guides/fisch/setup
+
+A public ExoPanda video published 24 December 2026 discusses its newer AI mode, custom model training, and examples including Black Fairy, Stellarwave, Halibut Harpoon, Record Breaker, Lullaby, Pinion's Aria and Noiseform:
+- https://www.youtube.com/watch?v=ngrz3azKmEU
+
+Feature ideas worth considering, in this order:
+1. Finish and validate the core cast/shake/bite/reel/catch loop.
+2. Custom minigame handler plug-in points and user-calibrated rod profiles.
+3. Auto Aquarium reminder/interaction flow (the public guide describes hourly feeding).
+4. Auto Totem scheduler (time/day-night aware, but require explicit user choices).
+5. Appraiser helper with user-selected target weight/mutation and a clear stop condition.
+6. Optional Discord catch alerts and session summaries.
+7. Weather/event helper based on verified in-game state, not guessed timing.
+
+These are research candidates, not implemented features. Do not expose toggles that imply a feature is working before its handler, tests and UI status are complete.
+
+## Safety and implementation boundaries
+
+ExoPanda's own public FAQ describes screen-based image/color/AI recognition and ordinary OS input. It also describes a memory-reading mode. Zero Client will stay on the visible-screen + normal OS input route: no Roblox process memory reading/writing, DLL injection, hooks, file modification, stealth, anti-cheat evasion or concealment. No macro can promise zero ban risk; users must check Fisch/Roblox rules.
+
+## Current Zero Client engineering additions
+
+- `fisch_calibration.py`: versioned, per-rod calibration records, normalized screen regions, thresholds and optional HSV detector settings. An empty profile is deliberately not considered calibrated.
+- `zero_client_input.py`: disarmed-by-default input adapter abstraction, Roblox foreground check, bounded holds, focus-loss disarm and release-all cleanup. This is a tested safety foundation, not yet connected to the fishing UI/state loop.
+- `tests/test_fisch_calibration.py` and `tests/test_zero_client_input.py`: deterministic tests using temporary files and a fake input backend.
+- The client still does not have a validated live Fisch recognizer or a connected end-to-end fishing loop. Real captures and manual Windows testing remain required before Auto Fishing can be enabled.
