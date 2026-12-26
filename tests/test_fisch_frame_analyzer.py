@@ -19,7 +19,7 @@ class FischFrameAnalyzerTests(unittest.TestCase):
             for index, stage in enumerate(("cast", "shake", "bite", "reel", "progress", "catch")):
                 template = Image.new("RGB", (8, 7), "#e0e0e0")
                 ImageDraw.Draw(template).rectangle((1, 1, 3, 5), fill="#252525")
-                left = 10 + index * 25
+                left = 5 + index * 18
                 frame.paste(template, (left, 20))
                 store.save("Test Rod", stage, template)
                 regions[stage] = NormalizedRegion(
