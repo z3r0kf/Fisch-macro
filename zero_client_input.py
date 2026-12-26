@@ -17,6 +17,7 @@ class InputBackend(Protocol):
     def release_left(self) -> None: ...
     def press_space(self) -> None: ...
     def release_space(self) -> None: ...
+    def click_at(self, x: int, y: int) -> None: ...
 
 
 class PynputBackend:
@@ -41,6 +42,13 @@ class PynputBackend:
 
     def release_space(self) -> None:
         self._keyboard.release(self._space)
+
+    def click_at(self, x: int, y: int) -> None:
+        self._mouse.position = (x, y)
+        try:
+            self._mouse.press(self._left)
+        finally:
+            self._mouse.release(self._left)
 
 
 def roblox_is_foreground() -> bool:
@@ -150,6 +158,22 @@ class SafeInputController:
     def release_space(self) -> None:
         with self._lock:
             self._release("space")
+
+    def click_at(self, x: int, y: int) -> None:
+        """Click a detected screen coordinate only while armed and Roblox-focused."""
+        if type(x) is not int or type(y) is not int or not (0 <= x <= 32767 and 0 <= y <= 32767):
+            raise ValueError("click coordinates must be integer screen pixels from 0 to 32767")
+        with self._lock:
+            self._check_ready()
+            try:
+                self.backend.click_at(x, y)
+            except Exception:
+                self._armed = False
+                try:
+                    self.release_all()
+                except Exception:
+                    pass
+                raise
 
     def tick(self) -> None:
         """Call from the control loop; releases a key if its bounded hold elapsed."""
