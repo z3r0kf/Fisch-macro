@@ -427,7 +427,6 @@ class FischAutomationEngine:
                     self._catch_absent_frames += 1
                     if self._catch_absent_frames >= 2:
                         self.recovery_count = 0
-                        self.catch_count += 1
                         self._transition(
                             FishingState.CHECK_READY,
                             "catch confirmed and UI cleared; next cast is safe")
