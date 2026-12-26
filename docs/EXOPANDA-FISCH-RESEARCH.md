@@ -19,6 +19,17 @@ Sources:
 
 The wiki describes the broad game loop. Zero Client must preserve the user's explicitly specified profile sequence: standard rod = cast → shake → bite → minigame → catch; no-shake profile = cast → bite → minigame → catch. A profile must never be silently reclassified.
 
+## Fisch mechanics that matter to an adaptive controller
+
+The current Fisch Wiki's stats page distinguishes several mechanics that should not be collapsed into one generic "difficulty" setting:
+- **Lure Speed** changes how quickly the fish hooks; shake prompts subtract lure time.
+- **Control** changes the width of the player's control bar.
+- **Resilience** affects fish movement frequency, speed and distance.
+- **Progress Speed** changes how quickly the catch-progress meter fills; sufficiently negative values can make progress run backwards.
+- Fish movement can be irregular, and some effects can interrupt movement. The controller should therefore react to measured positions and progress rather than assume a fixed target velocity or fixed catch duration.
+
+Source: https://fisch.wiki/wiki/stats/
+
 ## Public ExoPanda feature ideas
 
 The current public ExoPanda Fisch guide describes normal-rod and custom-rod modes, per-feature dashboard status, Auto Cast, Perfect Cast, Auto Shake, Auto Reel, Auto Aquarium, Auto Totems and Auto Appraisal:
@@ -43,9 +54,9 @@ These are research candidates, not implemented features. Do not expose toggles t
 ## Fisch Wiki checks for the optional systems
 
 The additional ideas above are grounded in current wiki pages, with important guardrails:
-- **Personal Aquarium:** rewards are collected hourly; fish food can alter C$/XP/item rates. This makes an hourly reminder/status helper a safer first feature than attempting to rearrange fish automatically. Source: https://fisch.wiki/wiki/personal-aquarium/
-- **Day/night and totems:** the wiki describes an approximately 25-minute day/night cycle, and Sundial Totems accelerate the cycle. Totems can affect other players and time-sensitive activities, so any scheduler must be opt-in, respect cooldowns, and show the intended action before using one. Sources: https://fisch.wiki/wiki/server-events/ and https://fisch.wiki/wiki/sundial-totem/
-- **Aurora Totem:** the wiki lists a C$500,000 purchase cost and a server-wide Aurora Borealis effect. This is an expensive, consequential action and should never be triggered by an unattended default. Source: https://fisch.wiki/wiki/aurora-totem/
+- **Personal Aquarium:** access begins at level 25; the aquarium generates C$/XP/items hourly while online and offline, with offline earnings lower than online. Fish food changes the reward multipliers. An hourly reminder/status helper is safer than automatically rearranging fish or buying food. Source: https://fisch.wiki/wiki/personal-aquarium/
+- **Day/night and totems:** the current wiki describes a roughly 25-minute day/night cycle. Sundial Totems accelerate the cycle and have a one-minute cooldown; use also announces to the whole server, so a scheduler should be opt-in and cooldown-aware. Sources: https://fisch.wiki/wiki/server-events/ and https://fisch.wiki/wiki/sundial-totem/
+- **Aurora Totem:** the current wiki lists C$500,000 at its Brine Pool source (with a lower Daily Shop price) and a server-wide 7x luck effect through the night. It is a costly server-wide action and should never be triggered by an unattended default. Sources: https://fisch.wiki/wiki/aurora-totem/ and https://fisch.wiki/wiki/aurora-borealis/
 - **Appraiser:** the Moosewood Appraiser charges a variable fee and can increase or decrease weight or change a fish's mutation. The wiki says Shiny and Sparkling persist, while other mutations can be lost. An appraiser helper must require a selected fish, show the estimated/cost risk where known, and stop on uncertain UI; never reroll automatically without explicit confirmation. Sources: https://fisch.wiki/wiki/appraiser/ and https://fisch.wiki/wiki/mutations/
 - **Newer Appraiser variant:** the Drowned Appraiser in Tidefall has different fees and mutation/weight behaviour, so it must be treated as a separate NPC/workflow rather than reusing Moosewood settings. Source: https://fisch.wiki/wiki/tidefall/
 
@@ -55,7 +66,9 @@ ExoPanda's own public FAQ describes screen-based image/color/AI recognition and 
 
 ## Current Zero Client engineering additions
 
-- `fisch_calibration.py`: versioned, per-rod calibration records, normalized screen regions, thresholds and optional HSV detector settings. An empty profile is deliberately not considered calibrated.
-- `zero_client_input.py`: disarmed-by-default input adapter abstraction, Roblox foreground check, bounded holds, focus-loss disarm and release-all cleanup. This is a tested safety foundation, not yet connected to the fishing UI/state loop.
+- `fisch_calibration.py`: versioned, per-rod calibration records, normalized screen regions, thresholds and optional HSV detector settings. An empty profile is deliberately not considered calibrated; legacy calibration filenames migrate safely.
+- `fisch_templates.py`: validated local-only visual template storage per rod and stage.
+- `fisch_detection.py`: coarse-to-fine template matching with pixel-level local refinement, low-detail rejection and ambiguous-match rejection.
+- `zero_client_input.py`: disarmed-by-default input adapter, Roblox foreground check, independent heartbeat watchdog, bounded holds, focus-loss disarm and release-all cleanup. This is a tested safety foundation, not yet connected to the fishing UI/state loop.
 - `tests/test_fisch_calibration.py` and `tests/test_zero_client_input.py`: deterministic tests using temporary files and a fake input backend.
 - The client still does not have a validated live Fisch recognizer or a connected end-to-end fishing loop. Real captures and manual Windows testing remain required before Auto Fishing can be enabled.
