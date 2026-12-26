@@ -288,11 +288,11 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             if title == "Auto Fishing":
                 actions = tk.Frame(page, bg="#171321", padx=14, pady=12)
                 actions.pack(fill="x", pady=(0, 10))
-                ttk.Button(actions, text="START / STOP AUTO FISHING · F6",
+                ttk.Button(actions, text="START / STOP AUTO FISHING · " + self.keybinds.start_stop,
                            command=self._toggle_automation_master).pack(side="left")
-                ttk.Button(actions, text="EMERGENCY STOP · F7",
+                ttk.Button(actions, text="EMERGENCY STOP · " + self.keybinds.emergency_stop,
                            command=self._stop).pack(side="left", padx=(8, 0))
-                ttk.Button(actions, text="PAUSE ALL · F8",
+                ttk.Button(actions, text="PAUSE ALL · " + self.keybinds.pause_all,
                            command=self._toggle_pause_from_hotkey).pack(side="left", padx=(8, 0))
             for key, label, detail, available in entries:
                 card = tk.Frame(page, bg="#171321", padx=17, pady=15)
