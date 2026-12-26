@@ -38,6 +38,13 @@ class ControlTests(unittest.TestCase):
         self.assertFalse(shake.update(detection))
         self.assertEqual(self.backend.events, [("click_at", 120, 220)])
 
+    def test_shake_prompt_applies_capture_region_screen_origin(self):
+        shake = ShakePromptController(
+            self.inputs, stable_frames=1, screen_origin=(-100, 50))
+        detection = ShakePromptDetection(True, (10, 20, 30, 40), .99, "match")
+        self.assertTrue(shake.update(detection))
+        self.assertEqual(self.backend.events, [("click_at", -80, 80)])
+
     def test_shake_prompt_ignores_low_confidence_match(self):
         shake = ShakePromptController(self.inputs, stable_frames=1, minimum_confidence=.95)
         weak = ShakePromptDetection(True, (10, 20, 30, 40), .7, "weak")
