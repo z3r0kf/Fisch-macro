@@ -13,7 +13,7 @@ import math
 import time
 from typing import Callable
 
-from PIL import Image
+from PIL import Image, ImageStat
 
 from fisch_calibration import FischCalibration, FischCalibrationBundle
 from fisch_control import CastChargeController, ReelController, ShakePromptController
@@ -98,12 +98,17 @@ class FischAutomationEngine:
         required_templates = ["cast", "bite", "reel", "progress", "catch"]
         if profile.shake_required:
             required_templates.append("shake")
+        saved_templates = set(templates.list_stages(profile.name))
         missing_templates = [
-            name for name in required_templates
-            if name not in set(templates.list_stages(profile.name))
+            name for name in required_templates if name not in saved_templates
         ]
         if missing_templates:
             raise ValueError("missing visual templates: " + ", ".join(missing_templates))
+        for stage in required_templates:
+            sample = templates.load(profile.name, stage).convert("L")
+            if sample.width < 4 or sample.height < 4 or ImageStat.Stat(sample).stddev[0] < 2.0:
+                raise ValueError(
+                    f"{stage} template has too little visual detail; recapture a tighter UI sample")
         if type(max_recoveries) is not int or not 1 <= max_recoveries <= 10:
             raise ValueError("max_recoveries must be an integer from 1 to 10")
         if (len(screen_origin) != 2
