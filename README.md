@@ -30,6 +30,7 @@
 - Custom minigame handler registry contract with lifecycle validation; no rod-specific handlers are registered yet, so custom profiles remain safely disabled instead of falling back to the standard reel handler.
 - Opt-in hourly Personal Aquarium reminder while Zero Client is open; reminder only, no game inputs and no reward claiming.
 - Per-feature, fail-closed item/currency budgets for Aquarium, Totems, Potions, Appraisal and Treasure Appraisal, with separate per-action and persistent budget-period caps, explicit confirmation by default, and usage counters that survive restarts until manually reset. These are safety controls only; unfinished game actions remain unavailable.
+- Deterministic, unit-tested planning rules for hourly Aquarium timing, condition/inventory-aware Totem selection, allowlisted inventory-only Potion use, fish-identity-safe appraisal goals, bounded Treasure Appraisal stop conditions, stable weather readings and opt-in bounded reconnect backoff. These planners do not interact with the game; visible-state adapters and transaction-guard integration are still required.
 - Calibration-gated standard-rod automation engine wired to the Auto Fishing toggle, with timeouts, bounded recovery, state history, foreground checks and emergency-stop cleanup. Real-game calibration and end-to-end testing are still required.
 - Game registry foundation, currently with Fisch registered.
 - GitHub latest-release checker; it only reports release metadata and never silently installs updates.
