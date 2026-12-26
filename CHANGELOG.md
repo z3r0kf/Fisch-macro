@@ -7,6 +7,7 @@
 - Live Auto Shake, Auto Reel and Perfect Cast controls. Manual shake/reel modes remain available.
 - Per-rod screen-region, HSV and visual-template calibration tools, with templates cached and matched using vectorized coarse-to-fine detection.
 - Fail-safe input controller with exact Roblox Player foreground guard, focus-loss disarm, heartbeat watchdog and retryable release cleanup.
+- Global F6-F11 hotkeys are suppressed from reaching Fisch; Auto Fishing waits for Roblox foreground focus after confirmation and stops on focus loss.
 - Catch-result and recovery UI-clear gates to prevent unsafe recasts.
 - Persistent confirmed fish-catch totals in Statistics.
 - Opt-in hourly Personal Aquarium reminder. It sends no game input and does not claim rewards.
