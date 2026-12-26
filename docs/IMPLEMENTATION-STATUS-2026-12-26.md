@@ -3,6 +3,7 @@
 This report separates code that has been added from features that are genuinely complete and tested.
 
 ## Implemented in the application code
+- The Capture page now includes a local calibration-sample workflow: while monitoring, users can label and save cast-charge, shake-prompt, reel-minigame, catch-result or unknown-state frames with region metadata. Samples are stored under `~/.zero-client/captures/`; no upload or network transfer occurs. Unit tests cover image/metadata persistence and invalid labels/regions.
 - The three-line settings drawer now exposes persistent, independent toggles for Auto Fishing, Perfect Cast, Auto Shake, Auto Reel, Aquarium, Totems, Potions, Appraiser, Treasure Appraise, Weather Assist, Discord Catch Alerts, Rare Catch Alerts, Hourly Reports, Disconnect Alerts and Auto Reconnect, plus Pause All. These are preference controls only; unfinished engines remain inactive.
 - ExoPanda is not named or branded anywhere in the Zero Client interface; external product research remains confined to internal development documentation.
 - Seven Notebook navigation areas in the requested order: Dashboard, Automations, Capture, Settings, Statistics, Logs, Rod profiles.
