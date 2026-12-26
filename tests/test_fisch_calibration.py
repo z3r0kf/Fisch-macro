@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -65,6 +66,18 @@ class CalibrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = FischCalibrationStore(Path(directory))
             self.assertNotEqual(store._path("Rod+A"), store._path("Rod A"))
+
+    def test_load_migrates_legacy_calibration_filename(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = FischCalibrationStore(root)
+            profile = FischCalibration("Legacy Rod", shake_required=False)
+            legacy_path = root / "legacy-rod.json"
+            legacy_path.write_text(
+                json.dumps(calibration_to_dict(profile)), encoding="utf-8")
+            loaded, _ = store.load("Legacy Rod")
+            self.assertEqual(loaded, profile)
+            self.assertTrue(store._path("Legacy Rod").exists())
 
     def test_rejects_unknown_schema(self):
         with self.assertRaises(ValueError):
