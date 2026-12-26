@@ -14,6 +14,7 @@ from zero_client_features import AutomationPreferences, FeatureSettingsStore, Ke
 from rod_profiles import RodProfile, RodProfileStore
 from zero_client_calibration_ui import CalibrationToolsMixin
 from fisch_automation_engine import FischAutomationEngine
+from fisch_runtime import FischAutomationRuntime
 from zero_client_input import SafeInputController, PynputBackend, roblox_is_foreground
 from fisch_automation_safety import CostProtectionSettings, CostProtectionStore, PROTECTED_FEATURES
 from zero_client_discord import DiscordWebhookClient, DiscordWebhookStore, DiscordConfigurationError, DiscordDeliveryError
@@ -52,6 +53,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.automation_vars = {}
         self.automation_engine = None
         self.automation_inputs = None
+        self.automation_runtime = None
         self.automation_status_label = None
         self._aquarium_reminder_after_id = None
         self.aquarium_reminder_status = None
@@ -795,15 +797,15 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self._set_hourly_reports(enabled)
         if self.automation_engine is not None:
             if feature == "auto_shake":
-                self.automation_engine.set_auto_shake_enabled(enabled)
+                if self.automation_runtime is not None:\n                    self.automation_runtime.set_auto_shake_enabled(enabled)\n                else:\n                    self.automation_engine.set_auto_shake_enabled(enabled)
                 if hasattr(self, "logger"):
                     self.logger.info("Auto Shake %s", "enabled" if enabled else "disabled (manual shake)")
             elif feature == "auto_reel":
-                self.automation_engine.set_auto_reel_enabled(enabled)
+                if self.automation_runtime is not None:\n                    self.automation_runtime.set_auto_reel_enabled(enabled)\n                else:\n                    self.automation_engine.set_auto_reel_enabled(enabled)
                 if hasattr(self, "logger"):
                     self.logger.info("Auto Reel %s", "enabled" if enabled else "disabled (manual reel mode)")
             elif feature == "perfect_cast":
-                self.automation_engine.set_perfect_cast_enabled(enabled)
+                if self.automation_runtime is not None:\n                    self.automation_runtime.set_perfect_cast_enabled(enabled)\n                else:\n                    self.automation_engine.set_perfect_cast_enabled(enabled)
                 if hasattr(self, "logger"):
                     self.logger.info("Perfect Cast %s", "enabled" if enabled else "disabled (standard cast timing)")
         if feature == "auto_fishing":
@@ -961,12 +963,20 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self._fail_pending_fisch_start(engine, str(exc))
             return
         self._last_engine_state = engine.state
+        try:
+            runtime = FischAutomationRuntime(engine)
+            runtime.start()
+            self.automation_runtime = runtime
+        except Exception as exc:
+            self._fail_pending_fisch_start(engine, "Could not start the background fishing worker: " + str(exc))
+            return
         if hasattr(self, "logger"):
             self.logger.info("Auto Fishing armed for rod profile %s", engine.profile.name)
         if self.automation_status_label is not None:
             self.automation_status_label.configure(
-                text="RUNNING · CHECK_READY · visible-screen automation armed.",
+                text="RUNNING · CHECK_READY · background screen analysis armed.",
                 fg="#50d890")
+        self.root.after(50, lambda: self._poll_fisch_runtime_updates(runtime))
 
     def _fail_pending_fisch_start(self, engine, reason):
         if self.automation_engine is not engine:
@@ -978,14 +988,22 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
 
     def _stop_fisch_automation(self, *, persist=True):
         engine, inputs = self.automation_engine, self.automation_inputs
+        runtime = self.automation_runtime
         if engine is not None:
             self.last_fishing_metrics_summary = engine.metrics.summary()
             if self.fishing_stats_summary is not None:
                 self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
         self.automation_engine = None
         self.automation_inputs = None
+        self.automation_runtime = None
         self._last_engine_state = None
-        if engine is not None:
+        if runtime is not None:
+            try:
+                runtime.stop()
+            except Exception as exc:
+                if hasattr(self, "logger"):
+                    self.logger.error("Fisch worker shutdown warning: %s", exc)
+        elif engine is not None:
             try:
                 engine.stop()
             except Exception:
@@ -993,8 +1011,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if inputs is not None:
             try:
                 inputs.close()
-            except Exception:
-                pass
+            except Exception as exc:
+                if hasattr(self, "logger"):
+                    self.logger.error("Input controller shutdown warning: %s", exc)
         if persist and hasattr(self, "automation_vars"):
             variable = self.automation_vars.get("auto_fishing")
             if variable is not None:
@@ -1006,22 +1025,41 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 text="STOPPED · All owned game inputs released.", fg="#9ba8b8")
 
     def _process_fisch_automation_frame(self, frame):
-        engine = self.automation_engine
-        if engine is None:
+        runtime = self.automation_runtime
+        if runtime is not None:
+            runtime.submit_frame(frame)
+
+    def _poll_fisch_runtime_updates(self, runtime):
+        if self.automation_runtime is not runtime:
             return
-        update = engine.process_frame(frame)
-        if engine.metrics.catches_confirmed > self._last_engine_catch_count:
-            new_catches = engine.metrics.catches_confirmed - self._last_engine_catch_count
+        snapshot = runtime.poll_latest()
+        if snapshot is not None:
+            self._handle_fisch_runtime_snapshot(snapshot)
+        if runtime.fatal_error:
+            reason = "Background fishing worker failed: " + runtime.fatal_error
+            self._stop_fisch_automation(persist=True)
+            if self.automation_status_label is not None:
+                self.automation_status_label.configure(text="STOPPED · " + reason, fg="#ff667d")
+            messagebox.showerror("Auto Fishing worker stopped", reason, parent=self.root)
+            return
+        if self.automation_runtime is runtime and runtime.running:
+            self.root.after(50, lambda: self._poll_fisch_runtime_updates(runtime))
+
+    def _handle_fisch_runtime_snapshot(self, snapshot):
+        update = snapshot.update
+        metrics = snapshot.metrics
+        if metrics.catches_confirmed > self._last_engine_catch_count:
+            new_catches = metrics.catches_confirmed - self._last_engine_catch_count
             for _ in range(new_catches):
                 self.stats.add_catch()
-            self._last_engine_catch_count = engine.metrics.catches_confirmed
+            self._last_engine_catch_count = metrics.catches_confirmed
             if self.automation_prefs.discord_catch_alerts:
                 self._send_discord_notification(
                     f"🎣 Zero Client detected {new_catches} catch(es). "
-                    f"Session catches: {engine.metrics.catches_confirmed}."
+                    f"Session catches: {metrics.catches_confirmed}."
                 )
             self._refresh_stats()
-        self.last_fishing_metrics_summary = engine.metrics.summary()
+        self.last_fishing_metrics_summary = metrics.summary()
         if self.fishing_stats_summary is not None:
             self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
         if update.state != self._last_engine_state:
@@ -1038,9 +1076,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             messagebox.showerror("Auto Fishing stopped safely", reason, parent=self.root)
             return
         if self.automation_status_label is not None:
-            shake_mode = ("AUTO SHAKE" if engine.auto_shake_enabled else "MANUAL SHAKE")
-            reel_mode = ("AUTO REEL" if engine.auto_reel_enabled else "MANUAL REEL")
-            cast_mode = ("PERFECT CAST" if engine.perfect_cast_enabled else "STANDARD CAST")
+            shake_mode = ("AUTO SHAKE" if snapshot.auto_shake_enabled else "MANUAL SHAKE")
+            reel_mode = ("AUTO REEL" if snapshot.auto_reel_enabled else "MANUAL REEL")
+            cast_mode = ("PERFECT CAST" if snapshot.perfect_cast_enabled else "STANDARD CAST")
             self.automation_status_label.configure(
                 text=f"RUNNING · {update.state.value} · {shake_mode} · {reel_mode} · {cast_mode} · {update.reason}",
                 fg="#50d890")
