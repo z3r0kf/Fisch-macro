@@ -1,6 +1,6 @@
 # Fisch Fishing Mode — engineering specification
 
-Status: **standard-rod orchestration implemented; real-game validation outstanding**. The state machine, per-rod calibration/template tools, screen-detection pipeline, cast/shake/reel controllers, fail-safe input adapter and standard-rod orchestration engine are connected to the Auto Fishing control. The engine is unit-tested with synthetic frames, but no real Fisch capture set or repeated live Windows trials have validated detection accuracy or catch reliability. Custom minigame handlers and optional Aquarium/Totem/Appraiser systems remain unimplemented.
+Status: **standard-rod orchestration implemented; real-game validation outstanding**. The state machine, per-rod calibration/template tools, screen-detection pipeline, cast/shake/reel controllers, fail-safe input adapter and standard-rod orchestration engine are connected to the Auto Fishing control. The engine is unit-tested with synthetic frames, but no real Fisch capture set or repeated live Windows trials have validated detection accuracy or catch reliability. Auto Shake, Auto Reel and Perfect Cast are independent live engine options. Auto Reel off leaves the minigame to the player; Auto Shake off leaves prompts manual; Perfect Cast selects green-zone or earlier standard cast timing. The custom-handler lifecycle registry exists, but no rod-specific custom handlers are connected. An hourly reminder-only Personal Aquarium prompt is available; automated Aquarium/Totem/Appraiser actions remain unimplemented.
 
 ## Goal
 
@@ -46,7 +46,7 @@ The exact visual layout, movement direction, bar fill, timing, and rod-specific 
 - The UI shows the current state, what was detected, and the most recent action.
 - A configurable emergency-stop hotkey and a prominent on-screen Stop button are always available.
 - If the screen is obscured, the game loses focus, capture fails, the UI is unknown, or confidence is below the validated threshold, stop issuing inputs and ask the user to take over.
-- Never silently cast again while a previous catch may still be in progress.
+- Never silently cast again while a previous catch may still be in progress. The engine waits for catch, minigame and cast UI to clear, and recovery also waits for game UI to clear; persistent UI causes a safe error instead of a recast.
 - Never use stealth, randomized human-like timing, anti-cheat bypasses, or attempts to conceal automation.
 - Do not promise a zero-loss rate. Detection and game/network conditions can make a missed catch possible; report measured reliability and known limitations honestly.
 
