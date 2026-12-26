@@ -226,6 +226,7 @@ class FischCalibrationStore:
                 if old_profile.rod_name.casefold() != rod_name.casefold():
                     raise ValueError("legacy calibration file rod name does not match request")
                 self.save(old_profile, old_detectors)
+                legacy.unlink(missing_ok=True)
                 return old_profile, old_detectors
         profile, detectors = calibration_from_dict(json.loads(path.read_text(encoding="utf-8")))
         if profile.rod_name.casefold() != rod_name.casefold():
@@ -239,7 +240,8 @@ class FischCalibrationStore:
         for path in sorted(self.root.glob("*.json")):
             try:
                 profile, _ = calibration_from_dict(json.loads(path.read_text(encoding="utf-8")))
-                names.append(profile.rod_name)
+                if profile.rod_name.casefold() not in {name.casefold() for name in names}:
+                    names.append(profile.rod_name)
             except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
                 continue
         return names
