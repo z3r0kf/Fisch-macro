@@ -89,20 +89,20 @@ class CostProtectionSettings:
         self,
         feature: str,
         *,
-        currency_cost: int = 0,
-        item_count: int = 0,
+        currency_cost: int | None = None,
+        item_count: int | None = None,
         confirmed: bool = False,
     ) -> TransactionDecision:
         """Fail closed unless enabled, within limits, and confirmation is satisfied."""
         if feature not in self.budgets:
             raise KeyError(feature)
-        if type(currency_cost) is not int or currency_cost < 0:
-            return TransactionDecision(TransactionStatus.INVALID_COST, "Currency cost must be a known non-negative integer.")
-        if type(item_count) is not int or item_count < 0:
-            return TransactionDecision(TransactionStatus.INVALID_COST, "Item count must be a known non-negative integer.")
         budget = self.budgets[feature]
         if not budget.enabled:
             return TransactionDecision(TransactionStatus.DISABLED, f"{feature} is switched off.")
+        if type(currency_cost) is not int or currency_cost < 0:
+            return TransactionDecision(TransactionStatus.INVALID_COST, "Currency cost must be explicitly supplied as a known non-negative integer.")
+        if type(item_count) is not int or item_count < 0:
+            return TransactionDecision(TransactionStatus.INVALID_COST, "Item count must be explicitly supplied as a known non-negative integer.")
         if budget.max_currency_per_action == 0 and currency_cost:
             return TransactionDecision(TransactionStatus.LIMIT_REACHED, "Set a non-zero per-action currency budget before spending.")
         if budget.max_items_per_action == 0 and item_count:
