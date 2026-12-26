@@ -8,7 +8,7 @@ The current Fisch Wiki describes:
 - Cast charge: hold the cast control and release while the moving indicator is inside the green target to obtain the longest cast. The Wiki says cast quality changes line distance, not luck or fish catchability; Perfect Cast should therefore be described as a distance/consistency feature, not a luck multiplier.
 - Shake prompts: appear at random screen positions after casting; pressing them reduces lure time. They are helpful, but not mandatory in every build/rod setup.
 - Bite: an exclamation indicator and sound signal a hooked fish.
-- Reel minigame: the fish marker moves across the minigame. The player moves the control rectangle by holding left-click/Space; release moves it back. Keep the fish marker inside the control rectangle while the lower progress meter fills.
+- Reel minigame: the fish marker moves across the minigame. The player moves the control rectangle by holding left-click/Space; release moves it back. Keep the fish marker inside the control rectangle while the lower progress meter fills. The minigame has a 1.2-second startup animation; a current guide also reports that controls can unlock earlier once progress reaches 20%. Zero Client waits for the full 1.2 seconds unless the progress detector reports at least 20% with sufficient confidence.
 - Perfect catch: keeping the fish inside the bar for the full catch is a distinct success outcome and provides a reward/XP bonus.
 
 Sources:
@@ -25,10 +25,10 @@ The current Fisch Wiki's stats page distinguishes several mechanics that should 
 - **Lure Speed** changes how quickly the fish hooks; shake prompts subtract lure time. At 100% effective lure speed, the Wiki says the hook can happen as soon as the bobber touches the water, so a shake prompt may not be needed in that situation. Do not infer a rod's no-shake profile from a generic assumption; require explicit profile configuration or verified UI behaviour.
 - **Control** changes the width of the player's control bar.
 - **Resilience** affects fish movement frequency, speed and distance.
-- **Progress Speed** changes how quickly the catch-progress meter fills; sufficiently negative values can make progress run backwards.
+- **Progress Speed** changes how quickly the catch-progress meter fills; values below -100% can make progress run backwards. The Wiki models minimum catch time as a 1.2-second startup plus a Progress-Speed-adjusted reeling duration; the client should use measured progress rather than assume a fixed catch timer.
 - Fish movement can be irregular, and some effects can interrupt movement. The controller should therefore react to measured positions and progress rather than assume a fixed target velocity or fixed catch duration.
 
-Source: https://fisch.wiki/wiki/stats/
+Sources: https://fisch.wiki/wiki/stats/ and https://howtofisch.wiki/guides/fishing/
 
 ## Public ExoPanda feature ideas
 
