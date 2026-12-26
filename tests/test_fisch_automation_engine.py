@@ -143,7 +143,7 @@ class AutomationEngineTests(unittest.TestCase):
             with_signals(reel=reel, progress=progress),
             with_signals(reel=reel, progress=progress),
             with_signals(catch=caught), with_signals(catch=caught),
-            with_signals(catch=caught),
+            with_signals(catch=caught), empty_signals(), empty_signals(),
         ]
         engine = self.make_engine(sequence)
         self.assertEqual(engine.start().state, FishingState.CHECK_READY)
