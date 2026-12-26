@@ -1,0 +1,61 @@
+import unittest
+
+from rod_catalog import (
+    DEFAULT_ROD_CATALOGUE, HandlerKind, MinigameHandlerRegistry,
+    PassiveKind, RodCatalogue, RodSpec, capability_report,
+)
+
+
+class DummyHandler:
+    handler_kind = HandlerKind.MIGU_SLASHES
+    def start(self): pass
+    def update(self, frame, signals): return None
+    def pause(self): pass
+    def stop(self): pass
+
+
+class RodCatalogueTests(unittest.TestCase):
+    def test_catalogue_resolves_names_and_aliases_case_insensitively(self):
+        spec = DEFAULT_ROD_CATALOGUE.get("fairylight line")
+        self.assertEqual(spec.passive, PassiveKind.SEQUENCE_PROGRESS)
+        self.assertIs(DEFAULT_ROD_CATALOGUE.get("default rod"),
+                      DEFAULT_ROD_CATALOGUE.get("STANDARD ROD"))
+
+    def test_unknown_rod_is_not_guessed(self):
+        self.assertIsNone(DEFAULT_ROD_CATALOGUE.get("Future Mystery Rod"))
+
+    def test_custom_handler_is_unavailable_until_explicitly_registered(self):
+        spec = DEFAULT_ROD_CATALOGUE.get("MiguRod")
+        registry = MinigameHandlerRegistry()
+        self.assertFalse(registry.resolve(spec).supported)
+        with self.assertRaisesRegex(RuntimeError, "no tested handler"):
+            registry.require(spec)
+
+    def test_registered_handler_resolves_only_its_declared_kind(self):
+        registry = MinigameHandlerRegistry()
+        handler = DummyHandler()
+        registry.register(handler)
+        self.assertIs(registry.require(DEFAULT_ROD_CATALOGUE.get("MiguRod")), handler)
+        self.assertFalse(registry.resolve(DEFAULT_ROD_CATALOGUE.get("Tranquility")).supported)
+
+    def test_duplicate_names_and_aliases_are_rejected(self):
+        catalogue = RodCatalogue([RodSpec("Example", aliases=("Example Rod",))])
+        with self.assertRaises(ValueError):
+            catalogue.register(RodSpec("Other", aliases=("example rod",)))
+
+    def test_invalid_handler_contract_is_rejected(self):
+        class Broken:
+            handler_kind = HandlerKind.REQUIEM_RHYTHM
+            def start(self): pass
+        with self.assertRaisesRegex(ValueError, "update"):
+            MinigameHandlerRegistry().register(Broken())
+
+    def test_capability_report_does_not_claim_custom_handlers_are_done(self):
+        report = {item["rod"]: item for item in capability_report()}
+        self.assertEqual(report["MiguRod"]["status"], "research_only")
+        self.assertFalse(report["MiguRod"]["available"])
+        self.assertTrue(report["Standard Rod"]["available"] is False)
+
+
+if __name__ == "__main__":
+    unittest.main()
