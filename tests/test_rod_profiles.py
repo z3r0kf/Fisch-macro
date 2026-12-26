@@ -35,6 +35,23 @@ class RodProfileTests(unittest.TestCase):
             store.save(profiles)
             self.assertEqual(store.load(), profiles)
 
+    def test_rejects_non_boolean_shake_setting(self):
+        with self.assertRaises(ValueError):
+            RodProfile("Bad Rod", shake_required="false")
+
+    def test_malformed_saved_shake_setting_uses_safe_default(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profiles.json"
+            path.write_text(json.dumps([{
+                "name": "No Shake?",
+                "shake_required": "false",
+                "minigame_type": "standard",
+                "minigame_name": "",
+            }]), encoding="utf-8")
+            profiles = RodProfileStore(path).load()
+            self.assertEqual(profiles, RodProfileStore.defaults())
+            self.assertTrue(profiles[0].shake_required)
+
     def test_duplicate_names_are_rejected_case_insensitively(self):
         with tempfile.TemporaryDirectory() as directory:
             store = RodProfileStore(Path(directory) / "rod-profiles.json")
