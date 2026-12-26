@@ -132,6 +132,10 @@ class FischAutomationEngine:
         self.detectors = detectors
         self.templates = templates
         self.inputs = inputs
+        # Standalone engine defaults to full automation; the desktop UI applies
+        # the user's explicit saved Auto Shake / Auto Reel preferences at start.
+        self.auto_shake_enabled = True
+        self.auto_reel_enabled = True
         self.clock = clock
         self.timeouts = timeouts or FishingTimeouts()
         self.max_recoveries = max_recoveries
@@ -158,6 +162,11 @@ class FischAutomationEngine:
     @property
     def state(self) -> FishingState:
         return self.machine.state
+
+    def set_auto_shake_enabled(self, enabled: bool) -> None:
+        self.auto_shake_enabled = bool(enabled)
+        if not self.auto_shake_enabled:
+            self.shake_controller.reset()
 
     def set_auto_reel_enabled(self, enabled: bool) -> None:
         self.auto_reel_enabled = bool(enabled)
@@ -339,8 +348,11 @@ class FischAutomationEngine:
                 if self.bite_gate.update(signals.bite):
                     self.shake_controller.reset()
                     self._transition(FishingState.DETECTING_BITE, "bite indicator confirmed after shake stage")
-                else:
+                elif self.auto_shake_enabled:
                     self.shake_controller.update(signals.shake)
+                else:
+                    # Keep watching for a bite, but leave shake prompts for manual input.
+                    self.shake_controller.reset()
             elif self.state == FishingState.DETECTING_BITE:
                 if self.bite_gate.update(signals.bite):
                     self._transition(FishingState.WAITING_FOR_MINIGAME, "bite confirmed")
