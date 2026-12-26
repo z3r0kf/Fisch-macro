@@ -1,6 +1,6 @@
 # Fisch Fishing Mode — engineering specification
 
-Status: **foundations implemented; live Fishing Mode not implemented**. The state machine, rod-specific sequence guards, calibration storage, screen-detection primitives, cast/reel controllers and fail-safe input adapter exist as independently testable components. They are not yet connected into a live game loop.
+Status: **standard-rod orchestration implemented; real-game validation outstanding**. The state machine, per-rod calibration/template tools, screen-detection pipeline, cast/shake/reel controllers, fail-safe input adapter and standard-rod orchestration engine are connected to the Auto Fishing control. The engine is unit-tested with synthetic frames, but no real Fisch capture set or repeated live Windows trials have validated detection accuracy or catch reliability. Custom minigame handlers and optional Aquarium/Totem/Appraiser systems remain unimplemented.
 
 ## Goal
 
@@ -91,4 +91,4 @@ Every transition must be logged with timestamp, state, detection result, and rea
 
 ## Current blocker
 
-The repository currently provides screen capture and a pixel-change meter only. It has no Fisch cast/bite/minigame/catch recognizers and sends no gameplay inputs. The control behaviour above is now specified from the user's description, but real, current Fisch UI captures are still required to build and validate recognition and calibrate the controller. Until then, Fishing Mode remains unavailable and the app must continue to describe itself as a screen monitor.
+The repository now includes calibrated screen recognizers, template capture and matching, HSV geometry detectors, a state-selective frame analyzer, and a connected standard-rod engine. It can send normal OS mouse/keyboard input only after the user explicitly starts it and confirms the preflight. However, there are no validated real Fisch capture datasets or measured false-positive/false-negative rates. Synthetic unit tests establish software behaviour, not game accuracy. The engine must remain labelled experimental until real captures and repeated end-to-end trials pass the gates below.
