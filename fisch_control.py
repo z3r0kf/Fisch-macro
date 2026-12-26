@@ -23,7 +23,11 @@ class CastChargeController:
     """Hold to charge, release only on a confident green-zone alignment."""
     def __init__(self, inputs: SafeInputController, *,
                  clock, timeout_seconds: float = 4.0,
-                 minimum_confidence: float = 0.90):
+                 minimum_confidence: float = 0.90,
+                 perfect_cast_enabled: bool = True,
+                 non_perfect_margin: float = 0.10):
+        if not 0.0 <= non_perfect_margin <= 0.5:
+            raise ValueError("non_perfect_margin must be between 0 and 0.5")
         if not 0.25 <= timeout_seconds <= 10.0:
             raise ValueError("cast timeout must be between 0.25 and 10 seconds")
         if not 0.5 <= minimum_confidence <= 1.0:
@@ -32,6 +36,8 @@ class CastChargeController:
         self.clock = clock
         self.timeout_seconds = timeout_seconds
         self.minimum_confidence = minimum_confidence
+        self.perfect_cast_enabled = bool(perfect_cast_enabled)
+        self.non_perfect_margin = non_perfect_margin
         self.started_at: float | None = None
 
     def start(self) -> CastUpdate:
@@ -48,7 +54,14 @@ class CastChargeController:
             self.inputs.release_left()
             self.started_at = None
             return CastUpdate("timeout", "cast timing timed out; input released")
-        if choose_cast_release(reading, self.minimum_confidence):
+        if self.perfect_cast_enabled:
+            should_release = choose_cast_release(reading, self.minimum_confidence)
+        else:
+            should_release = (
+                reading.confidence >= self.minimum_confidence
+                and reading.indicator <= min(1.0, reading.target_bottom + self.non_perfect_margin)
+            )
+        if should_release:
             self.inputs.release_left()
             self.started_at = None
             return CastUpdate("released", "indicator aligned with cast target")
