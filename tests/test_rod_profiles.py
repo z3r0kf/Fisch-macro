@@ -52,10 +52,12 @@ class RodProfileTests(unittest.TestCase):
             store = RodProfileStore(Path(directory) / "rod-profiles.json")
             profiles = [
                 RodProfile("Standard Rod"),
-                RodProfile("Example Custom", False, "custom", "Special Reel", 115.0),
+                RodProfile("Example Custom", False, "custom", "Special Reel", 115.0, "Night Form", True),
             ]
             store.save(profiles)
             self.assertEqual(store.load(), profiles)
+        self.assertEqual(store.load()[1].variant_name, "Night Form")
+        self.assertTrue(store.load()[1].mastery_unlocked)
 
     def test_rejects_non_boolean_shake_setting(self):
         with self.assertRaises(ValueError):
@@ -159,3 +161,4 @@ class RodProfileTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
