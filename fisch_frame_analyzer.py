@@ -133,6 +133,16 @@ class FischFrameAnalyzer:
 
         progress_ui = (self.templates.detect(frame, "progress").detection
                        if "progress_ui" in requested else missing_template("progress UI"))
+        # An empty progress bar has no fill-colour component. Only infer zero
+        # when the separately calibrated empty-track template is confidently
+        # visible; an ambiguous/low-confidence fill remains unknown.
+        if (progress.progress is None
+                and progress.reason == "progress fill is missing"
+                and progress_ui.detected
+                and progress_ui.confidence >= thresholds.progress_confidence):
+            progress = ProgressDetection(
+                0.0, progress_ui.confidence,
+                "empty progress track confidently detected")
         catch = (self.templates.detect(frame, "catch").detection
                  if "catch" in requested else missing_template("catch"))
         return FischFrameSignals(
