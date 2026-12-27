@@ -1,7 +1,7 @@
 import time
 import unittest
 
-from zero_client_input import SafeInputController, is_roblox_player_process
+from zero_client_input import (SafeInputController, WindowsManualInputMonitor, is_roblox_player_process)
 
 
 class FakeBackend:
@@ -12,6 +12,19 @@ class FakeBackend:
     def press_space(self): self.events.append("press_space")
     def release_space(self): self.events.append("release_space")
     def click_at(self, x, y): self.events.append(("click_at", x, y))
+
+
+class FakeManualMonitor:
+    def __init__(self):
+        self.on_manual_input = None
+        self.starts = 0
+        self.stops = 0
+    def start(self):
+        self.starts += 1
+    def stop(self):
+        self.stops += 1
+    def trigger(self, reason="physical keyboard input"):
+        self.on_manual_input(reason)
 
 
 class FakeClock:
@@ -218,6 +231,43 @@ class SafeInputTests(unittest.TestCase):
             self.controller.click_at(10, 20)
         self.assertFalse(self.controller.armed)
         self.assertEqual(self.backend.events, [])
+
+    def test_physical_keyboard_event_filter_ignores_injected_and_control_hotkeys(self):
+        is_manual = WindowsManualInputMonitor.keyboard_event_is_manual
+        self.assertTrue(is_manual(0x0100, 0, ord("W")))
+        self.assertFalse(is_manual(0x0100, 0x10, ord("W")))
+        self.assertFalse(is_manual(0x0100, 0, 0x75))  # F6
+        self.assertFalse(is_manual(0x0104, 0, 0x76))  # F7
+        self.assertFalse(is_manual(0x0100, 0, 0x77))  # F8
+        self.assertFalse(is_manual(0x0101, 0, ord("W")))  # key-up
+
+    def test_physical_mouse_event_filter_ignores_injected_events(self):
+        is_manual = WindowsManualInputMonitor.mouse_event_is_manual
+        self.assertTrue(is_manual(0x0200, 0))  # physical mouse movement
+        self.assertTrue(is_manual(0x0201, 0))  # physical left click
+        self.assertFalse(is_manual(0x0200, 0x01))  # SendInput movement
+        self.assertFalse(is_manual(0x0201, 0x01))  # SendInput click
+        self.assertFalse(is_manual(0x0202, 0))  # button-up
+
+    def test_manual_takeover_releases_inputs_and_disarms_controller(self):
+        monitor = FakeManualMonitor()
+        controller = SafeInputController(
+            self.backend, focus_check=lambda: True, manual_input_monitor=monitor)
+        try:
+            controller.arm()
+            controller.hold_left()
+            monitor.trigger("physical mouse input")
+            self.assertEqual(self.backend.events, ["press_left", "release_left"])
+            self.assertFalse(controller.armed)
+            self.assertFalse(controller.held_inputs)
+            self.assertTrue(controller.watchdog_tripped)
+            self.assertEqual(controller.manual_override_reason, "physical mouse input")
+            with self.assertRaisesRegex(RuntimeError, "disarmed"):
+                controller.hold_left()
+        finally:
+            controller.close()
+        self.assertEqual(monitor.starts, 1)
+        self.assertEqual(monitor.stops, 1)
 
     def test_disarmed_by_default(self):
         with self.assertRaises(RuntimeError):
