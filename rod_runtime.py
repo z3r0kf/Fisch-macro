@@ -7,6 +7,7 @@ sends input and never enables an unregistered custom minigame handler.
 from __future__ import annotations
 
 from rod_catalog import DEFAULT_ROD_CATALOGUE, HandlerKind, MinigameHandlerRegistry
+from rod_custom_handlers import HandlerUpdate
 from rod_passives import (
     ChasmStalkerTracker, FairylightSequenceTracker, MikuMelodyTracker,
     PassiveSnapshot,
@@ -33,6 +34,9 @@ class RodRuntime:
 
     def start_reel(self, now: float) -> None:
         self._active = True
+        status = self.custom_handler_status
+        if status is not None and status.supported:
+            status.handler.start()
         if self.spec is not None and self.spec.name == "Miku's Melody":
             self.miku.start(now)
         else:
@@ -60,8 +64,26 @@ class RodRuntime:
         self.snapshot = self.chasm.update(now, visible, confident=confident)
         return self.snapshot
 
+    def update_minigame(self, frame, signals) -> HandlerUpdate:
+        """Pass calibrated visible signals to the rod's dedicated handler."""
+        if not self._active:
+            return HandlerUpdate(False, "Rod minigame is not active.")
+        status = self.custom_handler_status
+        if status is None or not status.supported:
+            reason = status.reason if status is not None else "No custom minigame handler is selected."
+            return HandlerUpdate(False, reason)
+        return status.handler.update(frame, signals)
+
+    def pause_minigame(self) -> None:
+        status = self.custom_handler_status
+        if status is not None and status.supported and self._active:
+            status.handler.pause()
+
     def stop(self) -> None:
         self._active = False
+        status = self.custom_handler_status
+        if status is not None and status.supported:
+            status.handler.stop()
         self.miku.reset()
         self.fairylight.reset()
         self.chasm.reset()
