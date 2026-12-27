@@ -345,6 +345,8 @@ This section promotes the remaining release blockers into explicit implementatio
 - [x] Reject samples whose saved image dimensions disagree with capture-region dimensions.
 - [x] Verify capture image hashes during replay; tampered samples are excluded and reported.
 - [x] Add per-detector positive/negative sample-coverage reporting; unknown-state samples are not miscounted as negatives.
+- [x] Add custom-rod capture labels for Tranquility, MiguRod, Requiem and Oppressor so the existing capture screen can collect rod-specific samples.
+- [x] Add custom-rod replay evaluation using the same dedicated screen detectors; ambiguous frames count as evaluation errors, not false negatives.
 - [x] Add regression tests for integrity, geometry, coverage and insufficient evidence.
 - [ ] Collect a representative, manually labelled dataset for every standard/custom rod, detector state, resolution and UI scale.
 - [ ] Run calibrated replay release gates on the collected corpus and archive the resulting metrics.
