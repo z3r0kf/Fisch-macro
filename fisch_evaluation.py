@@ -280,7 +280,9 @@ def evaluate_custom_rod_replay(
         raise ValueError("capture replay variant/mastery does not match custom rod calibration")
 
     rod = calibration.rod_name.casefold()
+    ignored_labels = {"unknown_state"}
     if rod == "tranquility":
+        ignored_labels.add("tranquility_mastery")
         positive_labels = ("tranquility_notes", "tranquility_decoy")
         def predictions(signals):
             return {
@@ -288,21 +290,27 @@ def evaluate_custom_rod_replay(
                 "tranquility_decoy": signals["fake_progress"],
             }
     elif rod == "migurod":
-        positive_labels = ("migu_slash", "migu_mastery")
+        positive_labels = (("migu_slash", "migu_mastery")
+                           if calibration.mastery_unlocked else ("migu_slash",))
+        if not calibration.mastery_unlocked:
+            ignored_labels.add("migu_mastery")
         def predictions(signals):
             return {
                 "migu_slash": bool(signals["slashes"]),
                 "migu_mastery": signals["mastery_required"],
             }
     elif rod == "requiem":
+        ignored_labels.add("requiem_mastery")
         positive_labels = ("requiem_safe_window",)
         def predictions(signals):
             return {"requiem_safe_window": signals["safe_input_window"]}
     elif rod == "oppressor":
+        ignored_labels.add("oppressor_mastery")
         positive_labels = ("oppressor_projectile",)
         def predictions(signals):
             return {"oppressor_projectile": signals["projectile"] is not None}
     elif rod == "verdant oath":
+        ignored_labels.add("verdant_mastery")
         positive_labels = ("verdant_split_bar",)
         def predictions(signals):
             # The detector requires exactly one fish marker and one calibrated
@@ -314,10 +322,12 @@ def evaluate_custom_rod_replay(
                 )
             }
     elif rod == "dreambreaker":
+        ignored_labels.add("dreambreaker_mastery")
         positive_labels = ("dreambreaker_reversal",)
         def predictions(signals):
             return {"dreambreaker_reversal": signals["control_reversed"]}
     elif rod in {"bellona's war axe", "bellona"}:
+        ignored_labels.add("bellona_mastery")
         positive_labels = ("bellona_dual_fish",)
         def predictions(signals):
             return {
@@ -328,6 +338,7 @@ def evaluate_custom_rod_replay(
                 )
             }
     elif rod == "remembrance":
+        ignored_labels.add("remembrance_mastery")
         positive_labels = ("remembrance_dual_marker",)
         def predictions(signals):
             return {
