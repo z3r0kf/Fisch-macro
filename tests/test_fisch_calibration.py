@@ -39,6 +39,8 @@ class CalibrationTests(unittest.TestCase):
     def test_thresholds_reject_unsafe_low_confidence(self):
         with self.assertRaises(ValueError):
             DetectorThresholds(catch_confidence=.4)
+        with self.assertRaises(ValueError):
+            DetectorThresholds(failure_confidence=.4)
 
     def test_round_trip_and_store(self):
         profile = FischCalibration(
