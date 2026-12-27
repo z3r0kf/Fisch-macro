@@ -81,9 +81,11 @@ class CaptureReplay:
                 if any(type(region[key]) is not int for key in required):
                     raise ValueError("capture region values must be integers")
                 normalized_region = {key: region[key] for key in required}
-                if (normalized_region["left"] < 0 or normalized_region["top"] < 0
-                        or normalized_region["width"] <= 0 or normalized_region["height"] <= 0):
-                    raise ValueError("capture region has invalid bounds")
+                # Signed origins are valid for monitors arranged left of or
+                # above the primary display. Width and height must remain positive.
+                if (normalized_region["width"] <= 0
+                        or normalized_region["height"] <= 0):
+                    raise ValueError("capture region has invalid dimensions")
                 expected_size = metadata.get("image_size")
                 if expected_size is not None and (
                         not isinstance(expected_size, list) or len(expected_size) != 2
