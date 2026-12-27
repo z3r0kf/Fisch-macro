@@ -175,3 +175,8 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Reject generic standard/unverified rod handler registration so unsupported custom rods cannot be enabled by a catch-all handler.
 - [ ] Run the new tests and Windows low-level hook implementation in a fresh green CI run; physical hook behaviour still needs real Windows validation.
 - [ ] Verify close-window retry behaviour on a real Windows desktop with a deliberately failing/recovering input backend and a blocked capture worker.
+
+- [x] Fail closed if Windows takeover hooks cannot be installed; automation does not arm without the monitor.
+- [x] Use pointer-sized Windows hook callback return values and contain Python callback exceptions inside the native hook boundary.
+- [x] Ignore cursor movement alone to avoid false manual-takeover triggers from automation's own pointer repositioning; physical button and wheel actions still trigger takeover.
+- [ ] Confirm the hook install/uninstall path and all manual-takeover cases on an interactive Windows desktop.
