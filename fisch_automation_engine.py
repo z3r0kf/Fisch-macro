@@ -115,7 +115,7 @@ class FischAutomationEngine:
             raise ValueError("rod profile shake setting and calibration do not match")
         if calibration.capture_size is None:
             raise ValueError("capture dimensions are not calibrated")
-        required_regions = ["cast", "bite", "reel", "progress", "catch"]
+        required_regions = ["cast", "bite", "reel", "progress", "catch", "failure"]
         if profile.requires_shake:
             required_regions.append("shake")
         missing_regions = [
@@ -129,7 +129,7 @@ class FischAutomationEngine:
         # The progress template is captured on an empty track so the
         # analyzer can distinguish a confidently empty meter from a missed
         # colour detection at line-snap time.
-        required_templates = ["cast", "bite", "reel", "progress", "catch"]
+        required_templates = ["cast", "bite", "reel", "progress", "catch", "failure"]
         if profile.requires_shake:
             required_templates.append("shake")
         saved_templates = set(templates.list_stages(profile.name))
@@ -196,6 +196,8 @@ class FischAutomationEngine:
         self.minigame_gate = TemplateStabilityGate(
             thresholds.stable_frames, thresholds.reel_confidence)
         self.catch_gate = TemplateStabilityGate(
+            thresholds.stable_frames, thresholds.catch_confidence)
+        self.failure_gate = TemplateStabilityGate(
             thresholds.stable_frames, thresholds.catch_confidence)
         self.state_started_at = clock()
         self.state_history: deque[FishingStateEvent] = deque(maxlen=500)
@@ -265,6 +267,7 @@ class FischAutomationEngine:
         self.bite_gate.reset()
         self.minigame_gate.reset()
         self.catch_gate.reset()
+        self.failure_gate.reset()
         self.shake_controller.reset()
         self._cast_absent_frames = 0
         self._cast_ui_seen = False
@@ -383,12 +386,12 @@ class FischAutomationEngine:
                 FishingState.DETECTING_BITE: {"bite"},
                 FishingState.WAITING_FOR_MINIGAME: {"minigame"},
                 FishingState.REELING: (
-                    {"reel", "progress", "progress_ui", "minigame", "catch"}
-                    if self.auto_reel_enabled else {"catch"}),
+                    {"reel", "progress", "progress_ui", "minigame", "catch", "failure"}
+                    if self.auto_reel_enabled else {"catch", "failure"}),
                 FishingState.CATCH_CONFIRMATION: {
-                    "catch", "minigame", "cast_ui", "progress_ui"},
+                    "catch", "failure", "minigame", "cast_ui", "progress_ui"},
                 FishingState.RECOVERY: {
-                    "cast", "cast_ui", "minigame", "catch", "progress_ui"},
+                    "cast", "cast_ui", "minigame", "catch", "failure", "progress_ui"},
             }.get(self.state, set())
             signals = self.analyzer.detect(frame, stages=analysis_stages)
             if self.state == FishingState.REELING:
@@ -472,7 +475,12 @@ class FischAutomationEngine:
                     self.passive_snapshot = self.rod_runtime.snapshot
                     self._transition(FishingState.REELING, "reel minigame detected")
             elif self.state == FishingState.REELING:
-                if self.catch_gate.update(signals.catch):
+                if self.failure_gate.update(signals.failure):
+                    self.reel_controller.stop()
+                    self._recover(
+                        "explicit fish-escaped/line-snap result detected; waiting for the "
+                        "failure UI and reel interface to clear before retrying")
+                elif self.catch_gate.update(signals.catch):
                     # Only the explicit, calibrated catch-result template can
                     # confirm success. A full progress bar or vanished minigame
                     # is never counted as a catch.
@@ -529,8 +537,9 @@ class FischAutomationEngine:
                             if decision.reason.startswith("reel input direction mismatch"):
                                 self._enter_error(decision.reason)
             elif self.state == FishingState.CATCH_CONFIRMATION:
-                if (signals.catch.detected or signals.minigame.detected
-                        or signals.cast_ui.detected or signals.progress_ui.detected):
+                if (signals.catch.detected or signals.failure.detected
+                        or signals.minigame.detected or signals.cast_ui.detected
+                        or signals.progress_ui.detected):
                     self._catch_absent_frames = 0
                 else:
                     self._catch_absent_frames += 1
@@ -545,6 +554,7 @@ class FischAutomationEngine:
                     or signals.cast_ui.detected
                     or signals.minigame.detected
                     or signals.catch.detected
+                    or signals.failure.detected
                     or signals.progress_ui.detected
                 )
                 if ui_still_visible:
