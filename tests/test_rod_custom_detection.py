@@ -135,6 +135,31 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
         self.assertTrue(result["safe_input_window"])
         self.assertTrue(result["fish_inside_control"])
 
+    def test_bellona_and_remembrance_detect_two_calibrated_markers_and_control(self):
+        image = frame_with_blocks([
+            ((20, 30, 29, 39), (0, 255, 255)),
+            ((110, 30, 119, 39), (0, 255, 255)),
+            ((55, 60, 104, 69), (85, 255, 255)),
+        ])
+        for name in ("Bellona's War Axe", "Remembrance"):
+            with self.subTest(rod=name):
+                result = detect_custom_rod_signals(
+                    image, self.calibration(name, GREEN),
+                    sequence=10, captured_at=6.0, now=6.01)
+                self.assertEqual(len(result["markers"]), 2)
+                self.assertIsNotNone(result["control"])
+                self.assertLess(result["markers"][0]["x"], result["markers"][1]["x"])
+
+    def test_dual_marker_detector_treats_absence_as_no_signal_not_success(self):
+        image = frame_with_blocks([
+            ((55, 60, 104, 69), (85, 255, 255)),
+        ])
+        result = detect_custom_rod_signals(
+            image, self.calibration("Remembrance", GREEN),
+            sequence=11, captured_at=6.0, now=6.01)
+        self.assertEqual(result["markers"], [])
+        self.assertIsNotNone(result["control"])
+
     def test_oppressor_returns_glowing_projectile_and_bar(self):
         image = frame_with_blocks([
             ((90, 20, 99, 29), (0, 255, 255)),
