@@ -108,6 +108,32 @@ class ShutdownStatusTests(unittest.TestCase):
         self.assertTrue(inputs.close_called)
         warning.assert_called_once()
 
+    def test_window_close_waits_for_capture_worker_to_exit(self):
+        app = object.__new__(main.ZeroClient)
+        class StuckWorker:
+            def __init__(self):
+                self.join_called = False
+            def is_alive(self):
+                return True
+            def join(self, timeout=None):
+                self.join_called = True
+        worker = StuckWorker()
+        app.closing = False
+        app._stop = lambda: None
+        app._unreleased_input_controller = None
+        app.worker = worker
+        app.root = type("Root", (), {"destroy": lambda self: setattr(self, "destroyed", True)})()
+        app.root.destroyed = False
+
+        from unittest.mock import patch
+        with patch.object(main.messagebox, "showwarning") as warning:
+            app.close()
+
+        self.assertTrue(worker.join_called)
+        self.assertFalse(app.closing)
+        self.assertFalse(app.root.destroyed)
+        warning.assert_called_once()
+
     def test_confirmed_release_reports_success_without_false_warning(self):
         inputs = FakeInputs()
         app = self.make_app(inputs)
