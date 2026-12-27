@@ -266,6 +266,34 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertNotIn("press_left", new_events)
         self.assertNotIn("press_space", new_events)
 
+    def test_100_percent_effective_lure_skips_shake_with_matching_calibration(self):
+        profile = RodProfile("Test Rod", shake_required=True, lure_speed_percent=100.0)
+        calibration = FischCalibration(
+            "Test Rod", shake_required=False,
+            regions=RegionSet(
+                cast=NormalizedRegion(0, 0, 1, 1),
+                bite=NormalizedRegion(0, 0, 1, 1),
+                reel=NormalizedRegion(0, 0, 1, 1),
+                progress=NormalizedRegion(0, 0, 1, 1),
+                catch=NormalizedRegion(0, 0, 1, 1),
+            ), capture_size=(100, 80))
+        for stage in ("cast", "bite", "reel", "progress", "catch"):
+            template = Image.new("RGB", (8, 8), "#e0e0e0")
+            ImageDraw.Draw(template).rectangle((1, 1, 3, 6), fill="#252525")
+            self.store.save("Test Rod", stage, template)
+        sequence = [
+            empty_signals(),
+            with_signals(cast=BarDetection(BarReading(.3, .2, .4, .99), .99, "cast")),
+            with_signals(cast_ui=td(True, (20, 10, 30, 20))),
+            empty_signals(), empty_signals(),
+        ]
+        engine = self.make_engine(sequence, profile=profile, calibration=calibration)
+        self.assertFalse(profile.requires_shake)
+        engine.start()
+        states = [engine.process_frame(self.frame).state for _ in sequence]
+        self.assertEqual(states[-1], FishingState.DETECTING_BITE)
+        self.assertNotIn(FishingState.SHAKING, states)
+
     def test_no_shake_profile_skips_shaking_state(self):
         profile = RodProfile("Test Rod", shake_required=False)
         calibration = FischCalibration(
