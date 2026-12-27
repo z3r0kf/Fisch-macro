@@ -8,6 +8,8 @@ executor and a separate explicit confirmation.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
+from pathlib import Path
 from typing import Mapping
 
 from PIL import Image
@@ -117,3 +119,88 @@ class OptionalAutomationVisualProfile:
             )
             detections[name] = result
         return OptionalWorkflowObservation(self.feature, detections)
+
+
+class OptionalAutomationVisualStore:
+    """Versioned local-only store for user-captured optional workflow templates."""
+
+    SCHEMA_VERSION = 1
+
+    def __init__(self, root: Path | None = None):
+        self.root = Path(root) if root is not None else (
+            Path.home() / ".zero-client" / "optional-visuals"
+        )
+
+    def _directory(self, feature: str) -> Path:
+        if feature not in OPTIONAL_WORKFLOW_STATES:
+            raise ValueError("unsupported optional automation feature")
+        return self.root / feature
+
+    def save_state(
+        self, feature: str, state: str, calibration: VisibleStateCalibration
+    ) -> Path:
+        directory = self._directory(feature)
+        if state not in OPTIONAL_WORKFLOW_STATES[feature]:
+            raise ValueError("unsupported state for optional automation feature")
+        if not isinstance(calibration, VisibleStateCalibration):
+            raise TypeError("calibration must be VisibleStateCalibration")
+        directory.mkdir(parents=True, exist_ok=True)
+        image_path = directory / (state + ".png")
+        metadata_path = directory / (state + ".json")
+        image_temp = image_path.with_suffix(".png.tmp")
+        metadata_temp = metadata_path.with_suffix(".json.tmp")
+        payload = {
+            "schema_version": self.SCHEMA_VERSION,
+            "feature": feature,
+            "state": state,
+            "region": {
+                "x": calibration.region.x,
+                "y": calibration.region.y,
+                "width": calibration.region.width,
+                "height": calibration.region.height,
+            },
+            "template_size": list(calibration.template.size),
+        }
+        try:
+            calibration.template.convert("RGB").save(image_temp, format="PNG")
+            metadata_temp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            image_temp.replace(image_path)
+            metadata_temp.replace(metadata_path)
+        except Exception:
+            image_temp.unlink(missing_ok=True)
+            metadata_temp.unlink(missing_ok=True)
+            raise
+        return image_path
+
+    def load_state(self, feature: str, state: str) -> VisibleStateCalibration:
+        directory = self._directory(feature)
+        if state not in OPTIONAL_WORKFLOW_STATES[feature]:
+            raise ValueError("unsupported state for optional automation feature")
+        metadata_path = directory / (state + ".json")
+        image_path = directory / (state + ".png")
+        payload = json.loads(metadata_path.read_text(encoding="utf-8"))
+        if (not isinstance(payload, dict)
+                or payload.get("schema_version") != self.SCHEMA_VERSION
+                or payload.get("feature") != feature
+                or payload.get("state") != state):
+            raise ValueError("invalid or unsupported optional visual calibration")
+        region = payload.get("region")
+        size = payload.get("template_size")
+        if not isinstance(region, dict) or not isinstance(size, list) or len(size) != 2:
+            raise ValueError("optional visual calibration metadata is incomplete")
+        with Image.open(image_path) as source:
+            template = source.convert("RGB").copy()
+        if list(template.size) != size:
+            raise ValueError("optional visual template dimensions do not match metadata")
+        return VisibleStateCalibration(NormalizedRegion(**region), template)
+
+    def load_profile(
+        self, feature: str, *, minimum_confidence: float = 0.96
+    ) -> OptionalAutomationVisualProfile:
+        states = OPTIONAL_WORKFLOW_STATES.get(feature)
+        if states is None:
+            raise ValueError("unsupported optional automation feature")
+        calibrations = {state: self.load_state(feature, state) for state in states}
+        return OptionalAutomationVisualProfile(
+            feature, calibrations, minimum_confidence=minimum_confidence
+        )
