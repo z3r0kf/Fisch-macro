@@ -239,6 +239,21 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(states[9], FishingState.DETECTING_BITE)
         self.assertEqual(states[10], FishingState.WAITING_FOR_MINIGAME)
 
+    def test_missing_cast_meter_releases_instead_of_blindly_holding(self):
+        engine = self.make_engine([
+            empty_signals(),  # begin cast charge
+            empty_signals(),  # short UI render grace
+            empty_signals(),  # meter still missing
+        ])
+        engine.start()
+        engine.process_frame(self.frame)
+        self.assertIn("left", self.inputs.held_inputs)
+        self.clock.advance(FishingTimeouts().cast_detection_grace + 0.01)
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.RECOVERY)
+        self.assertFalse(self.inputs.held_inputs)
+        self.assertIn("not confidently detected", result.reason)
+
     def test_cast_is_not_verified_when_cast_ui_never_appears(self):
         sequence = [
             empty_signals(),
