@@ -262,6 +262,26 @@ class AutomationEngineTests(unittest.TestCase):
         engine.set_perfect_cast_enabled(True)
         self.assertTrue(engine.cast_controller.perfect_cast_enabled)
 
+    def test_error_cleanup_attempts_reel_and_input_release_after_cast_cleanup_fails(self):
+        engine = self.make_engine([])
+        engine.start()
+        self.inputs.hold_left()
+        original_reel_stop = engine.reel_controller.stop
+        calls = []
+        def failing_cast_cancel():
+            calls.append("cast")
+            raise RuntimeError("cast cleanup failure")
+        def tracked_reel_stop():
+            calls.append("reel")
+            return original_reel_stop()
+        engine.cast_controller.cancel = failing_cast_cancel
+        engine.reel_controller.stop = tracked_reel_stop
+        engine._enter_error("simulated engine failure")
+        self.assertEqual(calls, ["cast", "reel"])
+        self.assertFalse(self.inputs.held_inputs)
+        self.assertFalse(self.inputs.armed)
+        self.assertEqual(engine.state, FishingState.ERROR)
+
     def test_runtime_automation_toggles_reject_non_boolean_values(self):
         engine = self.make_engine([])
         for setter in (
