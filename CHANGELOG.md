@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-27 — Rod profile editor and workflow consistency
+
+### Added
+- Effective lure speed is now editable in the Rod Profiles manager. A blank field preserves unknown/conservative behaviour; values may be entered with or without a trailing percent sign.
+- The profile state-machine factory now uses the derived shake requirement, so 100%+ effective lure speed is consistent across profile workflow summaries and state-machine creation.
+- Added regression assertions for the derived state-machine behaviour.
+- Added a master completion checklist covering app quality, capture, safe input, standard fishing, rod compatibility, optional automations, privacy, Windows packaging and final release gates.
+
+### Verification
+- Earlier rod regression workflow passed before this latest UI/factory change batch.
+- A fresh CI run for this latest batch has not yet appeared.
+- No live Fisch validation is claimed.
+
 ## 2026-12-27 — Rod profile intelligence
 
 ### Added
