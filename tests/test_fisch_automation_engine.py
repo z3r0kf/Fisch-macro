@@ -174,8 +174,8 @@ class AutomationEngineTests(unittest.TestCase):
             with_signals(cast_ui=td(True, (20, 10, 30, 20))),  # cast UI appears
             empty_signals(), empty_signals(),  # cast UI clears -> SHAKING
             with_signals(shake=shake), with_signals(shake=shake),  # one shake click
-            with_signals(bite=bite), with_signals(bite=bite),  # confirm bite
-            with_signals(bite=bite),  # DETECTING_BITE -> WAITING
+            with_signals(bite=bite), with_signals(bite=bite),  # shake-stage bite evidence
+            with_signals(bite=bite), with_signals(bite=bite),  # fresh bite-stage confirmation
             with_signals(minigame=minigame), with_signals(minigame=minigame),
             with_signals(reel=reel, progress=progress),
             with_signals(reel=reel, progress=progress),
@@ -216,6 +216,28 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(engine.metrics.catches_confirmed, 1)
         self.assertEqual(engine.metrics.recoveries, 0)
         self.assertIn(("click_at", 20, 30), self.backend.events)
+
+    def test_shake_stage_bite_does_not_satisfy_fresh_bite_gate(self):
+        cast = BarReading(.3, .2, .4, .99)
+        shake = ShakePromptDetection(True, (10, 20, 30, 40), .99, "shake")
+        bite = td(True, (40, 20, 50, 30))
+        sequence = [
+            empty_signals(),
+            with_signals(cast=BarDetection(cast, .99, "cast")),
+            with_signals(cast_ui=td(True, (20, 10, 30, 20))),
+            empty_signals(), empty_signals(),
+            with_signals(shake=shake), with_signals(shake=shake),
+            with_signals(bite=bite), with_signals(bite=bite),
+            # First frame after transition must not inherit the old gate count.
+            with_signals(bite=bite),
+            with_signals(bite=bite),
+        ]
+        engine = self.make_engine(sequence)
+        engine.start()
+        states = [engine.process_frame(self.frame).state for _ in sequence]
+        self.assertEqual(states[8], FishingState.DETECTING_BITE)
+        self.assertEqual(states[9], FishingState.DETECTING_BITE)
+        self.assertEqual(states[10], FishingState.WAITING_FOR_MINIGAME)
 
     def test_cast_is_not_verified_when_cast_ui_never_appears(self):
         sequence = [
