@@ -1169,7 +1169,7 @@ class CalibrationToolsMixin:
                  bg="#0b0a12", fg="#c7c1d5").pack(side="left")
         detector_box = ttk.Combobox(
             detector_row, textvariable=detector_var, state="readonly",
-            values=("Pinion's Aria", "Lullaby", "Halibut Harpoon", "Noiseform"), width=31)
+            values=("Pinion's Aria", "Lullaby", "Halibut Harpoon", "Noise Form"), width=31)
         detector_box.pack(side="left")
 
         samples = {"region": None, "primary_color": None, "secondary_color": None}
@@ -1254,7 +1254,7 @@ class CalibrationToolsMixin:
         def save_calibration():
             name = detector_var.get()
             required = ["region", "primary_color"]
-            if name in ("Lullaby", "Halibut Harpoon", "Noiseform"):
+            if name in ("Lullaby", "Halibut Harpoon", "Noise Form"):
                 required.append("secondary_color")
             missing = [key for key in required if samples[key] is None]
             if missing:
