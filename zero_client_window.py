@@ -164,3 +164,21 @@ def discover_roblox_window() -> WindowTarget | None:
     if not candidates:
         return None
     return max(candidates, key=lambda item: item.width * item.height)
+
+
+
+def window_binding_changed(expected: WindowTarget | None,
+                           current: WindowTarget | None) -> bool:
+    """Detect window identity, geometry or DPI changes that invalidate calibration."""
+    if expected is None or current is None:
+        return True
+    return (
+        expected.hwnd != current.hwnd
+        or expected.process_id != current.process_id
+        or expected.left != current.left
+        or expected.top != current.top
+        or expected.right != current.right
+        or expected.bottom != current.bottom
+        or expected.minimized != current.minimized
+        or expected.dpi != current.dpi
+    )
