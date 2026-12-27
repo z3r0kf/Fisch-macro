@@ -205,6 +205,19 @@ class ControlTests(unittest.TestCase):
         self.assertIn("direction mismatch", third.reason)
         self.assertFalse(self.inputs.held_inputs)
 
+    def test_reel_verifies_passive_leftward_movement_when_released(self):
+        reel = ReelController(self.inputs, control="left", hold_direction=1)
+        first = reel.update(
+            RectangleReading(.7, .9, .2, .3, .99),
+            progress=ProgressDetection(.3, .99, "ok"))
+        self.assertFalse(first.hold)
+        second = reel.update(
+            RectangleReading(.65, .85, .2, .3, .99),
+            progress=ProgressDetection(.3, .99, "ok"))
+        self.assertFalse(second.hold)
+        self.assertNotIn("direction mismatch", second.reason)
+        self.assertFalse(self.inputs.held_inputs)
+
     def test_reel_fails_closed_when_hold_produces_no_measurable_response(self):
         reel = ReelController(self.inputs, control="left", hold_direction=1)
         reading = RectangleReading(.1, .3, .7, .8, .99)
