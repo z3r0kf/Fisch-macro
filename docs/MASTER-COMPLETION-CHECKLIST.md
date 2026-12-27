@@ -79,7 +79,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Rod profile editor exposes effective lure speed, with blank meaning unknown.
 - [x] State-machine factory uses the derived shake requirement.
 - [ ] Verify cast hold/release timing against live Fisch cast meter over repeated trials.
-- [ ] Verify shake prompt detection, prompt relocation, duplicate-click suppression and prompt disappearance confirmation.
+- [~] Shake controller requires stable prompt bounds, suppresses repeat clicks while a prompt remains visible, and requires two consecutive absent/low-confidence frames before re-arming the same location; live prompt relocation/flicker behaviour remains unvalidated.
 - [ ] Verify bite detection independently of shake prompt disappearance.
 - [ ] Verify minigame entry detection and avoid premature reel actions.
 - [ ] Verify rectangle movement direction, speed and response curve from live observations; calibrate rather than hardcode.
@@ -180,3 +180,4 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Use pointer-sized Windows hook callback return values and contain Python callback exceptions inside the native hook boundary.
 - [x] Ignore cursor movement alone to avoid false manual-takeover triggers from automation's own pointer repositioning; physical button and wheel actions still trigger takeover.
 - [ ] Confirm the hook install/uninstall path and all manual-takeover cases on an interactive Windows desktop.
+- [x] Add regression coverage proving a one-frame shake detector dropout cannot cause a duplicate click, while confirmed disappearance permits the next prompt.
