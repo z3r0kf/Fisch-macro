@@ -539,10 +539,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self._hide_drawer()
 
     def _evaluate_local_captures(self):
-        """Run the production calibrated detector over local labelled captures."""
-        from fisch_evaluation import evaluate_calibrated_replay
+        """Report custom-label coverage and evaluate standard detectors when calibrated."""
         from fisch_replay import CaptureReplay
-        from fisch_calibration_quality import assess_calibration_quality
+        from fisch_capture_coverage import capture_coverage_report
 
         if not getattr(self, "active_rod_profile_name", ""):
             messagebox.showinfo("Capture evaluation",
@@ -557,21 +556,12 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 detail += f"\n\nInvalid samples skipped: {len(replay.issues)}"
             messagebox.showinfo("Capture evaluation", detail, parent=self.root)
             return
+
         try:
-            calibration, detector_bundle = self.calibration_store.load(
-                self.active_rod_profile_name)
-            quality = assess_calibration_quality(
-                calibration, detector_bundle, self.template_store)
-            reports = evaluate_calibrated_replay(
-                replay, calibration, detector_bundle, self.template_store,
-                min_positive_samples=20, min_negative_samples=20,
-            )
+            coverage = capture_coverage_report(replay)
         except (OSError, ValueError, TypeError) as exc:
-            messagebox.showerror(
-                "Capture evaluation",
-                f"Could not load the active rod calibration or evaluate captures:\n{exc}",
-                parent=self.root,
-            )
+            messagebox.showerror("Capture evaluation",
+                f"Could not build capture coverage report: {exc}", parent=self.root)
             return
 
         def percent(value):
@@ -580,25 +570,69 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         lines = [
             f"Rod profile: {self.active_rod_profile_name}",
             f"Valid frames: {len(replay)} · Invalid samples skipped: {len(replay.issues)}",
-            "Minimum coverage: 20 positive and 20 negative frames per detector.",
-            "Calibration quality: " + ("READY FOR REPLAY REVIEW" if quality.ready else "NOT READY"),
-            "These are local replay measurements, not proof of live-game accuracy.",
+            "Custom-rod coverage gate: 30 positive and 100 negative samples per label.",
+            "Coverage is not detector accuracy and does not enable a rod.",
             "",
         ]
-        lines.extend("Calibration issue: " + issue for issue in quality.errors)
-        lines.extend("Calibration warning: " + warning for warning in quality.warnings)
-        lines.append("")
-        for label, report in sorted(reports.items()):
-            result = report.result
-            status = "SAMPLE COVERAGE MET" if report.sufficient_samples else "MORE SAMPLES NEEDED"
-            lines.extend((
-                f"{label}: {status}",
-                f"  Positive / negative: {report.positive_samples} / {report.negative_samples}",
-                f"  Precision {percent(result.precision)} · Recall {percent(result.recall)}",
-                f"  False positives {result.false_positive} · Misses {result.false_negative}",
-                f"  Detector errors {result.errors}",
-            ))
-        messagebox.showinfo("Calibrated detector replay", "\n".join(lines), parent=self.root)
+        for label, item in coverage["detectors"].items():
+            if item["positive_samples"] or label in {
+                "tranquility_notes", "tranquility_mastery", "migu_slash",
+                "migu_mastery", "requiem_safe_window", "requiem_mastery",
+                "oppressor_projectile", "verdant_split_bar", "verdant_mastery",
+                "dreambreaker_reversal", "dreambreaker_mastery",
+            }:
+                lines.append(
+                    f"{label}: {item['status']} · "
+                    f"+{item['positive_samples']} / -{item['negative_samples']}"
+                )
+
+        # The production standard analyser currently covers only the standard
+        # fishing stages. Keep those metrics separate from custom-rod coverage;
+        # never present reserved custom labels as detector test results.
+        try:
+            from fisch_evaluation import evaluate_calibrated_replay
+            from fisch_calibration_quality import assess_calibration_quality
+            calibration, detector_bundle = self.calibration_store.load(
+                self.active_rod_profile_name)
+            quality = assess_calibration_quality(
+                calibration, detector_bundle, self.template_store)
+            lines.extend([
+                "",
+                "STANDARD FISHING DETECTOR REPLAY",
+                "Calibration quality: " + ("READY" if quality.ready else "NOT READY"),
+            ])
+            lines.extend("Calibration issue: " + issue for issue in quality.errors)
+            lines.extend("Calibration warning: " + warning for warning in quality.warnings)
+            if quality.ready:
+                reports = evaluate_calibrated_replay(
+                    replay, calibration, detector_bundle, self.template_store,
+                    min_positive_samples=20, min_negative_samples=20,
+                )
+                for label, report in sorted(reports.items()):
+                    result = report.result
+                    status = "COVERAGE MET" if report.sufficient_samples else "MORE SAMPLES NEEDED"
+                    lines.extend((
+                        f"{label}: {status}",
+                        f"  Positive / negative: {report.positive_samples} / {report.negative_samples}",
+                        f"  Precision {percent(result.precision)} · Recall {percent(result.recall)}",
+                        f"  False positives {result.false_positive} · Misses {result.false_negative}",
+                        f"  Detector errors {result.errors}",
+                    ))
+            else:
+                lines.append("Standard detector replay skipped until calibration is ready.")
+        except (OSError, ValueError, TypeError) as exc:
+            lines.extend([
+                "",
+                "Standard fishing detector replay: not run.",
+                f"Calibration unavailable or invalid: {exc}",
+            ])
+
+        lines.extend([
+            "",
+            "Custom labels without a dedicated production detector remain coverage-only.",
+            "Replay is read-only. Passing offline replay is not proof of live-game accuracy.",
+        ])
+        messagebox.showinfo("Capture coverage & replay", "\n".join(lines), parent=self.root)
 
     def _open_cost_protection(self):
         """Edit per-feature transaction caps; this does not enable unfinished game actions."""
