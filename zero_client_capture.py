@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Mapping
 
+from PIL import Image as PILImage
+
 SAMPLE_LABELS = (
     "cast_charge", "shake_prompt", "reel_minigame",
     "catch_result", "unknown_state",
@@ -22,29 +24,55 @@ class CaptureDataset:
     def save_sample(self, image, label: str, region: Mapping[str, int]) -> tuple[Path, Path]:
         if label not in SAMPLE_LABELS:
             raise ValueError("Choose a supported capture label.")
+        if not isinstance(image, PILImage.Image):
+            raise TypeError("Capture sample must be a Pillow image.")
+        image_width, image_height = image.size
+        if (type(image_width) is not int or type(image_height) is not int
+                or image_width <= 0 or image_height <= 0):
+            raise ValueError("Capture image dimensions must be positive integers.")
+        if not isinstance(region, Mapping):
+            raise TypeError("Capture region must be a mapping.")
         required = {"left", "top", "width", "height"}
         if not required.issubset(region):
             raise ValueError("Capture region is incomplete.")
-        if int(region["width"]) <= 0 or int(region["height"]) <= 0:
-            raise ValueError("Capture dimensions must be positive.")
+        values = {key: region[key] for key in required}
+        if any(type(value) is not int for value in values.values()):
+            raise ValueError("Capture region values must be integers, not booleans or numeric strings.")
+        left, top = values["left"], values["top"]
+        width, height = values["width"], values["height"]
+        if left < 0 or top < 0 or width <= 0 or height <= 0:
+            raise ValueError("Capture region coordinates must be non-negative and dimensions positive.")
+        if left + width > image_width or top + height > image_height:
+            raise ValueError("Capture region must fit entirely inside the captured image.")
         safe_label = re.sub(r"[^a-z0-9_-]", "", label.lower())
         folder = self.root / safe_label
         folder.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
+        captured_at = datetime.now(timezone.utc)
+        stamp = captured_at.strftime("%Y%m%dT%H%M%S_%fZ")
         image_path = folder / (stamp + ".png")
         metadata_path = folder / (stamp + ".json")
-        image.save(image_path, format="PNG")
+        image_temp = image_path.with_name(image_path.name + ".tmp")
+        metadata_temp = metadata_path.with_suffix(".json.tmp")
         metadata = {
             "label": safe_label,
-            "captured_at": datetime.now(timezone.utc).isoformat(),
+            "captured_at": captured_at.isoformat(),
             "image": image_path.name,
-            "image_size": list(image.size),
-            "region": {key: int(region[key]) for key in sorted(required)},
+            "image_size": [image_width, image_height],
+            "region": {key: values[key] for key in sorted(required)},
             "storage": "local_only",
         }
-        temporary = metadata_path.with_suffix(".json.tmp")
-        temporary.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-        temporary.replace(metadata_path)
+        try:
+            image.save(image_temp, format="PNG")
+            image_temp.replace(image_path)
+            metadata_temp.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+            metadata_temp.replace(metadata_path)
+        except Exception:
+            for path in (image_temp, metadata_temp, image_path):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            raise
         return image_path, metadata_path
 
     def count(self) -> int:
