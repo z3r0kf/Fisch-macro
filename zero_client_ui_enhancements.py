@@ -813,7 +813,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             return
         self.log_view.configure(state="normal")
         self.log_view.delete("1.0", "end")
-        self.log_view.insert("end", "\\n".join(visible) if visible else "No entries match this filter.")
+        self.log_view.insert("end", "\n".join(visible) if visible else "No entries match this filter.")
         self.log_view.configure(state="disabled")
         self.log_count_label.configure(
             text=f"Showing {len(visible)} of {len(lines)} recent entries · maximum 2,000 lines / 1 MB")
