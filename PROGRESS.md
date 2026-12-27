@@ -4,19 +4,19 @@
 **Rule:** A checkbox is checked only after the corresponding implementation has been exercised by an automated test or a documented manual test. “Implemented” without test evidence remains unchecked. Real Fisch gameplay items are explicitly marked **test in Roblox**.
 
 ## Release gates
-- [ ] Python compile check passes on Windows.
-- [ ] Core unit-test workflow passes.
-- [ ] Rod mechanics regression workflow passes.
-- [ ] Windows executable builds and exists.
-- [ ] Windows installer builds and exists.
-- [ ] Installer install/uninstall smoke test passes.
-- [ ] Release artifact is uploaded and downloadable.
+- [x] Python compile check passes on Windows. (Verified: Windows workflow run 52165768600, step 5.)
+- [x] Core unit-test workflow passes. (Verified: Zero Client tests run 52165768577, success.)
+- [x] Rod mechanics regression workflow passes. (Verified: run 52165768658, success.)
+- [x] Windows executable builds and exists. (Verified: Windows workflow run 52165768600, steps 7–8.)
+- [x] Windows installer builds and exists. (Verified: Windows workflow run 52165768600, step 10.)
+- [x] Installer install/uninstall smoke test passes. (Verified: Windows workflow run 52165768600, step 11.)
+- [x] Release artifact is uploaded. (Verified artifact ZeroClient-Windows, 81,568,409 bytes; run 52165768600. Download availability is linked in handoff.)
 - [ ] Final Windows build is tested on user's PC.
 - [ ] Final fishing cycle is **test in Roblox**.
 
 ## Specification files and project safety
-- [ ] Full user specification saved as SPEC.md.
-- [ ] PROGRESS.md maintained with evidence for completed checks.
+- [x] Full user specification saved as SPEC.md.
+- [x] PROGRESS.md maintained with evidence for completed checks.
 - [ ] Changes committed incrementally on `rebuild/zero-client-desktop`.
 - [ ] No force-push, branch deletion, or merge to main.
 - [ ] No fake data, dead controls, or untested “working” claims.
@@ -250,3 +250,13 @@
 - [ ] Final successful portable executable/download supplied if available.
 - [ ] Exact items requiring user action listed together.
 - [ ] User receives a concise real-world test list, including **test in Roblox** items.
+
+
+## Latest verification record — 2026-12-27
+- Windows workflow run **52165768600** completed successfully: Python compile, core tests, executable build, installer build, install/uninstall smoke test, and artifact upload all passed.
+- Zero Client tests run **52165768577**: success.
+- Rod regression tests run **52165768658**: success.
+- Artifact: `ZeroClient-Windows`, 81,568,409 bytes, expires 2027-03-27.
+- The Windows workflow passing is CI evidence; it does not prove the app has been run on the user's desktop or in live Fisch.
+- `reference.png` was not found in the branch tree or main branch tree when checked. Asset creation and pixel comparison remain blocked until the image is actually committed/uploaded to the repository or attached to this conversation.
+- Discord invite remains unset; latest user message contained the placeholder `[YOUR LINK, or "none yet"]`, not a usable invite URL.
