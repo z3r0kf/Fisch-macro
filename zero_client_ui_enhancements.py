@@ -627,6 +627,46 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 f"Calibration unavailable or invalid: {exc}",
             ])
 
+        # Run custom-rod detector replay only when an exact base calibration
+        # exists for this profile. The evaluator enforces profile isolation.
+        try:
+            from rod_custom_detection import CustomRodVisualCalibrationStore
+            from fisch_evaluation import evaluate_custom_rod_replay
+            custom_calibration = CustomRodVisualCalibrationStore().load(
+                self.active_rod_profile_name)
+            lines.extend([
+                "",
+                "CUSTOM ROD DETECTOR REPLAY",
+                f"Calibration: {custom_calibration.rod_name} · "
+                f"{custom_calibration.variant_name or 'Base'} · "
+                f"Mastery {'on' if custom_calibration.mastery_unlocked else 'off'}",
+            ])
+            custom_reports = evaluate_custom_rod_replay(
+                replay, custom_calibration,
+                min_positive_samples=20, min_negative_samples=20,
+            )
+            for label, report in sorted(custom_reports.items()):
+                result = report.result
+                status = "COVERAGE MET" if report.sufficient_samples else "MORE SAMPLES NEEDED"
+                lines.extend((
+                    f"{label}: {status}",
+                    f"  Positive / negative: {report.positive_samples} / {report.negative_samples}",
+                    f"  Precision {percent(result.precision)} · Recall {percent(result.recall)}",
+                    f"  False positives {result.false_positive} · Misses {result.false_negative}",
+                    f"  Detector errors {result.errors}",
+                ))
+        except FileNotFoundError:
+            lines.extend([
+                "",
+                "Custom rod detector replay: no base visual calibration saved for this rod.",
+            ])
+        except (OSError, ValueError, TypeError) as exc:
+            lines.extend([
+                "",
+                "Custom rod detector replay: not run.",
+                f"Calibration/replay unavailable or invalid: {exc}",
+            ])
+
         lines.extend([
             "",
             "Custom labels without a dedicated production detector remain coverage-only.",
