@@ -4,9 +4,10 @@ import unittest
 from pathlib import Path
 
 from zero_client_features import AUTOMATION_NAMES
+from fisch_automation_planners import PlanDecision, PlanStatus
 from fisch_automation_safety import (
     CostProtectionSettings, CostProtectionStore, FeatureBudget,
-    PROTECTED_FEATURES, TransactionStatus,
+    PROTECTED_FEATURES, TransactionStatus, authorize_planned_transaction,
 )
 
 
