@@ -1,11 +1,13 @@
 import json
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from fisch_evaluation import detector_suite_report, evaluate_calibrated_replay, evaluate_detector_suite, evaluate_replay
+from fisch_evaluation import (detector_suite_report, evaluate_calibrated_replay, evaluate_custom_rod_replay, evaluate_detector_suite, evaluate_replay)
 from fisch_calibration import FischCalibration, FischCalibrationBundle, RegionSet
 from fisch_detection import NormalizedRegion
 from fisch_templates import FischTemplateStore
@@ -168,6 +170,44 @@ class ReplayEvaluationTests(unittest.TestCase):
             self.assertEqual((result.true_positive, result.true_negative), (1, 1))
             self.assertEqual((result.false_positive, result.false_negative), (0, 0))
             self.assertTrue(reports["bite_indicator"].sufficient_samples)
+
+    def test_custom_rod_replay_routes_verdant_and_dreambreaker_to_real_detector(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for label, name, colour in (
+                ("verdant_split_bar", "verdant-positive", "#ff0000"),
+                ("cast_charge", "verdant-negative", "#000000"),
+                ("dreambreaker_reversal", "dream-positive", "#ff0000"),
+                ("cast_charge", "dream-negative", "#000000"),
+            ):
+                folder = root / label
+                folder.mkdir(parents=True, exist_ok=True)
+                Image.new("RGB", (8, 8), colour).save(folder / (name + ".png"))
+                (folder / (name + ".json")).write_text(json.dumps({
+                    "label": label, "captured_at": "2026-12-27T12:00:00+00:00",
+                    "image": name + ".png", "image_size": [8, 8],
+                    "region": {"left": 0, "top": 0, "width": 8, "height": 8},
+                }), encoding="utf-8")
+
+            def fake_detector(image, calibration, **kwargs):
+                positive = image.getpixel((0, 0))[0] > 0
+                if calibration.rod_name == "Verdant Oath":
+                    return {"fish": {} if positive else None,
+                            "control": {} if positive else None}
+                return {"control_reversed": positive}
+
+            with patch("rod_custom_detection.detect_custom_rod_signals", side_effect=fake_detector):
+                verdant = evaluate_custom_rod_replay(
+                    CaptureReplay(root), SimpleNamespace(rod_name="Verdant Oath"))
+                dreambreaker = evaluate_custom_rod_replay(
+                    CaptureReplay(root), SimpleNamespace(rod_name="Dreambreaker"))
+
+            self.assertEqual(
+                (verdant["verdant_split_bar"].result.true_positive,
+                 verdant["verdant_split_bar"].result.false_positive), (1, 0))
+            self.assertEqual(
+                (dreambreaker["dreambreaker_reversal"].result.true_positive,
+                 dreambreaker["dreambreaker_reversal"].result.false_positive), (1, 0))
 
     def test_calibrated_replay_rejects_unknown_requested_detector(self):
         with self.assertRaises(ValueError):
