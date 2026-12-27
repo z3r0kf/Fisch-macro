@@ -75,9 +75,6 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.settings.emergency_hotkey = self.keybinds.emergency_stop
         self.settings_store.update(emergency_hotkey=self.keybinds.emergency_stop)
         self.automation_vars = {}
-        stats = getattr(self, "stats", None)
-        if engine is not None and stats is not None:
-            stats.stop_fishing()
         self.automation_engine = None
         self.automation_inputs = None
         self._unreleased_input_controller = None
@@ -1539,6 +1536,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self._last_engine_loss_count = engine.metrics.failures_confirmed
             if self.fishing_stats_summary is not None:
                 self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
+        stats = getattr(self, "stats", None)
+        if engine is not None and stats is not None:
+            stats.stop_fishing()
         self.automation_engine = None
         self.automation_inputs = None
         self.automation_runtime = None

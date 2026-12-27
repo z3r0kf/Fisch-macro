@@ -323,3 +323,5 @@
 - The recovery-delay control is explicitly labelled as a failure-recovery delay and passed into `FishingTimeouts.recovery_delay`; it does not falsely claim to delay successful catches.
 - All values remain persisted and bounded. Live values still need measurement in Fisch before the defaults should be tuned further.
 - Awaiting CI for this engine integration.
+
+- Windows CI exposed an incorrect text replacement that placed a fishing timer cleanup in UI initialisation. It has been moved into the actual stop path; the Windows build is being rerun on the corrected commit.
