@@ -205,6 +205,20 @@ class ControlTests(unittest.TestCase):
         self.assertIn("direction mismatch", third.reason)
         self.assertFalse(self.inputs.held_inputs)
 
+    def test_reel_fails_closed_when_hold_produces_no_measurable_response(self):
+        reel = ReelController(self.inputs, control="left", hold_direction=1)
+        reading = RectangleReading(.1, .3, .7, .8, .99)
+        first = reel.update(reading, progress=ProgressDetection(.3, .99, "ok"))
+        self.assertTrue(first.hold)
+        result = first
+        for _ in range(6):
+            result = reel.update(reading, progress=ProgressDetection(.3, .99, "ok"))
+            if "response not observed" in result.reason:
+                break
+        self.assertIsNone(result.hold)
+        self.assertIn("response not observed", result.reason)
+        self.assertFalse(self.inputs.held_inputs)
+
     def test_reel_respects_1_2_second_startup_lock(self):
         reel = ReelController(self.inputs, clock=self.clock, startup_lock_seconds=1.2)
         reading = RectangleReading(.2, .3, .6, .7, .99)
