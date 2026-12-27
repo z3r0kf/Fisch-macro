@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from fisch_evaluation import (detector_suite_report, evaluate_calibrated_replay, evaluate_custom_rod_replay, evaluate_detector_suite, evaluate_replay)
+from fisch_evaluation import (detector_suite_report, evaluate_calibrated_replay, evaluate_custom_rod_replay, evaluate_detector_suite, evaluate_replay, evaluate_rod_mechanic_replay)
 from fisch_calibration import FischCalibration, FischCalibrationBundle, RegionSet
 from fisch_detection import NormalizedRegion
 from fisch_templates import FischTemplateStore
@@ -249,6 +249,46 @@ class ReplayEvaluationTests(unittest.TestCase):
                         SimpleNamespace(rod_name=rod))
                     result = reports[label].result
                     self.assertEqual((result.true_positive, result.false_positive), (1, 0))
+
+    def test_new_rod_mechanic_replay_uses_real_profile_and_ignores_mastery_samples(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for label, name, colour in (
+                ("pinions_aria_notes", "positive", "#ff0000"),
+                ("cast_charge", "negative", "#000000"),
+                ("pinions_aria_mastery", "mastery", "#ff0000"),
+            ):
+                folder = root / label
+                folder.mkdir(parents=True, exist_ok=True)
+                Image.new("RGB", (8, 8), colour).save(folder / (name + ".png"))
+                (folder / (name + ".json")).write_text(json.dumps({
+                    "label": label, "captured_at": "2026-12-27T12:00:00+00:00",
+                    "image": name + ".png", "image_size": [8, 8],
+                    "region": {"left": 0, "top": 0, "width": 8, "height": 8},
+                    "profile_name": "Pinion's Aria",
+                }), encoding="utf-8")
+
+            def fake_detector(image, calibration, **kwargs):
+                return {"notes": [1] if image.getpixel((0, 0))[0] > 0 else []}
+
+            with patch("rod_mechanic_detection.detect_rod_mechanic_signals",
+                       side_effect=fake_detector):
+                report = evaluate_rod_mechanic_replay(
+                    CaptureReplay(root, profile_name="Pinion's Aria"),
+                    SimpleNamespace(rod_name="Pinion's Aria"),
+                )["pinions_aria_notes"]
+            self.assertEqual((report.positive_samples, report.negative_samples), (1, 1))
+            self.assertEqual(report.result.true_positive, 1)
+            self.assertEqual(report.result.true_negative, 1)
+            self.assertEqual(report.result.skipped, 1)
+
+    def test_new_rod_mechanic_replay_requires_exact_profile(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(ValueError, "must be filtered"):
+                evaluate_rod_mechanic_replay(
+                    CaptureReplay(Path(temp)),
+                    SimpleNamespace(rod_name="Lullaby"),
+                )
 
     def test_custom_rod_replay_requires_profile_isolation(self):
         with tempfile.TemporaryDirectory() as temp:
