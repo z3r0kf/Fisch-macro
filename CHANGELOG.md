@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-27 — Capture, calibration and stale-frame safety
+
+### Added
+- Capture dataset writes now validate image objects, dimensions, labels and strict integer screen-region metadata before saving.
+- Image and metadata writes use temporary files and atomic replacement; partial image writes are rolled back if metadata persistence fails.
+- Clarified that capture-region metadata uses screen coordinates, which may legitimately fall outside the cropped sample's local pixel bounds.
+- Fishing-engine shake, bite, minigame and catch confirmation gates now consume the active rod calibration's confidence and stable-frame thresholds.
+- Calibration setup now uses effective lure-speed-derived shake requirements consistently, so rods at 100%+ effective lure speed do not require an unused shake calibration.
+- The runtime timestamps queued frames. If a screenshot is stale or its clock is inconsistent, the runtime stops and disarms instead of driving the game from outdated visual state.
+- Added regression coverage for stale-frame fail-safe shutdown and invalid frame-age configuration.
+- Corrected the Miku's Melody test sequence to exercise both bite-confirmation stages and the default three-frame minigame gate.
+
+### Verification
+- Full unit suite: 252 tests passed.
+- Dedicated rod mechanics regression workflow passed.
+- Windows executable and Inno Setup installer built successfully.
+- Silent installer smoke test installed the executable and uninstaller; silent uninstall removed the executable successfully.
+- GitHub Actions uploaded the `ZeroClient-Windows` artifact (about 78 MB).
+- No live Fisch gameplay validation is claimed; detector accuracy and real input timing still require manual trials.
+
 ## 2026-12-27 — Settings safety and diagnostics
 
 ### Added
