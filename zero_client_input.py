@@ -277,7 +277,11 @@ class SafeInputController:
                         self.release_all()
                     except Exception:
                         pass
-            if self._closing and not self._held:
+            # Read lifecycle state under the same lock used by close() and
+            # release_all(); otherwise shutdown can race the ownership set.
+            with self._lock:
+                should_exit = self._closing and not self._held
+            if should_exit:
                 self._watchdog_stop.set()
                 break
 
@@ -300,7 +304,11 @@ class SafeInputController:
                 self._armed = False
 
     def close(self) -> None:
-        self._closing = True
+        # Mark closing atomically with respect to arm(), the watchdog and input
+        # ownership. Repeated close() calls are safe and may retry a prior
+        # unconfirmed release; they never re-enable input.
+        with self._lock:
+            self._closing = True
         release_error = None
         try:
             try:
@@ -310,22 +318,30 @@ class SafeInputController:
             # Do not stop the independent watchdog while an owned input is
             # still tracked. Retry a few times synchronously before shutdown.
             for _ in range(3):
-                if not self._held:
+                with self._lock:
+                    still_held = bool(self._held)
+                if not still_held:
                     release_error = None
                     break
                 try:
                     self.release_all()
                 except Exception as exc:
                     release_error = exc
-                if self._held:
+                with self._lock:
+                    still_held = bool(self._held)
+                if still_held:
                     time.sleep(0.02)
-            if self._held:
+            with self._lock:
+                still_held = bool(self._held)
+            if still_held:
                 raise RuntimeError(
                     "could not release every owned input during controller shutdown") from release_error
         finally:
             # If release still failed, leave the daemon watchdog alive so it
             # can continue retrying rather than abandoning a possibly held key.
-            if not self._held:
+            with self._lock:
+                all_released = not self._held
+            if all_released:
                 self._watchdog_stop.set()
                 if threading.current_thread() is not self._watchdog_thread:
                     self._watchdog_thread.join(timeout=0.5)
