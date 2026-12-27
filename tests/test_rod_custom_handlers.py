@@ -64,7 +64,7 @@ class CustomRodHandlerTests(unittest.TestCase):
         yes_window = handler.update(None, signals(2, safe_input_window_id="w1", fish_inside_control=True, safe_input_window=True))
         duplicate = handler.update(None, signals(3, safe_input_window_id="w1", fish_inside_control=True, safe_input_window=True))
         self.assertEqual(no_window.actions, ())
-        self.assertEqual([(a.kind, a.key) for a in yes_window.actions], [("single_tap", "space")])
+        self.assertEqual([(a.kind, a.key) for a in yes_window.actions], [("press_release", "space")])
         self.assertEqual(duplicate.actions, ())
 
     def test_oppressor_parries_only_glowing_projectile_when_aligned(self):
