@@ -226,6 +226,7 @@ class ShakePromptController:
 
     def update(self, detection: ShakePromptDetection) -> bool:
         if (not detection.detected or detection.bounds is None
+                or isinstance(detection.confidence, bool)
                 or not isinstance(detection.confidence, (int, float))
                 or not math.isfinite(detection.confidence)
                 or detection.confidence < self.minimum_confidence):
