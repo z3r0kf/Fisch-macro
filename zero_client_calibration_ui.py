@@ -56,6 +56,8 @@ class CalibrationToolsMixin:
                    command=self._refresh_calibration_status).pack(side="left", padx=(8, 0))
         ttk.Button(row, text="TEST ROD ID", command=self._test_rod_identity).pack(side="left", padx=(8, 0))
         ttk.Button(row, text="CUSTOM ROD CALIBRATION", command=self._open_custom_rod_calibration).pack(side="left", padx=(8, 0))
+        ttk.Button(section, text="OPTIONAL AUTOMATION VISUAL CALIBRATION",
+                   command=self._open_optional_automation_visual_calibration).pack(anchor="w", pady=(8, 0))
         color_row = tk.Frame(section, bg="#171321")
         color_row.pack(fill="x", pady=(8, 0))
         tk.Label(color_row, text="HSV COLOUR:", bg="#171321", fg="#9ba8b8",
@@ -687,6 +689,185 @@ class CalibrationToolsMixin:
         window.transient(self.root)
         window.grab_set()
 
+
+    def _open_optional_automation_visual_calibration(self):
+        """Capture user-selected visible checkpoints for one optional workflow."""
+        if self._calibration_edit_locked():
+            return
+        if self.last_frame is None:
+            messagebox.showinfo(
+                "Live frame required",
+                "Start screen monitoring and show the relevant Fisch menu first.",
+                parent=self.root)
+            return
+        from fisch_optional_visuals import (
+            OPTIONAL_WORKFLOW_STATES, OptionalAutomationVisualStore,
+            OptionalAutomationVisualProfile, VisibleStateCalibration,
+        )
+        from fisch_detection import NormalizedRegion
+
+        store = OptionalAutomationVisualStore()
+        window = tk.Toplevel(self.root)
+        window.title("Zero Client · Optional automation visual calibration")
+        window.configure(bg="#0b0a12")
+        window.geometry("610x470")
+        window.minsize(560, 430)
+        body = tk.Frame(window, bg="#0b0a12", padx=16, pady=14)
+        body.pack(fill="both", expand=True)
+        tk.Label(body, text="OPTIONAL WORKFLOW SCREEN CALIBRATION",
+                 bg="#0b0a12", fg="#edf2f7",
+                 font=("Segoe UI", 12, "bold")).pack(anchor="w")
+        tk.Label(
+            body,
+            text=("Choose a feature and checkpoint, then select the smallest stable "
+                  "area that identifies that visible state. Capture every required "
+                  "checkpoint from your own current game UI. This only calibrates "
+                  "screen recognition; it does not enable clicks, purchases or rerolls."),
+            bg="#0b0a12", fg="#9ba8b8", wraplength=550, justify="left"
+        ).pack(anchor="w", pady=(6, 12))
+
+        feature_var = tk.StringVar(value="auto_aquarium")
+        state_var = tk.StringVar()
+        feature_row = tk.Frame(body, bg="#0b0a12")
+        feature_row.pack(fill="x", pady=4)
+        tk.Label(feature_row, text="Feature", width=14, anchor="w",
+                 bg="#0b0a12", fg="#c7c1d5").pack(side="left")
+        feature_box = ttk.Combobox(
+            feature_row, textvariable=feature_var, state="readonly",
+            values=tuple(OPTIONAL_WORKFLOW_STATES), width=30)
+        feature_box.pack(side="left")
+        state_row = tk.Frame(body, bg="#0b0a12")
+        state_row.pack(fill="x", pady=4)
+        tk.Label(state_row, text="Checkpoint", width=14, anchor="w",
+                 bg="#0b0a12", fg="#c7c1d5").pack(side="left")
+        state_box = ttk.Combobox(
+            state_row, textvariable=state_var, state="readonly", width=30)
+        state_box.pack(side="left")
+
+        status = tk.Label(body, text="", bg="#171321", fg="#f2c66d",
+                          padx=10, pady=10, justify="left", wraplength=540)
+        status.pack(fill="x", pady=(12, 8))
+
+        def refresh():
+            feature = feature_var.get()
+            required = OPTIONAL_WORKFLOW_STATES[feature]
+            state_box.configure(values=required)
+            if state_var.get() not in required:
+                state_var.set(required[0])
+            captured = []
+            missing = []
+            for name in required:
+                try:
+                    store.load_state(feature, name)
+                    captured.append(name)
+                except (OSError, ValueError, TypeError):
+                    missing.append(name)
+            status.configure(
+                text=("Captured: " + (", ".join(captured) if captured else "none")
+                      + "\nMissing: " + (", ".join(missing) if missing else "none"))
+            )
+
+        def choose_region():
+            frame = self.last_frame.copy().convert("RGB")
+            width, height = frame.size
+            scale = min(1.0, 900 / width, 600 / height)
+            sw, sh = max(1, int(width * scale)), max(1, int(height * scale))
+            child = tk.Toplevel(window)
+            child.title("Select visible checkpoint")
+            canvas = tk.Canvas(child, width=sw, height=sh, highlightthickness=1)
+            canvas.pack(padx=8, pady=8)
+            photo = ImageTk.PhotoImage(frame.resize((sw, sh)))
+            canvas.create_image(0, 0, image=photo, anchor="nw")
+            canvas.image = photo
+            selection = {"start": None, "end": None, "rect": None}
+
+            def down(event):
+                x = max(0, min(sw, event.x))
+                y = max(0, min(sh, event.y))
+                selection["start"] = (x, y)
+                selection["end"] = (x, y)
+                if selection["rect"] is not None:
+                    canvas.delete(selection["rect"])
+                selection["rect"] = canvas.create_rectangle(
+                    x, y, x + 1, y + 1, outline="#50d890", width=2)
+
+            def move(event):
+                if selection["start"] is None:
+                    return
+                x = max(0, min(sw, event.x))
+                y = max(0, min(sh, event.y))
+                selection["end"] = (x, y)
+                canvas.coords(selection["rect"], *selection["start"], x, y)
+
+            def save():
+                if selection["start"] is None or selection["end"] is None:
+                    messagebox.showwarning(
+                        "Selection required", "Drag a box first.", parent=child)
+                    return
+                x0, y0 = selection["start"]
+                x1, y1 = selection["end"]
+                left, right = sorted((x0, x1))
+                top, bottom = sorted((y0, y1))
+                l, r = round(left / sw * width), round(right / sw * width)
+                t, b = round(top / sh * height), round(bottom / sh * height)
+                if r - l < 4 or b - t < 4:
+                    messagebox.showwarning(
+                        "Selection too small", "Select at least 4×4 pixels.", parent=child)
+                    return
+                region = NormalizedRegion(
+                    l / width, t / height, (r - l) / width, (b - t) / height)
+                calibration = VisibleStateCalibration(region, frame.crop((l, t, r, b)))
+                try:
+                    store.save_state(feature_var.get(), state_var.get(), calibration)
+                except Exception as exc:
+                    messagebox.showerror(
+                        "Visual calibration", str(exc), parent=child)
+                    return
+                child.destroy()
+                refresh()
+
+            canvas.bind("<Button-1>", down)
+            canvas.bind("<B1-Motion>", move)
+            ttk.Button(child, text="SAVE CHECKPOINT TEMPLATE",
+                       command=save).pack(pady=(0, 8))
+            child.transient(window)
+            child.grab_set()
+
+        def test_current():
+            try:
+                profile = store.load_profile(feature_var.get())
+                result = profile.observe(self.last_frame)
+            except (OSError, ValueError, TypeError) as exc:
+                messagebox.showwarning(
+                    "Calibration incomplete", str(exc), parent=window)
+                return
+            details = [
+                f"Workflow: {result.feature}",
+                f"Pre-action checkpoints: {'READY' if result.ready else 'NOT READY'}",
+                f"Visible result template: {'DETECTED' if result.success_verified else 'not detected'}",
+            ]
+            details.extend(
+                f"{name}: {'detected' if item.detected else 'not detected'} "
+                f"({item.confidence:.1%})"
+                for name, item in result.states.items()
+            )
+            messagebox.showinfo(
+                "Optional workflow visual test", "\n".join(details), parent=window)
+
+        ttk.Button(body, text="SELECT REGION + CAPTURE CHECKPOINT",
+                   command=choose_region).pack(anchor="w", pady=5)
+        actions = tk.Frame(body, bg="#0b0a12")
+        actions.pack(fill="x", pady=(8, 0))
+        ttk.Button(actions, text="TEST CURRENT WORKFLOW",
+                   command=test_current).pack(side="left")
+        ttk.Button(actions, text="REFRESH STATUS",
+                   command=refresh).pack(side="left", padx=8)
+        ttk.Button(actions, text="CLOSE",
+                   command=window.destroy).pack(side="right")
+        feature_box.bind("<<ComboboxSelected>>", lambda _event: refresh())
+        refresh()
+        window.transient(self.root)
+        window.grab_set()
 
     def _open_custom_rod_calibration(self):
         """Capture and persist a variant-specific visual calibration for supported custom rods."""
