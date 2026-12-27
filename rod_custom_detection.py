@@ -196,13 +196,25 @@ def detect_custom_rod_signals(frame: Image.Image, calibration: CustomRodVisualCa
     if name == "dreambreaker":
         if calibration.progress_threshold is None:
             raise ValueError("Dreambreaker requires an explicitly calibrated reversal progress threshold")
-        if len(primary) != 1:
-            raise ValueError("Dreambreaker requires exactly one visible progress-fill component")
-        fill = primary[0]
+        if calibration.secondary_color is None or calibration.tertiary_color is None:
+            raise ValueError("Dreambreaker requires separate progress, fish-marker and control-bar colours")
+        _, fish_markers = _components(frame, calibration, calibration.secondary_color)
+        _, bars = _components(frame, calibration, calibration.tertiary_color)
+        if len(primary) != 1 or len(fish_markers) != 1 or len(bars) != 1:
+            raise ValueError("Dreambreaker requires exactly one progress fill, fish marker and control bar")
+        fill, fish, bar = primary[0], fish_markers[0], bars[0]
         progress = fill.width / crop.width
-        return {**_meta(sequence, captured_at, now, fill.confidence),
+        left, right = bar.left / crop.width, bar.right / crop.width
+        if left >= right:
+            raise ValueError("Dreambreaker control-bar geometry is invalid")
+        confidence = min(fill.confidence, fish.confidence, bar.confidence)
+        return {**_meta(sequence, captured_at, now, confidence),
                 "progress": progress,
-                "control_reversed": progress >= calibration.progress_threshold}
+                "control_reversed": progress >= calibration.progress_threshold,
+                "control": {"left": left, "right": right},
+                "fish": {"id": f"fish-{round(fish.centroid_x)}",
+                         "x": fish.centroid_x / crop.width,
+                         "confidence": fish.confidence}}
     if name == "oppressor":
         if calibration.secondary_color is None:
             raise ValueError("Oppressor requires a separately calibrated control-bar colour")
