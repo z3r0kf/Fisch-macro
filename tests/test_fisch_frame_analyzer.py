@@ -4,7 +4,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from fisch_calibration import FischCalibration, FischCalibrationBundle, RegionSet
+from fisch_calibration import (
+    DetectorThresholds, FischCalibration, FischCalibrationBundle, RegionSet,
+)
 from fisch_detection import NormalizedRegion
 from fisch_vision import HSVRange
 from fisch_frame_analyzer import FischFrameAnalyzer
@@ -50,8 +52,7 @@ class FischFrameAnalyzerTests(unittest.TestCase):
             progress_region = NormalizedRegion(40 / 120, 60 / 80, 24 / 120, 8 / 80)
             calibration = FischCalibration(
                 "Test Rod", regions=RegionSet(progress=progress_region),
-                thresholds=__import__("fisch_calibration").DetectorThresholds(
-                    progress_confidence=.90))
+                thresholds=DetectorThresholds(progress_confidence=.90))
             hsv = HSVRange(65, 155, saturation_min=70, value_min=65)
             analyzer = FischFrameAnalyzer(
                 calibration, FischCalibrationBundle(progress_fill=hsv), store)
