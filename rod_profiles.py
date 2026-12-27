@@ -6,6 +6,7 @@ input code or claim that a custom minigame detector has been implemented.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -16,6 +17,9 @@ class RodProfile:
     shake_required: bool = True
     minigame_type: str = "standard"
     minigame_name: str = ""
+    # Effective lure speed after rod, bait, enchantment and temporary buffs.
+    # None means unknown, so the conservative manual shake setting is used.
+    lure_speed_percent: float | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str):
@@ -35,11 +39,24 @@ class RodProfile:
             raise ValueError("Custom minigame name must be 64 characters or fewer.")
         if self.minigame_type == "custom" and not self.minigame_name.strip():
             raise ValueError("Give the custom minigame a name so it can have its own profile.")
+        if self.lure_speed_percent is not None:
+            if (isinstance(self.lure_speed_percent, bool)
+                    or not isinstance(self.lure_speed_percent, (int, float))
+                    or not math.isfinite(self.lure_speed_percent)
+                    or not -1000.0 <= self.lure_speed_percent <= 10000.0):
+                raise ValueError("Effective lure speed must be finite and between -1000% and 10000%.")
+
+    @property
+    def requires_shake(self) -> bool:
+        """Use explicit stats when known; otherwise preserve the safe profile setting."""
+        if self.lure_speed_percent is not None and self.lure_speed_percent >= 100.0:
+            return False
+        return self.shake_required
 
     @property
     def workflow_steps(self) -> tuple[str, ...]:
         steps = ["cast"]
-        if self.shake_required:
+        if self.requires_shake:
             steps.append("shake")
         steps.extend(("detect_bite", "wait_for_minigame", "minigame", "confirm_catch"))
         return tuple(steps)
@@ -76,6 +93,7 @@ class RodProfileStore:
                         shake_required=item.get("shake_required", True),
                         minigame_type=item.get("minigame_type", "standard"),
                         minigame_name=item.get("minigame_name", ""),
+                        lure_speed_percent=item.get("lure_speed_percent"),
                     )
                 except (TypeError, ValueError):
                     continue
