@@ -543,6 +543,7 @@ class AutomationEngineTests(unittest.TestCase):
             with_signals(shake=shake), with_signals(shake=shake),
             with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
             with_signals(minigame=minigame), with_signals(minigame=minigame),
+            with_signals(minigame=minigame),  # honour the default three-frame stability gate
             with_signals(reel=ReelDetection(
                 RectangleReading(.2, .3, .6, .7, .99), .99, "reel"),
                 progress=ProgressDetection(.1, .99, "progress")),
