@@ -239,6 +239,9 @@ class SafeInputTests(unittest.TestCase):
         self.assertFalse(is_manual(0x0100, 0, 0x75))  # F6
         self.assertFalse(is_manual(0x0104, 0, 0x76))  # F7
         self.assertFalse(is_manual(0x0100, 0, 0x77))  # F8
+        self.assertFalse(is_manual(0x0100, 0, 0x78))  # F9
+        self.assertFalse(is_manual(0x0100, 0, 0x79))  # F10
+        self.assertFalse(is_manual(0x0100, 0, 0x7A))  # F11
         self.assertFalse(is_manual(0x0101, 0, ord("W")))  # key-up
 
     def test_physical_mouse_event_filter_ignores_injected_events(self):
