@@ -43,6 +43,8 @@ class CaptureDataset:
     def save_sample(
         self, image, label: str, region: Mapping[str, int], *,
         profile_name: str | None = None,
+        profile_variant: str | None = None,
+        mastery_unlocked: bool | None = None,
     ) -> tuple[Path, Path]:
         if label not in SAMPLE_LABELS:
             raise ValueError("Choose a supported capture label.")
@@ -51,6 +53,14 @@ class CaptureDataset:
                 or len(profile_name) > 64
                 or any(ord(char) < 32 for char in profile_name)):
             raise ValueError("Profile name must be non-empty printable text up to 64 characters.")
+        if profile_variant is not None and (
+                not isinstance(profile_variant, str) or len(profile_variant) > 64
+                or any(ord(char) < 32 for char in profile_variant)):
+            raise ValueError("Profile variant must be printable text up to 64 characters.")
+        if mastery_unlocked is not None and type(mastery_unlocked) is not bool:
+            raise ValueError("mastery_unlocked must be a boolean or None.")
+        if profile_name is None and (profile_variant is not None or mastery_unlocked is not None):
+            raise ValueError("variant/mastery tags require a profile_name.")
         if not isinstance(image, PILImage.Image):
             raise TypeError("Capture sample must be a Pillow image.")
         image_width, image_height = image.size
@@ -92,6 +102,8 @@ class CaptureDataset:
             "storage": "local_only",
             "capture_id": stamp,
             "profile_name": profile_name.strip() if profile_name is not None else None,
+            "profile_variant": profile_variant.strip() if profile_variant is not None else None,
+            "mastery_unlocked": mastery_unlocked,
         }
         try:
             image.save(image_temp, format="PNG")
