@@ -33,10 +33,17 @@ class CustomRodVisualCalibration:
     control_right_key: str = "right"
     rhythm_key: str = "space"
     special_key: str = "right"
+    variant_name: str = ""
+    mastery_unlocked: bool = False
 
     def __post_init__(self):
         if not isinstance(self.rod_name, str) or not self.rod_name.strip():
             raise ValueError("rod_name is required")
+        if (not isinstance(self.variant_name, str) or len(self.variant_name) > 64
+                or any(ord(char) < 32 for char in self.variant_name)):
+            raise ValueError("variant_name must be printable text up to 64 characters")
+        if type(self.mastery_unlocked) is not bool:
+            raise ValueError("mastery_unlocked must be a boolean")
         if not isinstance(self.region, NormalizedRegion):
             raise TypeError("a calibrated normalized region is required")
         if not isinstance(self.primary_color, HSVRange):
@@ -188,14 +195,19 @@ class CustomRodVisualCalibrationStore:
     def __init__(self, root: Path | None = None):
         self.root = Path(root) if root is not None else Path.home() / ".zero-client" / "custom-calibrations"
 
-    def _path(self, rod_name: str) -> Path:
+    def _path(self, rod_name: str, variant_name: str = "", mastery_unlocked: bool = False) -> Path:
         if not isinstance(rod_name, str) or not re.fullmatch(
                 r"[A-Za-z0-9][A-Za-z0-9 _'()+.-]{0,63}", rod_name.strip()):
             raise ValueError("invalid custom rod calibration name")
-        normalized = rod_name.strip().casefold()
-        slug = re.sub(r"[^a-z0-9]+", "-", normalized).strip("-") or "rod"
-        suffix = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:10]
-        return self.root / f"{slug}-{suffix}.json"
+        if not isinstance(variant_name, str) or len(variant_name) > 64 or any(ord(ch) < 32 for ch in variant_name):
+            raise ValueError("invalid variant name")
+        if type(mastery_unlocked) is not bool:
+            raise ValueError("mastery_unlocked must be a boolean")
+        identity = json.dumps([rod_name.strip().casefold(), variant_name.strip().casefold(), mastery_unlocked], separators=(",", ":"))
+        slug = re.sub(r"[^a-z0-9]+", "-", rod_name.strip().casefold()).strip("-") or "rod"
+        variant_slug = re.sub(r"[^a-z0-9]+", "-", variant_name.strip().casefold()).strip("-") or "base"
+        suffix = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:10]
+        return self.root / f"{slug}-{variant_slug}-{int(mastery_unlocked)}-{suffix}.json"
 
     @staticmethod
     def _colour(value):
@@ -207,6 +219,8 @@ class CustomRodVisualCalibrationStore:
         payload = {
             "schema_version": self.SCHEMA_VERSION,
             "rod_name": calibration.rod_name,
+            "variant_name": calibration.variant_name,
+            "mastery_unlocked": calibration.mastery_unlocked,
             "region": asdict(calibration.region),
             "primary_color": self._colour(calibration.primary_color),
             "secondary_color": self._colour(calibration.secondary_color),
@@ -220,20 +234,22 @@ class CustomRodVisualCalibrationStore:
             "rhythm_key": calibration.rhythm_key,
             "special_key": calibration.special_key,
         }
-        path = self._path(calibration.rod_name)
+        path = self._path(calibration.rod_name, calibration.variant_name, calibration.mastery_unlocked)
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".json.tmp")
         temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         temporary.replace(path)
         return path
 
-    def load(self, rod_name: str) -> CustomRodVisualCalibration:
-        path = self._path(rod_name)
+    def load(self, rod_name: str, variant_name: str = "", mastery_unlocked: bool = False) -> CustomRodVisualCalibration:
+        path = self._path(rod_name, variant_name, mastery_unlocked)
         payload = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(payload, dict) or payload.get("schema_version") != self.SCHEMA_VERSION:
             raise ValueError("invalid or unsupported custom rod calibration file")
         if not isinstance(payload.get("rod_name"), str) or payload["rod_name"].casefold() != rod_name.strip().casefold():
             raise ValueError("custom rod calibration identity mismatch")
+        if payload.get("variant_name", "").casefold() != variant_name.strip().casefold() or payload.get("mastery_unlocked", False) is not mastery_unlocked:
+            raise ValueError("custom rod variant/mastery calibration identity mismatch")
         def colour(name):
             raw = payload.get(name)
             if raw is None:
@@ -246,6 +262,8 @@ class CustomRodVisualCalibrationStore:
             raise ValueError("custom rod calibration region is missing")
         return CustomRodVisualCalibration(
             rod_name=payload["rod_name"],
+            variant_name=payload.get("variant_name", ""),
+            mastery_unlocked=payload.get("mastery_unlocked", False),
             region=NormalizedRegion(**region),
             primary_color=colour("primary_color"),
             secondary_color=colour("secondary_color"),
