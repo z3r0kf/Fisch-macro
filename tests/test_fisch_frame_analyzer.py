@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 
 from fisch_calibration import FischCalibration, FischCalibrationBundle, RegionSet
 from fisch_detection import NormalizedRegion
+from fisch_vision import HSVRange
 from fisch_frame_analyzer import FischFrameAnalyzer
 from fisch_templates import FischTemplateStore
 
@@ -37,6 +38,27 @@ class FischFrameAnalyzerTests(unittest.TestCase):
             self.assertIsNone(signals.cast.reading)
             self.assertIsNone(signals.reel.reading)
             self.assertIsNone(signals.progress.progress)
+
+    def test_empty_progress_track_template_confirms_zero_progress(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = FischTemplateStore(Path(directory))
+            frame = Image.new("RGB", (120, 80), "#101010")
+            template = Image.new("RGB", (24, 8), "#202020")
+            ImageDraw.Draw(template).rectangle((1, 2, 22, 5), outline="#d0d0d0")
+            frame.paste(template, (40, 60))
+            store.save("Test Rod", "progress", template)
+            progress_region = NormalizedRegion(40 / 120, 60 / 80, 24 / 120, 8 / 80)
+            calibration = FischCalibration(
+                "Test Rod", regions=RegionSet(progress=progress_region),
+                thresholds=__import__("fisch_calibration").DetectorThresholds(
+                    progress_confidence=.90))
+            hsv = HSVRange(65, 155, saturation_min=70, value_min=65)
+            analyzer = FischFrameAnalyzer(
+                calibration, FischCalibrationBundle(progress_fill=hsv), store)
+            signals = analyzer.detect(frame, stages={"progress", "progress_ui"})
+            self.assertTrue(signals.progress_ui.detected, signals.progress_ui.reason)
+            self.assertEqual(signals.progress.progress, 0.0)
+            self.assertIn("empty progress track", signals.progress.reason)
 
     def test_stage_selection_only_runs_requested_template(self):
         with tempfile.TemporaryDirectory() as directory:
