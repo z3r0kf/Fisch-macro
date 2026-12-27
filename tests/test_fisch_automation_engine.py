@@ -94,6 +94,7 @@ class AutomationEngineTests(unittest.TestCase):
             reel=NormalizedRegion(0, 0, 1, 1),
             progress=NormalizedRegion(0, 0, 1, 1),
             catch=NormalizedRegion(0, 0, 1, 1),
+            failure=NormalizedRegion(0, 0, 1, 1),
         )
         self.calibration = FischCalibration(
             "Test Rod", shake_required=True, regions=regions,
@@ -102,7 +103,7 @@ class AutomationEngineTests(unittest.TestCase):
         self.detectors = FischCalibrationBundle(
             cast_target=hsv, cast_indicator=hsv,
             reel_rectangle=hsv, reel_target=hsv, progress_fill=hsv)
-        for stage in ("cast", "shake", "bite", "reel", "progress", "catch"):
+        for stage in ("cast", "shake", "bite", "reel", "progress", "catch", "failure"):
             template = Image.new("RGB", (8, 8), "#e0e0e0")
             ImageDraw.Draw(template).rectangle((1, 1, 3, 6), fill="#252525")
             self.store.save("Test Rod", stage, template)
@@ -426,8 +427,9 @@ class AutomationEngineTests(unittest.TestCase):
                 reel=NormalizedRegion(0, 0, 1, 1),
                 progress=NormalizedRegion(0, 0, 1, 1),
                 catch=NormalizedRegion(0, 0, 1, 1),
+                failure=NormalizedRegion(0, 0, 1, 1),
             ), capture_size=(100, 80))
-        for stage in ("cast", "bite", "reel", "progress", "catch"):
+        for stage in ("cast", "bite", "reel", "progress", "catch", "failure"):
             template = Image.new("RGB", (8, 8), "#e0e0e0")
             ImageDraw.Draw(template).rectangle((1, 1, 3, 6), fill="#252525")
             self.store.save("Test Rod", stage, template)
