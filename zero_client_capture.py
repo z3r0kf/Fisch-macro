@@ -20,7 +20,7 @@ SAMPLE_LABELS = (
     "migu_slash", "migu_mastery", "requiem_safe_window", "requiem_mastery",
     "oppressor_projectile",
     "pinions_aria_notes", "pinions_aria_mastery",
-    "lullaby_rhythm", "lullaby_mastery",
+    "lullaby_rhythm", "lullaby_mastery", "noiseform_zones", "noiseform_mastery",
     "stellarwave_zodiac", "stellarwave_mastery",
     "bellona_dual_fish", "bellona_mastery",
     "halibut_harpoon", "halibut_mastery",
