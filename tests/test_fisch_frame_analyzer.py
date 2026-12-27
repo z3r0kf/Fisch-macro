@@ -117,6 +117,7 @@ class FischFrameAnalyzerTests(unittest.TestCase):
             self.assertIn("dimensions changed", signals.bite.reason)
             self.assertIn("dimensions changed", signals.minigame.reason)
             self.assertIn("dimensions changed", signals.catch.reason)
+            self.assertIn("dimensions changed", signals.failure.reason)
             self.assertIn("dimensions changed", signals.progress_ui.reason)
             self.assertIn("dimensions changed", signals.cast.reason)
             self.assertIn("dimensions changed", signals.reel.reason)
