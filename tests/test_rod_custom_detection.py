@@ -14,7 +14,7 @@ def frame_with_blocks(blocks, size=(160, 100)):
     return image.convert("RGB")
 
 
-RED = HSVRange(0, 255, saturation_min=180, value_min=180)
+RED = HSVRange(0, 0, saturation_min=180, value_min=180)
 GREEN = HSVRange(70, 100, saturation_min=180, value_min=180)
 REGION = NormalizedRegion(0, 0, 1, 1)
 
@@ -56,8 +56,8 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
 
     def test_requiem_requires_one_visible_fish_and_safe_window(self):
         image = frame_with_blocks([
-            ((70, 40, 79, 49), (0, 255, 255)),
             ((45, 35, 105, 54), (85, 255, 255)),
+            ((70, 40, 79, 49), (0, 255, 255)),
         ])
         result = detect_custom_rod_signals(
             image, self.calibration("Requiem", GREEN),
