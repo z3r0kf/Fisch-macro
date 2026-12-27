@@ -625,7 +625,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         window = tk.Toplevel(self.root)
         self._rod_profile_window = window
         window.title("Zero Client · Rod Profiles")
-        window.geometry("500x480")
+        window.geometry("520x560")
         window.minsize(440, 420)
         window.configure(bg="#0b0a12")
         tk.Label(window, text="ROD PROFILES", bg="#0b0a12", fg="#edf2f7",
@@ -649,6 +649,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         shake_var = tk.StringVar(value="Required")
         game_var = tk.StringVar(value="Standard")
         custom_name_var = tk.StringVar()
+        lure_speed_var = tk.StringVar()
 
         def field(label, widget):
             tk.Label(right, text=label, bg="#0b0a12", fg="#edf2f7",
@@ -658,8 +659,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         field("ROD / PROFILE NAME", ttk.Entry(right, textvariable=name_var))
         field("SHAKE STEP", ttk.Combobox(right, textvariable=shake_var,
               values=("Required", "Skip"), state="readonly"))
+        field("EFFECTIVE LURE SPEED (%)", ttk.Entry(right, textvariable=lure_speed_var))
         tk.Label(right,
-                 text="Fisch Wiki: at 100% effective lure speed, a fish hooks immediately and shake prompts are unnecessary. Choose Skip for that rod/build.",
+                 text="Enter the total shown in Fisch after rod, bait, enchantment and buffs. At 100% or higher, Zero Client automatically skips shake. Leave blank if unknown.",
                  bg="#0b0a12", fg="#9ba8b8", wraplength=235, justify="left",
                  font=("Segoe UI", 8)).pack(anchor="w", pady=(5, 0))
         field("MINIGAME TYPE", ttk.Combobox(right, textvariable=game_var,
@@ -676,6 +678,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             shake_var.set("Required" if profile.shake_required else "Skip")
             game_var.set("Custom" if profile.minigame_type == "custom" else "Standard")
             custom_name_var.set(profile.minigame_name)
+            lure_speed_var.set("" if profile.lure_speed_percent is None else str(profile.lure_speed_percent))
 
         def refresh_list(select_name=None):
             listing.delete(0, "end")
@@ -703,14 +706,21 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             shake_var.set("Required")
             game_var.set("Standard")
             custom_name_var.set("")
+            lure_speed_var.set("")
 
         def save_profile():
             try:
+                raw_lure_speed = lure_speed_var.get().strip()
+                try:
+                    lure_speed = None if not raw_lure_speed else float(raw_lure_speed.replace("%", "").strip())
+                except ValueError as exc:
+                    raise ValueError("Effective lure speed must be a number, for example 100 or 125.5.") from exc
                 profile = RodProfile(
                     name=name_var.get().strip(),
                     shake_required=shake_var.get() == "Required",
                     minigame_type="custom" if game_var.get() == "Custom" else "standard",
                     minigame_name=custom_name_var.get().strip(),
+                    lure_speed_percent=lure_speed,
                 )
                 profiles = list(self.rod_profiles)
                 match = next((i for i, item in enumerate(profiles)
