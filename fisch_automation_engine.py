@@ -407,6 +407,7 @@ class FischAutomationEngine:
                 reason = f"{self.state.value.lower()} timed out after {elapsed:.1f}s"
                 if self.state in {
                         FishingState.CATCH_CONFIRMATION,
+                        FishingState.CAST_CHARGE,
                         FishingState.WAITING_FOR_MINIGAME,
                         FishingState.REELING}:
                     self._enter_error(
