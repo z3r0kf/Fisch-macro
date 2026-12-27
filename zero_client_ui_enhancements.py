@@ -19,9 +19,12 @@ from fisch_automation_engine import FischAutomationEngine
 from fisch_runtime import FischAutomationRuntime
 from zero_client_input import (SafeInputController, PynputBackend, roblox_is_foreground, WindowsManualInputMonitor)
 from fisch_automation_safety import CostProtectionSettings, CostProtectionStore, PROTECTED_FEATURES
+from fisch_transaction_adapter import VisibleTransactionExecutor
+from fisch_optional_automations import FischOptionalAutomationAdapters
 from zero_client_discord import DiscordWebhookClient, DiscordWebhookStore, DiscordConfigurationError, DiscordDeliveryError
 from zero_client_diagnostics import read_log_tail, filter_log_lines
 from zero_client_live_validation import LiveValidationMetadata, LiveValidationSession, LiveValidationStore
+from fisch_optional_workflows import OptionalWorkflowTransactionBridge
 
 
 class ZeroClientEnhancements(CalibrationToolsMixin):
@@ -34,6 +37,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.feature_store = FeatureSettingsStore(Path.home() / ".zero-client" / "feature-settings.json")
         self.cost_protection_store = CostProtectionStore(Path.home() / ".zero-client" / "cost-protection.json")
         self.cost_protection = self.cost_protection_store.load()
+        self.optional_transaction_executor = VisibleTransactionExecutor(self.cost_protection)
+        self.optional_automation_adapters = FischOptionalAutomationAdapters(
+            self.optional_transaction_executor)
+        self.optional_workflow_bridge = None
         self.live_validation_store = LiveValidationStore()
         self.live_validation_session = None
         self.live_validation_button = None
@@ -357,19 +364,19 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             )),
             ("Auto Aquarium", "Personal Aquarium scheduling and inventory-safe feeding.", (
                 ("aquarium_reminder", "Hourly Aquarium Reminder", "A local reminder only. It does not send game input or claim rewards.", True),
-                ("auto_aquarium", "Auto Aquarium", "Locked until visible inventory, food selection, purchase/consumption confirmation and safe stop are implemented and live-tested.", False),
+                ("auto_aquarium", "Auto Aquarium", "Read-only UI templates and the protected transaction bridge are implemented. Still locked until a visible semantic reader can confirm food inventory and feeding state, and a live action adapter verifies consumption. Automatic purchasing remains disabled.", False),
             )),
             ("Auto Totems", "Schedule totems against visible weather and day/night state.", (
-                ("auto_totems", "Auto Totems", "Locked until visible state recognition, selected-totem allowlists, inventory confirmation and per-action budgets are implemented and tested.", False),
+                ("auto_totems", "Auto Totems", "Visible checkpoint templates, allowlist planner and protected transaction bridge are implemented. Still locked until a visible reader confirms the selected totem, inventory, weather and day/night state, and a live action adapter verifies use.", False),
             )),
             ("Auto Potions", "Manage potion use with explicit item allowlists and limits.", (
-                ("auto_potions", "Auto Potions", "Locked until inventory recognition, potion selection, duration checks and item-consumption safeguards are implemented and tested.", False),
+                ("auto_potions", "Auto Potions", "Protected potion planner and transaction bridge are implemented. Still locked until visible reading verifies potion identity, inventory count and active-effect duration, and a live action adapter confirms consumption.", False),
             )),
             ("Fish Appraisal", "Fish rerolls are cost-bearing and must stop on verified goals or hard limits.", (
-                ("auto_appraiser", "Fish Appraisal", "Locked until target recognition and visible outcome verification are reliable. Every attempt must pass its own budget and confirmation checks.", False),
+                ("auto_appraiser", "Fish Appraisal", "Goal planner and protected per-attempt transaction bridge are implemented. Still locked until visible reading verifies fish identity, fee, weight, mutation and target attributes, with a fresh result check after each attempt.", False),
             )),
             ("Treasure Appraisal", "Treasure appraisal uses its own multiplier target and spending controls.", (
-                ("auto_treasure_appraiser", "Treasure Appraisal", "Locked until visible multiplier recognition and confirmed spend tracking are implemented and tested.", False),
+                ("auto_treasure_appraiser", "Treasure Appraisal", "Protected multiplier planner and transaction bridge are implemented. Still locked until visible reading verifies the selected fish, fee and current multiplier, with a fresh post-action result check.", False),
             )),
             ("Weather", "Visible weather recognition and weather-aware assistance.", (
                 ("weather_assist", "Weather Assistance", "Locked until weather recognition is stable across supported UI layouts.", False),
