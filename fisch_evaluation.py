@@ -177,3 +177,76 @@ def detector_suite_report(reports: Mapping[str, DetectorEvaluation]) -> dict:
             report.sufficient_samples for report in reports.values()
         ),
     }
+
+
+
+def evaluate_calibrated_replay(
+    replay: CaptureReplay,
+    calibration,
+    detectors,
+    templates,
+    *,
+    labels: tuple[str, ...] | None = None,
+    min_positive_samples: int = 1,
+    min_negative_samples: int = 1,
+) -> dict[str, DetectorEvaluation]:
+    """Evaluate the production frame analyser against a labelled capture set.
+
+    The same FischFrameAnalyzer used by the client is called once per replay
+    frame. This is read-only and never sends game input. Labels omitted from
+    the requested set are not reported; unknown_state is always ignored.
+    """
+    from fisch_frame_analyzer import FischFrameAnalyzer
+
+    supported = {
+        "cast_charge", "cast_ui", "shake_prompt", "bite_indicator",
+        "reel_minigame", "progress_empty", "progress_filled",
+        "catch_result", "failure_result",
+    }
+    selected = tuple(labels) if labels is not None else tuple(sorted(supported))
+    if not selected or len(set(selected)) != len(selected):
+        raise ValueError("labels must contain unique supported detector names")
+    invalid = set(selected) - supported
+    if invalid:
+        raise ValueError("unsupported calibrated detector label(s): " + ", ".join(sorted(invalid)))
+
+    analyzer = FischFrameAnalyzer(calibration, detectors, templates)
+    cache: dict[int, object] = {}
+
+    def signals_for(frame: ReplayFrame):
+        key = id(frame)
+        if key not in cache:
+            cache[key] = analyzer.detect(frame.image)
+        return cache[key]
+
+    def make_detector(label: str):
+        def detect(frame: ReplayFrame) -> bool:
+            signals = signals_for(frame)
+            if label == "cast_charge":
+                return signals.cast.reading is not None
+            if label == "cast_ui":
+                return signals.cast_ui.detected
+            if label == "shake_prompt":
+                return signals.shake.detected
+            if label == "bite_indicator":
+                return signals.bite.detected
+            if label == "reel_minigame":
+                return signals.minigame.detected
+            if label == "progress_empty":
+                return signals.progress_ui.detected and signals.progress.progress == 0.0
+            if label == "progress_filled":
+                return (signals.progress.progress is not None
+                        and signals.progress.progress > 0.0)
+            if label == "catch_result":
+                return signals.catch.detected
+            if label == "failure_result":
+                return signals.failure.detected
+            return False
+        return detect
+
+    detector_map = {label: make_detector(label) for label in selected}
+    return evaluate_detector_suite(
+        replay, detector_map,
+        min_positive_samples=min_positive_samples,
+        min_negative_samples=min_negative_samples,
+    )
