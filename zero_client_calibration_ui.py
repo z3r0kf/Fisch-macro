@@ -645,8 +645,7 @@ class CalibrationToolsMixin:
             CustomRodVisualCalibration, CustomRodVisualCalibrationStore,
         )
         from fisch_detection import NormalizedRegion
-        from fisch_vision import HSVRange
-
+        
         window = tk.Toplevel(self.root)
         window.title("Zero Client · Custom rod visual calibration")
         window.configure(bg="#0b0a12")
@@ -805,7 +804,9 @@ class CalibrationToolsMixin:
             window.destroy()
             messagebox.showinfo("Custom calibration saved",
                 f"Saved {name} · {variant_var.get().strip() or 'Base'} · "
-                f"Mastery {'on' if mastery_var.get() else 'off'}.\\n{path}\\n"
+                f"Mastery {'on' if mastery_var.get() else 'off'}.
+{path}
+"
                 "This calibration is stored separately and does not activate an unverified handler.",
                 parent=self.root)
 
