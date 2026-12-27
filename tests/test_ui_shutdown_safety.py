@@ -58,6 +58,17 @@ class ShutdownStatusTests(unittest.TestCase):
         self.assertIsNone(app.automation_inputs)
         self.assertIsNone(app.automation_runtime)
 
+    def test_worker_shutdown_warning_does_not_claim_input_release_failed(self):
+        inputs = FakeInputs()
+        runtime = FakeRuntime("worker did not stop")
+        app = self.make_app(inputs, runtime)
+
+        app._stop_fisch_automation(persist=False)
+
+        self.assertIn("Inputs released; shutdown warning:", app.status.options["text"])
+        self.assertNotIn("INPUT RELEASE UNCONFIRMED", app.status.options["text"])
+        self.assertEqual(app.status.options["fg"], "#f2c66d")
+
     def test_confirmed_release_reports_success_without_false_warning(self):
         inputs = FakeInputs()
         app = self.make_app(inputs)
