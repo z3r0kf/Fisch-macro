@@ -7,6 +7,8 @@ sends input and never enables an unregistered custom minigame handler.
 from __future__ import annotations
 
 from rod_catalog import DEFAULT_ROD_CATALOGUE, HandlerKind, MinigameHandlerRegistry
+from dataclasses import dataclass
+
 from rod_custom_handlers import HandlerUpdate
 from rod_custom_detection import CustomRodVisualCalibration, detect_custom_rod_signals
 from rod_handler_input import CustomRodInputBridge, DispatchResult
