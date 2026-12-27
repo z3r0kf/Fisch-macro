@@ -111,7 +111,15 @@ def detect_custom_rod_signals(frame: Image.Image, calibration: CustomRodVisualCa
     if name == "migurod":
         if calibration.secondary_color is None:
             raise ValueError("MiguRod requires a separately calibrated control-bar colour")
+        if calibration.tertiary_color is None:
+            raise ValueError("MiguRod requires a separately calibrated mastery/Shift indicator colour")
         _, bars = _components(frame, calibration, calibration.secondary_color)
+        mastery = find_color_components(
+            crop, calibration.tertiary_color,
+            min_area=calibration.minimum_component_area, max_components=10,
+        )
+        if any(item.confidence < calibration.minimum_confidence for item in mastery):
+            raise ValueError("MiguRod mastery/Shift indicator detection is ambiguous")
         if len(bars) != 1 or len(primary) > 8:
             raise ValueError("MiguRod slash or control-bar detections are ambiguous")
         bar = bars[0]
@@ -123,7 +131,7 @@ def detect_custom_rod_signals(frame: Image.Image, calibration: CustomRodVisualCa
         confidence = min([bar.confidence, *(s["confidence"] for s in slashes)])
         return {**_meta(sequence, captured_at, now, confidence),
                 "control": {"left": bar.left / crop.width, "right": bar.right / crop.width},
-                "slashes": slashes, "mastery_required": False}
+                "slashes": slashes, "mastery_required": bool(mastery)}
     if name == "requiem":
         if calibration.secondary_color is None:
             raise ValueError("Requiem requires a separately calibrated safe-window colour")
