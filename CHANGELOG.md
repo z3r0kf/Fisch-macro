@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-27 — Rod profile intelligence
+
+### Added
+- Effective lure-speed metadata on each rod profile, including persistence and validation.
+- Automatic no-shake workflow derivation at 100% effective lure speed, matching the public Fisch mechanics documentation.
+- Conservative fallback: unknown or sub-100% lure speed continues to use the profile's explicit shake setting.
+- Engine calibration checks now use the derived shake requirement, so high-lure profiles do not require unused shake templates or capture regions.
+- Regression coverage for 100% and above, below-threshold, unknown, invalid and persisted lure-speed values.
+
+### Verification status
+- Changes committed to `rebuild/zero-client-desktop`.
+- New GitHub Actions run has not yet appeared for these commits; do not treat this change as CI-verified.
+- Real-game validation remains outstanding.
+
 ## 2026-12-26 — Zero Client engineering milestone
 
 ### Added
