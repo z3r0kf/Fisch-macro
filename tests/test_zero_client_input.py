@@ -329,6 +329,16 @@ class SafeInputTests(unittest.TestCase):
         self.assertFalse(self.controller.armed)
         self.assertFalse(self.controller.held_inputs)
 
+    def test_close_is_idempotent_and_permanently_blocks_rearming(self):
+        self.controller.arm()
+        self.controller.close()
+        self.controller.close()
+        self.assertFalse(self.controller.armed)
+        self.assertFalse(self.controller.held_inputs)
+        self.assertFalse(self.controller._watchdog_thread.is_alive())
+        with self.assertRaisesRegex(RuntimeError, "closing"):
+            self.controller.arm()
+
 
 if __name__ == "__main__":
     unittest.main()
