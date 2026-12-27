@@ -74,6 +74,7 @@ class FishingMetrics:
     bites_detected: int = 0
     minigames_started: int = 0
     catches_confirmed: int = 0
+    failures_confirmed: int = 0
     recoveries: int = 0
     errors: int = 0
 
@@ -81,7 +82,7 @@ class FishingMetrics:
         return (
             f"Casts {self.casts_started} · Verified {self.casts_verified} · "
             f"Bites {self.bites_detected} · Minigames {self.minigames_started} · "
-            f"Catches {self.catches_confirmed} · Recoveries {self.recoveries} · "
+            f"Catches {self.catches_confirmed} · Lost {self.failures_confirmed} · Recoveries {self.recoveries} · "
             f"Errors {self.errors}"
         )
 
@@ -483,6 +484,7 @@ class FischAutomationEngine:
                     self._transition(FishingState.REELING, "reel minigame detected")
             elif self.state == FishingState.REELING:
                 if self.failure_gate.update(signals.failure):
+                    self.metrics.failures_confirmed += 1
                     self.reel_controller.stop()
                     self._recover(
                         "explicit fish-escaped/line-snap result detected; waiting for the "
