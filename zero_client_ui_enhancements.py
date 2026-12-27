@@ -1078,7 +1078,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 cleanup_warnings.append(str(exc) or type(exc).__name__)
                 if getattr(self, "logger", None) is not None:
                     self.logger.error("Fisch worker shutdown warning: %s", exc)
-            self._unreleased_automation_runtime = runtime if runtime.running else None
+            worker_thread = getattr(runtime, "_thread", None)
+            self._unreleased_automation_runtime = (
+                runtime if worker_thread is not None and worker_thread.is_alive() else None)
         elif engine is not None:
             try:
                 engine.stop()
