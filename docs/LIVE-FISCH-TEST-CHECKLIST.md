@@ -123,3 +123,17 @@ Automated geometry tests now include negative monitor coordinates, zero/inverted
 ## Final live validation record
 
 For each run, record: Zero Client commit, Windows build/artifact version, Windows scale and resolution, monitor arrangement, Roblox window size, rod and bait, shake requirement, calibration profile ID, number of casts, confirmed catches, false detections, missed detections, recovery events, focus-loss events and any manual intervention. Save representative positive and negative captures locally with labels. Do not upload screenshots containing private account details. A release candidate needs repeated safe catches and measured detector precision/recall on the actual machine; passing unit tests is not a substitute.
+
+
+## Latest Windows DPI and live validation additions
+
+- Zero Client now requests Per-Monitor-V2 DPI awareness first, then falls back to Per-Monitor and system awareness where required.
+- Roblox window discovery records the window DPI and its scale percentage (96 DPI = 100%, 120 = 125%, 144 = 150%, 192 = 200%).
+- Monitoring stops if the Roblox window is moved, resized, replaced, minimized, or changes DPI. Recheck the capture region and calibration before restarting.
+- Automated tests cover DPI API preference/fallback, scale conversion and window-binding invalidation. They do not emulate physical mixed-DPI desktops.
+- The Automations page now has a Live Fisch Validation Recorder. It records engine transitions and cumulative casts, bites, minigames, catches, recoveries, errors and focus-loss events. It stores Windows scale, capture size and Roblox window size when available. Detector false-positive/miss counts remain unknown unless manually reviewed; the saved report never marks itself passed.
+- An in-progress live validation record is autosaved when Zero Client closes.
+
+## Physical Windows run still required
+
+On the actual target PC, run separate sessions at 100%, 125%, 150% and 200%; move Roblox between mixed-DPI monitors; resize and restore the window; test alt-tab/focus loss; and confirm the recorder's DPI and window dimensions match Windows Display Settings. Then run a low-stakes standard rod session, record at least 30 casts, label representative positive and negative detector frames, and compare the recorder metrics with the observed catches. Do not mark the build passed from CI or recorder output alone.
