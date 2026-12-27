@@ -115,10 +115,11 @@ class FischRuntimeTests(unittest.TestCase):
             clock.now = 1.0
             engine.release.set()
             deadline = time.monotonic() + 1.0
-            snapshot = None
-            while time.monotonic() < deadline and snapshot is None:
-                snapshot = runtime.poll_latest()
+            while not engine.stop_called and time.monotonic() < deadline:
+                runtime.poll_latest()  # discard the in-flight frame's normal update
                 time.sleep(0.01)
+            self.assertTrue(engine.stop_called, "stale queued frame must stop the engine")
+            snapshot = runtime.poll_latest()
             self.assertIsNotNone(snapshot)
             self.assertIn("stale screen frame", snapshot.update.reason)
             self.assertEqual(engine.frames, ["in-flight"])
