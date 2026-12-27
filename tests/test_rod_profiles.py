@@ -48,7 +48,7 @@ class RodProfileTests(unittest.TestCase):
             store = RodProfileStore(Path(directory) / "rod-profiles.json")
             profiles = [
                 RodProfile("Standard Rod"),
-                RodProfile("Example Custom", False, "custom", "Special Reel"),
+                RodProfile("Example Custom", False, "custom", "Special Reel", 115.0),
             ]
             store.save(profiles)
             self.assertEqual(store.load(), profiles)
