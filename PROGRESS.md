@@ -157,7 +157,7 @@
 - [ ] Auto Cast toggle, explanation, persistence and execution.
 - [ ] Auto Shake toggle, explanation, persistence and execution.
 - [ ] Auto Catch toggle, explanation, persistence and execution.
-- [ ] Auto Equip Rod toggle, explanation and persistence.
+- [x] Auto Equip Rod toggle, explanation and persistence (feature preference schema + round-trip regression test).
 - [x] Auto Equip Rod presses configured rod hotbar key on start (ordinary OS keyboard input; guarded by Roblox foreground check).
 - [x] Dashboard Auto Reel, Auto Cast/Perfect Cast and Auto Shake switches sync with Automations page.
 - [ ] Sidebar badge counts enabled automations accurately.
@@ -296,3 +296,8 @@
 - Applied the persisted always-on-top setting when the pywebview window is created.
 - Session-time display now shows an em dash until a trustworthy fishing-only timer is exposed, instead of implying monitor time is fishing time.
 - This commit still needs all CI workflows to pass before these checklist changes are considered verified.
+
+
+## Auto Equip Rod persistence regression — 2026-12-27
+- Extended the existing feature-preference regression suite to include `auto_equip_rod` in default-off and persisted round-trip assertions.
+- Awaiting the current branch CI run for the latest commit before treating this regression as verified.

@@ -22,7 +22,7 @@ class FeaturePreferenceTests(unittest.TestCase):
     def test_full_feature_menu_defaults_off_and_round_trips(self):
         prefs = AutomationPreferences()
         feature_names = (
-            "auto_fishing", "perfect_cast", "auto_shake", "auto_reel", "aquarium_reminder",
+            "auto_fishing", "perfect_cast", "auto_shake", "auto_reel", "auto_equip_rod", "aquarium_reminder",
             "auto_aquarium", "auto_totems", "auto_potions", "auto_appraiser",
             "auto_treasure_appraiser", "weather_assist", "discord_catch_alerts",
             "rare_catch_alerts", "hourly_reports", "disconnect_alerts", "auto_reconnect",
@@ -30,6 +30,7 @@ class FeaturePreferenceTests(unittest.TestCase):
         for name in feature_names:
             self.assertFalse(getattr(prefs, name), name)
         prefs.set_enabled("auto_shake", True)
+        prefs.set_enabled("auto_equip_rod", True)
         prefs.set_enabled("auto_aquarium", True)
         prefs.set_enabled("aquarium_reminder", True)
         with tempfile.TemporaryDirectory() as folder:
@@ -37,6 +38,7 @@ class FeaturePreferenceTests(unittest.TestCase):
             FeatureSettingsStore(path).save(prefs, Keybinds())
             loaded, _ = FeatureSettingsStore(path).load()
             self.assertTrue(loaded.auto_shake)
+            self.assertTrue(loaded.auto_equip_rod)
             self.assertTrue(loaded.auto_aquarium)
             self.assertTrue(loaded.aquarium_reminder)
             self.assertFalse(loaded.auto_reconnect)
