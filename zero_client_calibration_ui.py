@@ -48,6 +48,8 @@ class CalibrationToolsMixin:
                    command=self._open_template_selector).pack(side="left", padx=(8, 0))
         ttk.Button(row, text="TEST CURRENT FRAME",
                    command=self._test_current_frame).pack(side="left", padx=(8, 0))
+        ttk.Button(row, text="RUN LABELLED REPLAY",
+                   command=self._run_calibration_replay).pack(side="left", padx=(8, 0))
         ttk.Button(row, text="CLEAR SELECTED REGION",
                    command=self._clear_calibration_region).pack(side="left", padx=(8, 0))
         ttk.Button(row, text="REFRESH STATUS",
@@ -416,7 +418,59 @@ class CalibrationToolsMixin:
         window.transient(self.root)
         window.grab_set()
 
-    def _test_current_frame(self):
+
+
+    def _run_calibration_replay(self):
+        """Evaluate the production standard-rod analyzer against local labelled captures."""
+        try:
+            from fisch_replay import CaptureReplay
+            from fisch_evaluation import evaluate_calibrated_replay
+            from fisch_calibration_quality import assess_calibration_quality
+
+            profile = self._get_or_create_calibration()
+            profile, detectors = self.calibration_store.load(profile.rod_name)
+            quality = assess_calibration_quality(profile, detectors, self.template_store)
+            if not quality.ready:
+                messagebox.showwarning(
+                    "Calibration is not replay-ready",
+                    "Fix these calibration issues first:\\n• " + "\\n• ".join(quality.errors),
+                    parent=self.root)
+                return
+            replay = CaptureReplay(self.capture_dataset.root, profile_name=profile.rod_name)
+            if len(replay) == 0:
+                detail = "\\n".join(issue.reason for issue in replay.issues[:5])
+                messagebox.showinfo(
+                    "No labelled replay samples",
+                    "Capture and label at least two positive and two negative examples for each detector.\\n"
+                    + (detail if detail else "No matching local captures were found."),
+                    parent=self.root)
+                return
+            reports = evaluate_calibrated_replay(
+                replay, profile, detectors, self.template_store,
+                min_positive_samples=2, min_negative_samples=2)
+            lines = [f"Rod: {profile.rod_name}", f"Frames loaded: {len(replay)}",
+                     "Acceptance requires at least 2 positive and 2 negative samples per detector.",
+                     ""]
+            accepted = True
+            for label, report in sorted(reports.items()):
+                enough = report.sufficient_samples
+                metrics = report.result
+                passed = (enough and metrics.errors == 0 and metrics.false_positive == 0
+                          and metrics.false_negative == 0)
+                accepted = accepted and passed
+                lines.append(
+                    f"{label}: {'PASS' if passed else 'NOT ACCEPTED'} · "
+                    f"+{report.positive_samples}/-{report.negative_samples} · "
+                    f"FP {metrics.false_positive} · FN {metrics.false_negative} · "
+                    f"errors {metrics.errors}")
+            lines.extend(["", "Replay is read-only; no game inputs were sent.",
+                          "Passing replay is not proof of live-game accuracy."])
+            messagebox.showinfo(
+                "Calibration replay · " + ("ACCEPTED" if accepted else "NOT ACCEPTED"),
+                "\\n".join(lines), parent=self.root)
+        except Exception as exc:
+            messagebox.showerror("Calibration replay failed", str(exc), parent=self.root)
+\n    def _test_current_frame(self):
         if self.last_frame is None:
             messagebox.showinfo("Live frame required",
                 "Start screen monitoring and show the Fisch interface first.",
