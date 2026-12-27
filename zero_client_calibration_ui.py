@@ -127,7 +127,7 @@ class CalibrationToolsMixin:
                     text="Current active profile: " + self.active_rod_profile_name))
             elif step[0] == 1:
                 tk.Label(body,
-                    text="Start the screen monitor first. Select each stage, mark the smallest stable region containing that UI element, then capture a visual template from a frame where it is visible. Required stages depend on the active profile; standard rods need cast, shake, bite, reel, progress and catch. Rods that skip shaking do not need a shake template.",
+                    text="Start the screen monitor first. Select each stage, mark the smallest stable region containing that UI element, then capture a visual template from a frame where it is visible. For the progress stage, capture the empty progress track before it fills; Zero Client uses this to distinguish a true zero-progress/line-snap state from a missed colour detection. Standard rods need cast, shake (unless skipped), bite, reel, progress and catch.",
                     bg="#0b0a12", fg="#9ba8b8", wraplength=590, justify="left",
                     font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 12))
                 active_profile = next(
@@ -250,7 +250,7 @@ class CalibrationToolsMixin:
                 name for name in colour_names
                 if getattr(detectors, name) is None
             ]
-            required_templates = ["cast", "bite", "reel", "catch"]
+            required_templates = ["cast", "bite", "reel", "progress", "catch"]
             if profile.shake_required:
                 required_templates.append("shake")
             saved_templates = set(self.template_store.list_stages(profile.rod_name))
