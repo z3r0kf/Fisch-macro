@@ -190,8 +190,8 @@ def detect_rod_mechanic_signals(
         pendulum = _component_record(primary[0], crop.width, crop.height, "pendulum", 0)
         section_records = [_component_record(item, crop.width, crop.height, "section", i)
                            for i, item in enumerate(sections)]
-        if not section_records:
-            raise ValueError("Lullaby metronome sections are not confidently visible")
+        if len(section_records) != len(LULLABY_VARIANTS[variant]):
+            raise ValueError("Lullaby visible section count does not match the selected variant")
         return {**meta, "mechanic": "metronome", "variant": variant,
                 "expected_sections": LULLABY_VARIANTS[variant],
                 "pendulum": pendulum, "sections": section_records,
@@ -223,6 +223,8 @@ def detect_rod_mechanic_signals(
         matching_options = [
             item["index"] for item in options if item["sign"] == target
         ]
+        if len(matching_options) != 1:
+            raise ValueError("Stellarwave target sign must match exactly one candidate option")
         return {**meta, "mechanic": "zodiac_sequence", "target_sign": target,
                 "expected_order": ZODIAC_ORDER, "options": options,
                 "matching_option_indices": matching_options,
