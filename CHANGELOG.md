@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-27 — Settings safety and diagnostics
+
+### Added
+- Feature settings now refresh from disk on load and update their in-memory snapshot after save, fixing stale reads when the same store object is reused.
+- Automation enable and Pause All setters now require actual booleans instead of coercing arbitrary truthy values.
+- Added a read-only log viewer with bounded tail reads (maximum 2,000 lines / 1 MB), case-insensitive text search and exact severity filtering.
+- Added regression tests for settings freshness, strict boolean controls, log tail bounds, timestamped severity parsing and invalid filters.
+
+### Verification
+- Settings-hardening unit and rod regression workflows passed.
+- The latest diagnostics regression workflows are running; Windows installer validation remains pending.
+- No live Fisch gameplay validation is claimed.
+
 ## 2026-12-27 — Rod profile editor and workflow consistency
 
 ### Added
