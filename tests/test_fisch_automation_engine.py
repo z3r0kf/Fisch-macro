@@ -97,7 +97,7 @@ class AutomationEngineTests(unittest.TestCase):
         )
         self.calibration = FischCalibration(
             "Test Rod", shake_required=True, regions=regions,
-            thresholds=DetectorThresholds(), capture_size=(100, 80))
+            thresholds=DetectorThresholds(stable_frames=2), capture_size=(100, 80))
         hsv = HSVRange(0, 255, 0, 0, 255)
         self.detectors = FischCalibrationBundle(
             cast_target=hsv, cast_indicator=hsv,
