@@ -26,11 +26,11 @@ This matrix is intentionally conservative. "Implemented" means the application h
 | Statistics and logs | Partial | Session counters, local logging, bounded read-only log viewer and search/filter | Verify persistence/recovery, redaction, export and retention controls |
 | Rod profiles | Partial | Local profile CRUD, shake requirement, effective lure speed and custom profile labels | Add complete rod/bait/enchantment/buff stats and recalibration triggers |
 | Input safety | Implemented in code; Windows validation pending | Foreground guard, bounded holds, watchdog, ownership tracking, physical keyboard/mouse-button takeover hooks, injected-event filtering, release warnings and close guards | Fresh green CI and real Windows hardware trials are still required |
-| Windows executable / installer | Built on prior verified code commit | PyInstaller executable, Inno Setup installer, silent install/uninstall smoke tests | Latest changes have not received a green Windows workflow; rerun clean install/upgrade/repair/uninstall on Windows 10/11 |
+| Windows executable / installer | Built on prior verified code commit | PyInstaller executable, Inno Setup installer, silent install/uninstall smoke tests | Latest commit `f8ebcb9a477b4eaaf5f4bbc7e168005709ec130c` passed the Windows build and installer smoke workflow on 2026-12-27; clean user-machine install/upgrade/repair/uninstall validation remains outstanding |
 
 ## Release decision
 
-**Zero Client is not finished and is not a production-ready Fisch automation client.** Standard fishing remains experimental; custom minigames and auxiliary automations remain unsupported. The most recent code changes include new safety and regression tests, but GitHub Actions jobs are currently failing before any job steps are reported, with no usable runner logs. Do not treat those runs as successful test evidence.
+**Zero Client is not finished and is not a production-ready Fisch automation client.** Standard fishing remains experimental; custom minigames and auxiliary automations remain unsupported. Fresh GitHub Actions on commit `f8ebcb9a477b4eaaf5f4bbc7e168005709ec130c` passed on 2026-12-27: 281 unit tests (1 skipped), the fishing-engine regression suite (26 tests), the rod-regression workflow, and the Windows executable/installer workflow. The Windows workflow uploaded artifact `ZeroClient-Windows.zip` (artifact ID `17975391927`, SHA-256 `790b74670535d33b7b36d298fd9fa00ef97f0961d47e9776094fd17f527e0ebc`). These results prove CI packaging and automated tests only; they do not prove live Fisch gameplay reliability or real-user Windows lifecycle behaviour.
 
 Release requires:
 1. A fresh green full test and Windows packaging run on the latest code.
