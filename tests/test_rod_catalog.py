@@ -44,14 +44,13 @@ class RodCatalogueTests(unittest.TestCase):
             "Oppressor", "Apollo Sunshot", "Black Fairy", "Xorcist",
             "Record Breaker", "D.R.E.D.",
         ]
+        report = {item["rod"]: item for item in capability_report()}
         for name in image_color + memory_only:
             with self.subTest(rod=name):
                 spec = DEFAULT_ROD_CATALOGUE.get(name)
                 self.assertIsNotNone(spec)
                 self.assertNotEqual(spec.handler, HandlerKind.STANDARD)
-                self.assertFalse(capability_report()[[
-                    item["rod"] for item in capability_report()
-                ].index(name)]["available"])
+                self.assertFalse(report[name]["available"])
 
     def test_unknown_rod_is_not_guessed(self):
         self.assertIsNone(DEFAULT_ROD_CATALOGUE.get("Future Mystery Rod"))
