@@ -433,15 +433,15 @@ class CalibrationToolsMixin:
             if not quality.ready:
                 messagebox.showwarning(
                     "Calibration is not replay-ready",
-                    "Fix these calibration issues first:\\n• " + "\\n• ".join(quality.errors),
+                    "Fix these calibration issues first:\n• " + "\n• ".join(quality.errors),
                     parent=self.root)
                 return
             replay = CaptureReplay(self.capture_dataset.root, profile_name=profile.rod_name)
             if len(replay) == 0:
-                detail = "\\n".join(issue.reason for issue in replay.issues[:5])
+                detail = "\n".join(issue.reason for issue in replay.issues[:5])
                 messagebox.showinfo(
                     "No labelled replay samples",
-                    "Capture and label at least two positive and two negative examples for each detector.\\n"
+                    "Capture and label at least two positive and two negative examples for each detector.\n"
                     + (detail if detail else "No matching local captures were found."),
                     parent=self.root)
                 return
@@ -467,10 +467,11 @@ class CalibrationToolsMixin:
                           "Passing replay is not proof of live-game accuracy."])
             messagebox.showinfo(
                 "Calibration replay · " + ("ACCEPTED" if accepted else "NOT ACCEPTED"),
-                "\\n".join(lines), parent=self.root)
+                "\n".join(lines), parent=self.root)
         except Exception as exc:
             messagebox.showerror("Calibration replay failed", str(exc), parent=self.root)
-\n    def _test_current_frame(self):
+
+    def _test_current_frame(self):
         if self.last_frame is None:
             messagebox.showinfo("Live frame required",
                 "Start screen monitoring and show the Fisch interface first.",
