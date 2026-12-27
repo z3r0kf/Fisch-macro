@@ -110,6 +110,22 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             bg="#171321", fg="#9ba8b8", font=("Segoe UI", 9),
             wraplength=650, justify="left")
         self.dashboard_fishing_status.pack(anchor="w", pady=(7, 0))
+        dashboard_metrics = tk.Frame(dashboard_fishing, bg="#171321")
+        dashboard_metrics.pack(fill="x", pady=(12, 0))
+        for column in range(3):
+            dashboard_metrics.grid_columnconfigure(column, weight=1)
+        self.dashboard_monitor_state = tk.Label(
+            dashboard_metrics, text="MONITOR · OFF", bg="#171321", fg="#9ba8b8",
+            font=("Segoe UI", 8, "bold"), anchor="w")
+        self.dashboard_monitor_state.grid(row=0, column=0, sticky="ew", padx=(0, 8))
+        self.dashboard_active_rod = tk.Label(
+            dashboard_metrics, text="ROD · " + self.active_rod_profile_name,
+            bg="#171321", fg="#9ba8b8", font=("Segoe UI", 8, "bold"), anchor="w")
+        self.dashboard_active_rod.grid(row=0, column=1, sticky="ew", padx=8)
+        self.dashboard_catch_count = tk.Label(
+            dashboard_metrics, text="CATCHES · 0", bg="#171321", fg="#9ba8b8",
+            font=("Segoe UI", 8, "bold"), anchor="w")
+        self.dashboard_catch_count.grid(row=0, column=2, sticky="ew", padx=(8, 0))
 
         self.pages.add(self.automations_container, text="Automations")
         self.pages.add(self.statistics_page, text="Statistics")
@@ -358,6 +374,35 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                     ttk.Button(actions, text=action_text, command=action_command).grid(
                         row=action_index // 2, column=action_index % 2,
                         sticky="ew", padx=4, pady=4)
+                live_card = tk.Frame(page, bg="#211a2d", padx=15, pady=12)
+                live_card.pack(fill="x", pady=(0, 10))
+                tk.Label(live_card, text="LIVE FISHING SESSION", bg="#211a2d",
+                         fg="#b58cff", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+                self.fishing_page_live_state = tk.Label(
+                    live_card, text="OFF · Start the screen monitor, then start Auto Fishing.",
+                    bg="#211a2d", fg="#9ba8b8", font=("Segoe UI", 9),
+                    justify="left", wraplength=680)
+                self.fishing_page_live_state.pack(anchor="w", pady=(6, 3))
+                self.fishing_page_live_details = tk.Label(
+                    live_card, text=f"Active rod: {self.active_rod_profile_name} · Confirmed catches: 0",
+                    bg="#211a2d", fg="#edf2f7", font=("Segoe UI", 8),
+                    justify="left", wraplength=680)
+                self.fishing_page_live_details.pack(anchor="w")
+                profile_row = tk.Frame(live_card, bg="#211a2d")
+                profile_row.pack(fill="x", pady=(9, 0))
+                tk.Label(profile_row, text="ACTIVE ROD PROFILE", bg="#211a2d",
+                         fg="#9ba8b8", font=("Segoe UI", 8, "bold")).pack(side="left")
+                self.fishing_page_profile_var = tk.StringVar(value=self.active_rod_profile_name)
+                self.fishing_page_profile_selector = ttk.Combobox(
+                    profile_row, textvariable=self.fishing_page_profile_var,
+                    values=[profile.name for profile in self.rod_profiles],
+                    state="readonly", width=24)
+                self.fishing_page_profile_selector.pack(side="right")
+                self.fishing_page_profile_selector.bind(
+                    "<<ComboboxSelected>>", self._select_fishing_page_profile)
+                ttk.Button(live_card, text="OPEN ROD CALIBRATION",
+                           command=lambda: self.pages.select(self.rod_profiles_page)).pack(
+                               anchor="w", pady=(9, 0))
             for key, label, detail, available in entries:
                 card = tk.Frame(page, bg="#171321", padx=17, pady=15)
                 card.pack(fill="x", pady=(0, 10))
@@ -949,6 +994,52 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         label = getattr(self, "dashboard_fishing_status", None)
         if label is not None:
             label.configure(text=text, fg=color)
+        self._refresh_dashboard_state(text, color)
+
+    def _refresh_dashboard_state(self, fishing_text=None, color="#9ba8b8"):
+        """Keep dashboard and Auto Fishing page labels tied to live runtime state."""
+        monitor = "ON" if getattr(self, "running", False) else "OFF"
+        engine = getattr(self, "automation_engine", None)
+        profile_name = engine.profile.name if engine is not None else getattr(
+            self, "active_rod_profile_name", "None")
+        catches = 0
+        if engine is not None:
+            catches = engine.metrics.catches_confirmed
+        else:
+            catches = int(getattr(self, "_last_engine_catch_count", 0))
+        for name, value in (
+            ("dashboard_monitor_state", f"MONITOR · {monitor}"),
+            ("dashboard_active_rod", f"ROD · {profile_name}"),
+            ("dashboard_catch_count", f"CATCHES · {catches}"),
+        ):
+            label = getattr(self, name, None)
+            if label is not None:
+                label.configure(text=value, fg="#50d890" if monitor == "ON" else "#9ba8b8")
+        live = getattr(self, "fishing_page_live_state", None)
+        if live is not None:
+            if fishing_text is None:
+                running = engine is not None and getattr(self, "automation_runtime", None) is not None
+                fishing_text = f"MONITOR {monitor} · AUTO FISHING {'RUNNING' if running else 'OFF'}"
+            live.configure(text=fishing_text, fg=color)
+        details = getattr(self, "fishing_page_live_details", None)
+        if details is not None:
+            details.configure(text=f"Active rod: {profile_name} · Confirmed catches: {catches}")
+        selector = getattr(self, "fishing_page_profile_selector", None)
+        variable = getattr(self, "fishing_page_profile_var", None)
+        if selector is not None:
+            selector.configure(values=[profile.name for profile in getattr(self, "rod_profiles", [])])
+        if variable is not None and engine is None:
+            variable.set(profile_name)
+
+    def _select_fishing_page_profile(self, _event=None):
+        variable = getattr(self, "fishing_page_profile_var", None)
+        if variable is None:
+            return
+        if hasattr(self, "active_rod_profile_var"):
+            self.active_rod_profile_var.set(variable.get())
+        self._select_active_rod_profile()
+        variable.set(self.active_rod_profile_name)
+        self._refresh_dashboard_state()
 
     def _start_fisch_automation(self):
         if self.automation_engine is not None:
@@ -1203,6 +1294,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 )
             self._refresh_stats()
         self.last_fishing_metrics_summary = metrics.summary()
+        self._last_engine_catch_count = metrics.catches_confirmed
+        self._refresh_dashboard_state()
         if self.fishing_stats_summary is not None:
             self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
         if update.state != self._last_engine_state:
