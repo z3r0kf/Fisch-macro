@@ -75,8 +75,8 @@ class ZeroClient(ZeroClientEnhancements):
         self.window_target = None
         self.capture_health = CaptureHealthMonitor()
         root.title("Zero Client — Fisch")
-        root.geometry("1240x860")
-        root.minsize(1040, 720)
+        root.geometry("1380x900")
+        root.minsize(1120, 760)
         root.configure(bg=BG)
         self._build_styles()
         self._build_ui()
@@ -114,10 +114,20 @@ class ZeroClient(ZeroClientEnhancements):
         style.map("Quiet.TButton", background=[("active", "#292039")])
         style.configure(
             "Nav.TButton", font=("Segoe UI Semibold", 9), anchor="w",
-            padding=(14, 11), background="#100d19", foreground="#a99eb9",
-            borderwidth=0, focusthickness=0)
-        style.map("Nav.TButton", background=[("active", "#282035")],
+            padding=(16, 13), background="#0e0b15", foreground="#a99eb9",
+            borderwidth=0, focusthickness=0, relief="flat")
+        style.map("Nav.TButton", background=[("active", "#21182f")],
                   foreground=[("active", "#ffffff")])
+        style.configure(
+            "NavActive.TButton", font=("Segoe UI Semibold", 9), anchor="w",
+            padding=(16, 13), background="#2b1d40", foreground="#ffffff",
+            borderwidth=0, focusthickness=0, relief="flat")
+        style.map("NavActive.TButton", background=[("active", "#35234f")],
+                  foreground=[("active", "#ffffff")])
+        style.configure("TLabel", background="#0b0911", foreground="#f3effb",
+                        font=("Segoe UI", 9))
+        style.configure("TNotebook", background="#0b0911", borderwidth=0)
+        style.configure("TSeparator", background="#30243f")
         style.configure(
             "TEntry", fieldbackground="#211a2d", foreground="#f5f1fb",
             insertcolor="#ffffff", padding=(10, 9), borderwidth=1,
@@ -183,31 +193,35 @@ class ZeroClient(ZeroClientEnhancements):
 
     def _build_ui(self) -> None:
         """Build an original, card-based dashboard with clear navigation."""
-        self.root.geometry("1240x860")
-        self.root.minsize(1040, 720)
+        self.root.geometry("1380x900")
+        self.root.minsize(1120, 760)
 
         # App shell: slim navigation rail + content area.
         shell = tk.Frame(self.root, bg=BG)
         shell.pack(fill="both", expand=True)
-        sidebar = tk.Frame(shell, bg="#100d19", width=224)
+        sidebar = tk.Frame(shell, bg="#0e0b15", width=248)
         self.sidebar = sidebar
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
         content = tk.Frame(shell, bg=BG)
-        content.pack(side="left", fill="both", expand=True)
+        content.pack(side="left", fill="both", expand=True, padx=(0, 0))
 
         brand = tk.Frame(sidebar, bg="#100d19")
-        brand.pack(fill="x", padx=17, pady=(22, 24))
+        brand.pack(fill="x", padx=20, pady=(24, 27))
         mascot = self._monkey_mark(brand, 54)
         mascot.pack(anchor="w", pady=(0, 10))
         mascot.configure(cursor="hand2")
         mascot.bind("<Button-1>", lambda _event: self._open_assistant())
-        tk.Label(brand, text="ZERO CLIENT", bg="#100d19", fg=TEXT,
-                 font=("Segoe UI", 15, "bold")).pack(anchor="w")
-        tk.Label(brand, text="FISCH ASSISTANT", bg="#100d19", fg=MUTED,
-                 font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(3, 0))
+        wordmark = tk.Frame(brand, bg="#0e0b15")
+        wordmark.pack(anchor="w")
+        tk.Label(wordmark, text="ZERO", bg="#0e0b15", fg="#a879ff",
+                 font=("Segoe UI Black", 19, "bold")).pack(side="left")
+        tk.Label(wordmark, text=" CLIENT", bg="#0e0b15", fg="#f5f1fb",
+                 font=("Segoe UI Semibold", 22, "bold")).pack(side="left")
+        tk.Label(brand, text="F I S C H   W O R K S P A C E", bg="#0e0b15",
+                 fg="#837994", font=("Segoe UI", 7, "bold")).pack(anchor="w", pady=(5, 0))
 
-        tk.Label(sidebar, text="WORKSPACE", bg="#100d19", fg="#827b91",
+        tk.Label(sidebar, text="WORKSPACE", bg="#0e0b15", fg="#827b91",
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=18, pady=(0, 8))
         nav = ttk.Style()
         nav.configure("Nav.TButton", font=("Segoe UI Semibold", 9),
@@ -224,7 +238,7 @@ class ZeroClient(ZeroClientEnhancements):
         self.pages.add(self.dashboard_page, text="Dashboard")
         self.pages.add(self.capture_page, text="Capture")
         self.pages.add(self.settings_page, text="Settings")
-        self.pages.pack(fill="both", expand=True, padx=28, pady=(24, 12))
+        self.pages.pack(fill="both", expand=True, padx=34, pady=(30, 16))
 
         self.nav_frame = tk.Frame(sidebar, bg="#100d19")
         self.nav_frame.pack(fill="x")
@@ -248,7 +262,7 @@ class ZeroClient(ZeroClientEnhancements):
         title_area = tk.Frame(top, bg=BG)
         title_area.pack(side="left")
         tk.Label(title_area, text="Dashboard", bg=BG, fg=TEXT,
-                 font=("Segoe UI Semibold", 25, "bold")).pack(anchor="w")
+                 font=("Segoe UI Semibold", 28, "bold")).pack(anchor="w")
         tk.Label(title_area, text="Your Fisch session at a glance",
                  bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(anchor="w", pady=(3, 0))
         tk.Label(top, text="BETA", bg=PANEL2, fg=PURPLE, padx=11, pady=6,
@@ -256,14 +270,14 @@ class ZeroClient(ZeroClientEnhancements):
 
         # High-visibility session hero: a real product landing surface rather
         # than making users hunt through settings to find the fishing workflow.
-        hero = tk.Frame(self.dashboard_page, bg="#1b1527", padx=22, pady=18,
-                        highlightthickness=1, highlightbackground="#39294f")
+        hero = tk.Frame(self.dashboard_page, bg="#1a1326", padx=26, pady=22,
+                        highlightthickness=1, highlightbackground="#493267")
         hero.pack(fill="x", pady=(0, 16))
-        hero_left = tk.Frame(hero, bg="#1b1527")
+        hero_left = tk.Frame(hero, bg="#1a1326")
         hero_left.pack(side="left", fill="both", expand=True)
         tk.Label(hero_left, text="FISCH SESSION", bg="#1b1527", fg="#b58cff",
                  font=("Segoe UI Semibold", 8, "bold")).pack(anchor="w")
-        tk.Label(hero_left, text="Ready when you are.", bg="#1b1527", fg="#f5f1fb",
+        tk.Label(hero_left, text="Your next catch starts here.", bg="#1a1326", fg="#f5f1fb",
                  font=("Segoe UI Semibold", 19, "bold")).pack(anchor="w", pady=(5, 2))
         tk.Label(hero_left,
                  text="Monitor your game, calibrate your rod and run the experimental fishing workflow from one place.",
@@ -289,7 +303,7 @@ class ZeroClient(ZeroClientEnhancements):
         self._metric_card(cards, "PIXEL ACTIVITY", "—", "Change in selected region", 1)
         self._metric_card(cards, "CAPTURE RATE", "8 FPS", "Approximate preview rate", 2)
 
-        preview_box = tk.Frame(self.dashboard_page, bg=PANEL, padx=15, pady=13)
+        preview_box = tk.Frame(self.dashboard_page, bg="#15111e", padx=18, pady=16, highlightthickness=1, highlightbackground="#2d233b")
         preview_box.pack(fill="both", expand=True)
         bar = tk.Frame(preview_box, bg=PANEL)
         bar.pack(fill="x", pady=(0, 10))
