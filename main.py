@@ -292,6 +292,8 @@ class ZeroClient(ZeroClientEnhancements):
                      values=SAMPLE_LABELS, state="readonly", width=22).pack(side="left")
         ttk.Button(sample_row, text="SAVE LABELLED FRAME",
                    command=self._save_labelled_sample).pack(side="left", padx=(8, 0))
+        ttk.Button(sample_row, text="EVALUATE SAMPLES",
+                    command=self._evaluate_local_captures).pack(side="left", padx=(8, 0))
         self.sample_count_label = tk.Label(dataset,
             text=f"{self.capture_dataset.count()} local samples saved",
             bg=PANEL, fg=MUTED, font=("Segoe UI", 8))
