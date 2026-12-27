@@ -582,6 +582,12 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 "dreambreaker_reversal", "dreambreaker_mastery",
                 "bellona_dual_fish", "bellona_mastery",
                 "remembrance_dual_marker", "remembrance_mastery",
+                "pinions_aria_notes", "pinions_aria_mastery",
+                "lullaby_rhythm", "lullaby_mastery",
+                "stellarwave_zodiac", "stellarwave_mastery",
+                "halibut_harpoon", "halibut_mastery",
+                "splitbranch_choice", "splitbranch_mastery",
+                "noiseform_zones", "noiseform_mastery",
             }:
                 lines.append(
                     f"{label}: {item['status']} · "
@@ -666,6 +672,47 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             lines.extend([
                 "",
                 "Custom rod detector replay: not run.",
+                f"Calibration/replay unavailable or invalid: {exc}",
+            ])
+
+        # Evaluate additional mechanic-family detectors from their own
+        # separately calibrated profiles. Mastery samples are excluded by the
+        # evaluator rather than being misclassified as base-mode negatives.
+        try:
+            from rod_mechanic_calibration_store import RodMechanicCalibrationStore
+            from fisch_evaluation import evaluate_rod_mechanic_replay
+            mechanic_calibration = RodMechanicCalibrationStore().load(
+                self.active_rod_profile_name)
+            mechanic_reports = evaluate_rod_mechanic_replay(
+                replay, mechanic_calibration,
+                min_positive_samples=20, min_negative_samples=20,
+            )
+            lines.extend([
+                "",
+                "ADDITIONAL ROD MECHANIC DETECTOR REPLAY",
+                f"Calibration: {mechanic_calibration.rod_name} · "
+                f"{mechanic_calibration.variant_name or 'Base'}",
+            ])
+            for label, report in sorted(mechanic_reports.items()):
+                result = report.result
+                status = "COVERAGE MET" if report.sufficient_samples else "MORE SAMPLES NEEDED"
+                lines.extend((
+                    f"{label}: {status}",
+                    f"  Positive / negative: {report.positive_samples} / {report.negative_samples}",
+                    f"  Precision {percent(result.precision)} · Recall {percent(result.recall)}",
+                    f"  False positives {result.false_positive} · Misses {result.false_negative}",
+                    f"  Detector errors {result.errors}",
+                    f"  Mastery/unknown samples skipped: {result.skipped}",
+                ))
+        except FileNotFoundError:
+            lines.extend([
+                "",
+                "Additional rod mechanic replay: no calibrated mechanic profile saved.",
+            ])
+        except (OSError, ValueError, TypeError) as exc:
+            lines.extend([
+                "",
+                "Additional rod mechanic replay: not run.",
                 f"Calibration/replay unavailable or invalid: {exc}",
             ])
 
