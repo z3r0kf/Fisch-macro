@@ -126,7 +126,10 @@ class FischAutomationEngine:
             raise ValueError("missing calibrated regions: " + ", ".join(missing_regions))
         if not detectors.configured:
             raise ValueError("all cast/reel/progress HSV colours must be calibrated")
-        required_templates = ["cast", "bite", "reel", "catch"]
+        # The progress template is captured on an empty track so the
+        # analyzer can distinguish a confidently empty meter from a missed
+        # colour detection at line-snap time.
+        required_templates = ["cast", "bite", "reel", "progress", "catch"]
         if profile.requires_shake:
             required_templates.append("shake")
         saved_templates = set(templates.list_stages(profile.name))
