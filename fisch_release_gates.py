@@ -122,3 +122,39 @@ def detector_release_summary(acceptance: Mapping[str, DetectorAcceptance]) -> di
         ),
         "detectors": {key: item.as_dict() for key, item in sorted(acceptance.items())},
     }
+
+
+def run_calibrated_release_gate(
+    replay,
+    calibration,
+    detectors,
+    templates,
+    *,
+    labels: tuple[str, ...] | None = None,
+    minimum_precision: float = 0.98,
+    minimum_recall: float = 0.95,
+    maximum_false_positive_rate: float = 0.01,
+    minimum_positive_samples: int = 30,
+    minimum_negative_samples: int = 100,
+) -> dict:
+    """Run the production analyser over a replay corpus and grade its evidence.
+
+    This is the single orchestration entry point for release evaluation. The
+    result is JSON-serializable and retains per-detector metrics and reasons.
+    """
+    from fisch_evaluation import evaluate_calibrated_replay
+
+    reports = evaluate_calibrated_replay(
+        replay, calibration, detectors, templates, labels=labels,
+        min_positive_samples=minimum_positive_samples,
+        min_negative_samples=minimum_negative_samples,
+    )
+    acceptance = assess_detector_acceptance(
+        reports,
+        minimum_precision=minimum_precision,
+        minimum_recall=minimum_recall,
+        maximum_false_positive_rate=maximum_false_positive_rate,
+        minimum_positive_samples=minimum_positive_samples,
+        minimum_negative_samples=minimum_negative_samples,
+    )
+    return detector_release_summary(acceptance)
