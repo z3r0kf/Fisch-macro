@@ -59,10 +59,6 @@ class FischReleaseGateTests(unittest.TestCase):
         self.assertEqual(summary["insufficient_evidence"], 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_orchestrator_runs_production_replay_evaluator_and_returns_summary(self):
         from unittest.mock import patch
         from fisch_release_gates import run_calibrated_release_gate
@@ -75,3 +71,7 @@ if __name__ == "__main__":
         evaluate.assert_called_once()
         self.assertTrue(summary["all_passed"])
         self.assertEqual(summary["passed"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
