@@ -312,3 +312,5 @@
 - These changes are awaiting the newest CI run.
 
 - Auto Equip Rod hotbar input now occurs only once, inside the existing post-confirmation Roblox-foreground arm gate (not in the pywebview start bridge).
+
+- CI caught a test-fixture compatibility issue: the enhancement mixin is also exercised with lightweight clients that do not own a SessionStats service. Fishing-time hooks are now optional for those fixtures; production ZeroClient still persists fishing time.

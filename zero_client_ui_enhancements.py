@@ -75,8 +75,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.settings.emergency_hotkey = self.keybinds.emergency_stop
         self.settings_store.update(emergency_hotkey=self.keybinds.emergency_stop)
         self.automation_vars = {}
-        if engine is not None:
-            self.stats.stop_fishing()
+        stats = getattr(self, "stats", None)
+        if engine is not None and stats is not None:
+            stats.stop_fishing()
         self.automation_engine = None
         self.automation_inputs = None
         self._unreleased_input_controller = None
@@ -1497,7 +1498,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             runtime = FischAutomationRuntime(engine)
             runtime.start()
             self.automation_runtime = runtime
-            self.stats.start_fishing()
+            stats = getattr(self, "stats", None)
+            if stats is not None:
+                stats.start_fishing()
         except Exception as exc:
             self._fail_pending_fisch_start(engine, "Could not start the background fishing worker: " + str(exc))
             return
