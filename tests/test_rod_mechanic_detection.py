@@ -119,7 +119,7 @@ class RodMechanicDetectionTests(unittest.TestCase):
         self.assertEqual(result["target_sign"], "aries")
         self.assertEqual([x["sign"] for x in result["options"]], list(ZODIAC_ORDER))
         self.assertEqual(result["matching_option_indices"], [0])
-        with self.assertRaisesRegex(ValueError, "12 separately"):
+        with self.assertRaisesRegex(ValueError, "12 sign templates"):
             detect_rod_mechanic_signals(
                 frame, RodMechanicCalibration(
                     "Stellarwave Melody", NormalizedRegion(0,0,1,1), RED,
