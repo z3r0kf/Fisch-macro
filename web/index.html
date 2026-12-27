@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Zero Client</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="scale-root">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="mascot" src="../assets/zero-client-monkey.svg" alt="Zero Client monkey mascot">
+        <div class="wordmark"><span>ZERO</span><b>CLIENT</b></div>
+        <div class="brand-sub">F I S C H &nbsp; W O R K S P A C E</div>
+      </div>
+      <div class="nav-label">MENU</div>
+      <nav class="nav">
+        <button class="nav-item active" data-page="dashboard"><span class="nav-icon">⌂</span>Dashboard</button>
+        <button class="nav-item" data-page="fishing"><span class="nav-icon">♧</span>Auto Fishing</button>
+        <button class="nav-item" data-page="automations"><span class="nav-icon">⚙</span>Automations <i id="automation-count">0</i></button>
+        <button class="nav-item" data-page="settings"><span class="nav-icon">☷</span>Settings</button>
+        <button class="nav-item" data-page="statistics"><span class="nav-icon">▥</span>Statistics</button>
+        <button class="nav-item" data-page="logs"><span class="nav-icon">▤</span>Logs</button>
+        <button class="nav-item" data-page="rods"><span class="nav-icon">⌁</span>Rod Profiles</button>
+        <button class="nav-item" data-page="support"><span class="nav-icon">?</span>Support</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <button class="version-card" id="updates-button">
+          <span class="crown">♛</span><span><strong>Zero Client</strong><small id="version-status">Check for updates</small></span><span class="chevron">›</span>
+        </button>
+        <div class="mountains" aria-hidden="true"></div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="titlebar" id="titlebar">
+        <div class="window-caption">ZERO CLIENT <span>•</span> FISCH WORKSPACE</div>
+        <div class="window-actions">
+          <button aria-label="Minimise" id="minimise">−</button>
+          <button aria-label="Maximise" id="maximise">□</button>
+          <button aria-label="Close" class="close" id="close">×</button>
+        </div>
+      </header>
+      <div class="content">
+        <section class="welcome">
+          <div>
+            <h1>Welcome back, <em>Z3R0F!</em> <span class="wave">👋</span></h1>
+            <p>Ready to catch some legendary fish?</p>
+          </div>
+          <div class="connection-actions">
+            <button id="connection" class="connection-pill"><span class="dot red"></span><span>Checking Roblox…</span><b>⌄</b></button>
+            <button id="fisch-button" class="fisch-button">◈ &nbsp; Fisch</button>
+          </div>
+        </section>
+        <div class="welcome-rule"></div>
+        <section class="stats-grid">
+          <button class="stat-card" data-page="statistics"><span class="stat-symbol">♧</span><span class="stat-value" id="fish-count">—</span><span class="stat-label">Catches Today</span><span class="stat-trend">↗</span></button>
+          <div class="stat-card"><span class="stat-symbol">◷</span><span class="stat-value" id="session-time">00:00:00</span><span class="stat-label">Session Time</span></div>
+          <button class="stat-card" data-page="statistics"><span class="stat-symbol">▥</span><span class="stat-value" id="success-rate">—</span><span class="stat-label">Success Rate</span></button>
+          <button class="stat-card" data-page="statistics"><span class="stat-symbol">✦</span><span class="stat-value" id="rank-level">Level 1</span><span class="stat-label">Zero Rank</span><span class="stat-trend">›</span></button>
+        </section>
+        <section class="dashboard-row">
+          <article class="panel fishing-panel">
+            <div class="panel-heading">
+              <div class="heading-icon">♧</div><div><h2>Auto Fishing</h2><p>Sit back, relax and let Zero Client do the work!</p></div>
+              <span class="state-pill" id="fishing-state"><i></i> Idle</span>
+            </div>
+            <div class="fishing-body">
+              <div class="fishing-art" aria-hidden="true"><div class="art-sun"></div><div class="art-ridge ridge-one"></div><div class="art-ridge ridge-two"></div><div class="art-water"></div></div>
+              <div class="fishing-controls">
+                <button class="start-button" id="start-fishing"><span>▶</span> Start Fishing</button>
+                <button class="stop-button" id="stop-fishing" disabled><span>■</span> Stop Fishing</button>
+                <p id="start-hint">Roblox and a completed rod calibration are required.</p>
+              </div>
+              <div class="rod-select">
+                <div class="rod-title"><span>⌁</span> ROD SELECTION</div>
+                <button id="rod-select-button">All Rods <b>⌄</b></button>
+                <div class="switch-list">
+                  <label>Auto Reel<input type="checkbox" id="auto-reel"><span class="switch"></span></label>
+                  <label>Auto Cast<input type="checkbox" id="auto-cast" checked><span class="switch"></span></label>
+                  <label>Auto Shake<input type="checkbox" id="auto-shake"><span class="switch"></span></label>
+                  <label>Auto Catch<input type="checkbox" id="auto-catch" checked><span class="switch"></span></label>
+                </div>
+              </div>
+            </div>
+          </article>
+          <article class="panel detector-panel">
+            <div class="panel-heading detector-heading">
+              <div class="heading-icon">◎</div><div><h2>Detector Status</h2><p>Live system diagnostics</p></div>
+              <span class="check-pill" id="detector-summary">Check Setup</span>
+            </div>
+            <div class="detector-layout">
+              <div class="detector-list" id="detector-list">
+                <div data-detector="Cast Detection"><span>Cast Detection</span><b class="unknown">—</b></div>
+                <div data-detector="Bite Detection"><span>Bite Detection</span><b class="unknown">—</b></div>
+                <div data-detector="Reel Detection"><span>Reel Detection</span><b class="unknown">—</b></div>
+                <div data-detector="Catch Detection"><span>Catch Detection</span><b class="unknown">—</b></div>
+                <div data-detector="Screen Capture"><span>Screen Capture</span><b class="unknown">—</b></div>
+              </div>
+              <div class="capture-preview"><div class="preview-label">LIVE CAPTURE</div><div class="preview-inner" id="capture-preview"><span>Waiting for screen capture</span></div></div>
+            </div>
+            <div class="detector-footer"><span id="detector-live"><i class="dot grey"></i> Detectors Idle</span><button id="test-detectors">Test detectors →</button></div>
+          </article>
+        </section>
+        <section class="bottom-grid">
+          <article class="panel quick-panel">
+            <div class="panel-heading compact"><div class="heading-icon">ϟ</div><div><h2>Quick Actions</h2></div></div>
+            <div class="quick-actions">
+              <button data-action="calibrate"><span>✧</span>Calibrate Screen</button>
+              <button data-action="test"><span>⬡</span>Test Detectors</button>
+              <button data-action="settings"><span>⚙</span>Open Settings</button>
+              <button data-action="logs"><span>▤</span>View Logs</button>
+            </div>
+          </article>
+          <article class="panel activity-panel">
+            <div class="panel-heading compact"><div class="heading-icon">▤</div><div><h2>Recent Activity</h2></div><button class="view-all" data-page="logs">View All →</button></div>
+            <div class="activity-empty" id="activity-empty">No activity recorded yet.</div>
+            <div id="activity-list"></div>
+          </article>
+          <article class="promo-panel">
+            <div class="promo-crown">♛</div><img src="../assets/zero-client-monkey.svg" alt="" class="promo-mascot">
+            <div class="promo-copy"><h2>Zero Client</h2><p>The ultimate Fisch macro experience.</p><button id="discord-button">◉ &nbsp; Join our Discord</button></div>
+          </article>
+        </section>
+      </div>
+      <footer class="footer"><div><i class="dot purple"></i><span id="footer-status">Zero Client is ready!</span></div><div class="footer-right"><span>⌁ &nbsp; <b id="performance-status">Waiting for capture</b></span><i class="footer-divider"></i><span>♥ &nbsp; Made with ❤️ by Z3R0F</span></div></footer>
+    </main>
+  </div>
+  <div id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
