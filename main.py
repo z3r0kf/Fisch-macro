@@ -981,10 +981,9 @@ class ZeroClient(ZeroClientEnhancements):
 
 
 def main() -> None:
-    enable_windows_dpi_awareness()
-    root = tk.Tk()
-    ZeroClient(root)
-    root.mainloop()
+    """Launch the pywebview shell over the existing tested Python services."""
+    from zero_client_webview import main as webview_main
+    webview_main()
 
 
 if __name__ == "__main__":
