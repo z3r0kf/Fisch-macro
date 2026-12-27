@@ -68,8 +68,8 @@
             <div class="fishing-body">
               <div class="fishing-art"><img id="fishing-scene-art" src="../assets/fishing-scene.png" width="255" height="229" alt=""></div>
               <div class="fishing-controls">
-                <button class="start-button" id="start-fishing"><span>▶</span> Start Fishing</button>
-                <button class="stop-button" id="stop-fishing" disabled><span>■</span> Stop Fishing</button>
+                <button class="start-button" id="start-fishing"><svg><use href="../assets/tabler-filled.svg#player-play"></use></svg> Start Fishing</button>
+                <button class="stop-button" id="stop-fishing" disabled><svg><use href="../assets/tabler-filled.svg#player-stop"></use></svg> Stop Fishing</button>
                 <p id="start-hint">Roblox and a completed rod calibration are required.</p>
               </div>
               <div class="rod-select">
@@ -104,16 +104,16 @@
         </section>
         <section class="bottom-grid">
           <article class="panel quick-panel">
-            <div class="panel-heading compact"><div class="heading-icon">ϟ</div><div><h2>Quick Actions</h2></div></div>
+            <div class="panel-heading compact"><div class="heading-icon"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#bolt"></use></svg></div><div><h2>Quick Actions</h2></div></div>
             <div class="quick-actions">
-              <button data-action="calibrate"><span>✧</span>Calibrate Screen</button>
-              <button data-action="test"><span>⬡</span>Test Detectors</button>
-              <button data-action="settings"><span>⚙</span>Open Settings</button>
-              <button data-action="logs"><span>▤</span>View Logs</button>
+              <button data-action="calibrate"><span><svg><use href="../assets/tabler-filled.svg#target"></use></svg></span>Calibrate Screen</button>
+              <button data-action="test"><span><svg><use href="../assets/tabler-filled.svg#chart-bar"></use></svg></span>Test Detectors</button>
+              <button data-action="settings"><span><svg><use href="../assets/tabler-filled.svg#settings"></use></svg></span>Open Settings</button>
+              <button data-action="logs"><span><svg><use href="../assets/tabler-filled.svg#file-text"></use></svg></span>View Logs</button>
             </div>
           </article>
           <article class="panel activity-panel">
-            <div class="panel-heading compact"><div class="heading-icon">▤</div><div><h2>Recent Activity</h2></div><button class="view-all" data-page="logs">View All →</button></div>
+            <div class="panel-heading compact"><div class="heading-icon"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#file-text"></use></svg></div><div><h2>Recent Activity</h2></div><button class="view-all" data-page="logs">View All →</button></div>
             <div class="activity-empty" id="activity-empty">No activity recorded yet.</div>
             <div id="activity-list"></div>
           </article>

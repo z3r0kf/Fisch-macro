@@ -87,3 +87,17 @@ button:focus-visible{outline:2px solid #c18bff;outline-offset:2px}
 .stat-symbol svg{width:27px;height:27px}
 .promo-copy button{display:flex;align-items:center;gap:7px}
 .promo-copy button svg{width:15px;height:15px}
+
+/* Pixel-exact card offsets from the approved canvas measurements. */
+.stats-grid{display:block}
+.stats-grid>.stat-card{position:absolute;top:0;height:111px}
+.stats-grid>.stat-card:nth-child(1){left:0;width:305px}
+.stats-grid>.stat-card:nth-child(2){left:333px;width:305px}
+.stats-grid>.stat-card:nth-child(3){left:667px;width:305px}
+.stats-grid>.stat-card:nth-child(4){left:1003px;width:325px}
+.bottom-grid{display:block}
+.bottom-grid>.quick-panel{position:absolute;left:0;top:1px;width:427px;height:181px}
+.bottom-grid>.activity-panel{position:absolute;left:447px;top:1px;width:440px;height:181px;transform:none}
+.bottom-grid>.promo-panel{position:absolute;left:910px;top:0;width:418px;height:188px;transform:none}
+.quick-actions button span svg{width:23px;height:23px;display:block;fill:currentColor}
+.start-button svg,.stop-button svg{width:17px;height:17px;fill:currentColor;vertical-align:middle;margin-right:8px}
