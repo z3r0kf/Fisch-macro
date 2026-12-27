@@ -18,6 +18,7 @@ from fisch_runtime import FischAutomationRuntime
 from zero_client_input import SafeInputController, PynputBackend, roblox_is_foreground
 from fisch_automation_safety import CostProtectionSettings, CostProtectionStore, PROTECTED_FEATURES
 from zero_client_discord import DiscordWebhookClient, DiscordWebhookStore, DiscordConfigurationError, DiscordDeliveryError
+from zero_client_diagnostics import read_log_tail, filter_log_lines
 
 
 class ZeroClientEnhancements(CalibrationToolsMixin):
@@ -239,8 +240,34 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         ttk.Button(stats_card, text="REFRESH", command=self._refresh_stats).pack(anchor="w", pady=(12, 0))
 
         self._page_heading(self.logs_page, "Logs",
-            "Local diagnostic logs. API credentials are never written to this log.")
-        ttk.Button(self.logs_page, text="OPEN LOG FILE", command=self._open_log).pack(anchor="w")
+            "Search and inspect the latest local diagnostics. The viewer is read-only and bounded.")
+        log_toolbar = tk.Frame(self.logs_page, bg="#0b0a12")
+        log_toolbar.pack(fill="x", pady=(0, 9))
+        self.log_query_var = tk.StringVar()
+        ttk.Entry(log_toolbar, textvariable=self.log_query_var, width=30).pack(side="left", fill="x", expand=True)
+        self.log_level_var = tk.StringVar(value="ALL")
+        ttk.Combobox(log_toolbar, textvariable=self.log_level_var,
+                     values=("ALL", "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"),
+                     state="readonly", width=12).pack(side="left", padx=(8, 0))
+        ttk.Button(log_toolbar, text="FILTER / REFRESH",
+                   command=self._refresh_log_view).pack(side="left", padx=(8, 0))
+        ttk.Button(log_toolbar, text="OPEN FILE",
+                   command=self._open_log).pack(side="left", padx=(8, 0))
+        log_panel = tk.Frame(self.logs_page, bg="#171321", padx=8, pady=8)
+        log_panel.pack(fill="both", expand=True)
+        self.log_view = tk.Text(log_panel, height=18, bg="#090811", fg="#d9d2e6",
+                                insertbackground="#edf2f7", relief="flat",
+                                wrap="none", state="disabled", font=("Consolas", 8))
+        log_scroll_y = ttk.Scrollbar(log_panel, orient="vertical", command=self.log_view.yview)
+        log_scroll_x = ttk.Scrollbar(log_panel, orient="horizontal", command=self.log_view.xview)
+        self.log_view.configure(yscrollcommand=log_scroll_y.set, xscrollcommand=log_scroll_x.set)
+        log_scroll_y.pack(side="right", fill="y")
+        log_scroll_x.pack(side="bottom", fill="x")
+        self.log_view.pack(side="left", fill="both", expand=True)
+        self.log_count_label = tk.Label(self.logs_page, text="No log entries loaded.",
+                                        bg="#0b0a12", fg="#9ba8b8", font=("Segoe UI", 8))
+        self.log_count_label.pack(anchor="w", pady=(6, 0))
+        self._refresh_log_view()
 
         self._page_heading(self.rod_profiles_page, "Rod profiles",
             "Give each rod its own fishing sequence and minigame configuration.")
@@ -773,6 +800,23 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         ttk.Button(actions, text="DELETE", command=delete_profile).pack(fill="x", pady=2)
 
         refresh_list()
+
+    def _refresh_log_view(self):
+        """Render a bounded, read-only tail of the local application log."""
+        from zero_client_core import LOG_FILE
+        lines = read_log_tail(LOG_FILE, max_lines=2000, max_bytes=1_000_000)
+        try:
+            visible = filter_log_lines(
+                lines, query=self.log_query_var.get(), level=self.log_level_var.get())
+        except ValueError as exc:
+            messagebox.showerror("Log filter", str(exc), parent=self.root)
+            return
+        self.log_view.configure(state="normal")
+        self.log_view.delete("1.0", "end")
+        self.log_view.insert("end", "\\n".join(visible) if visible else "No entries match this filter.")
+        self.log_view.configure(state="disabled")
+        self.log_count_label.configure(
+            text=f"Showing {len(visible)} of {len(lines)} recent entries · maximum 2,000 lines / 1 MB")
 
     def _save_keybinds(self):
         try:
