@@ -26,7 +26,9 @@ class CustomRodReplayEvaluationTests(unittest.TestCase):
             draw = ImageDraw.Draw(mastery)
             draw.rectangle((120, 10, 129, 19), fill=(160, 255, 255))
             draw.rectangle((65, 60, 94, 69), fill=(85, 255, 255))
-            negative = Image.new("RGB", size, "#101010")
+            negative = Image.new("HSV", size, (0, 0, 0))
+            ImageDraw.Draw(negative).rectangle((65, 60, 94, 69), fill=(85, 255, 255))
+            negative = negative.convert("RGB")
             region = {"left": 0, "top": 0, "width": 160, "height": 100}
 
             for image, label, mastery_unlocked in (
