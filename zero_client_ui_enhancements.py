@@ -1,6 +1,7 @@
 """Optional assistant and navigation UI mixin for Zero Client."""
 from __future__ import annotations
 
+import os
 import re
 import threading
 import tkinter as tk
@@ -15,7 +16,7 @@ from rod_profiles import RodProfile, RodProfileStore
 from zero_client_calibration_ui import CalibrationToolsMixin
 from fisch_automation_engine import FischAutomationEngine
 from fisch_runtime import FischAutomationRuntime
-from zero_client_input import SafeInputController, PynputBackend, roblox_is_foreground
+from zero_client_input import (SafeInputController, PynputBackend, roblox_is_foreground, WindowsManualInputMonitor)
 from fisch_automation_safety import CostProtectionSettings, CostProtectionStore, PROTECTED_FEATURES
 from zero_client_discord import DiscordWebhookClient, DiscordWebhookStore, DiscordConfigurationError, DiscordDeliveryError
 from zero_client_diagnostics import read_log_tail, filter_log_lines
@@ -959,8 +960,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             raise RuntimeError(
                 "Current capture dimensions do not match this rod's calibration. "
                 "Re-mark the regions and recapture templates.")
+        manual_monitor = WindowsManualInputMonitor(lambda _reason: None) if os.name == "nt" else None
         inputs = SafeInputController(
-            PynputBackend(), focus_check=roblox_is_foreground, max_hold_seconds=0.5)
+            PynputBackend(), focus_check=roblox_is_foreground, max_hold_seconds=0.5,
+            manual_input_monitor=manual_monitor)
         try:
             engine = FischAutomationEngine(
                 profile, calibration, detectors, self.template_store, inputs,
