@@ -142,6 +142,9 @@ class SafeInputController:
         with self._lock:
             if self._closing:
                 raise RuntimeError("input controller is closing and cannot be re-armed")
+            if self._held:
+                raise RuntimeError(
+                    "cannot re-arm while previously owned inputs remain unreleased")
             if not self.focus_check():
                 raise RuntimeError("Roblox must be the foreground window before arming")
             self._watchdog_tripped = False
