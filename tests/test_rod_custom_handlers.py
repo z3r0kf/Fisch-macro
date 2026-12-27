@@ -37,6 +37,27 @@ class CustomRodHandlerTests(unittest.TestCase):
         self.assertIn(first.actions[0].target_x, (0.37, 0.63))
         self.assertEqual(second.actions, ())
 
+    def test_migu_simultaneous_cuts_produce_one_non_conflicting_target(self):
+        handler = MiguSlashHandler(); handler.start()
+        cuts = [
+            {"id": "left", "x": 0.30, "warning": True, "confidence": 0.99},
+            {"id": "right", "x": 0.70, "warning": True, "confidence": 0.99},
+        ]
+        result = handler.update(None, signals(
+            1, control={"left": 0.40, "right": 0.60}, slashes=cuts))
+        self.assertEqual(len(result.actions), 1)
+        self.assertEqual(result.actions[0].kind, "align_control")
+        target = result.actions[0].target_x
+        self.assertTrue(all(abs(target - cut["x"]) >= 0.13 for cut in cuts))
+
+    def test_migu_rejects_ambiguous_active_cut_instead_of_moving(self):
+        handler = MiguSlashHandler(); handler.start()
+        result = handler.update(None, signals(
+            1, control={"left": 0.40, "right": 0.60},
+            slashes=[{"id": "bad", "x": 0.5, "warning": True, "confidence": 0.5}]))
+        self.assertFalse(result.safe)
+        self.assertEqual(result.actions, ())
+
     def test_requiem_requires_explicit_safe_window_and_deduplicates(self):
         handler = RequiemRhythmHandler(); handler.start()
         no_window = handler.update(None, signals(1, safe_input_window_id="w1", fish_inside_control=True, safe_input_window=False))
