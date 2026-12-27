@@ -218,12 +218,20 @@ class ReelController:
                        f"{self.unlock_progress_threshold:.0%} progress"),
                 reading.overlap_ratio,
             )
-        # Compare the current measured bar centre with the previous frame
-        # after a hold command. A repeated, confident movement in the opposite
-        # direction means this rod/UI/input mapping is not behaving as expected.
-        if (self._last_hold is True and self._hold_start_center is not None
+        decision = self.controller.decide(reading)
+
+        # Verify the observed response to whichever control state is currently
+        # being requested: holding should move the white bar right; releasing
+        # should let it drift left. If the control state changes, begin a new
+        # measurement window instead of judging the previous command.
+        if (self._last_hold is not None
+                and decision.hold == self._last_hold
+                and self._hold_start_center is not None
                 and reading.confidence >= self.controller.minimum_confidence):
-            expected_sign = self.controller.hold_direction
+            expected_sign = (
+                self.controller.hold_direction
+                if self._last_hold else -self.controller.hold_direction
+            )
             total_movement = reading.rectangle_center - self._hold_start_center
             at_expected_edge = (
                 (expected_sign > 0 and reading.rectangle_bottom >= 0.995)
@@ -245,12 +253,13 @@ class ReelController:
                 self.inputs.release_space()
                 self._last_hold = None
                 self._hold_start_center = None
+                self._hold_started_at = None
                 self._last_center = reading.rectangle_center
                 self.inputs.tick()
                 return ControlDecision(
                     None,
                     "reel input direction mismatch: observed bar movement contradicts "
-                    "the configured hold direction; inputs released and calibration required",
+                    "the expected hold/release direction; inputs released and calibration required",
                     reading.overlap_ratio,
                 )
             if (self._hold_started_at is not None
@@ -265,15 +274,11 @@ class ReelController:
                 self.inputs.tick()
                 return ControlDecision(
                     None,
-                    "reel input response not observed: the control bar did not move after "
-                    "a bounded hold; inputs released and automation stopped",
+                    "reel input response not observed: the control bar did not respond to "
+                    "the requested hold/release state; inputs released and automation stopped",
                     reading.overlap_ratio,
                 )
-        else:
-            self._opposite_motion_frames = 0
-            self._no_response_frames = 0
 
-        decision = self.controller.decide(reading)
         if decision.hold is None:
             self.inputs.release_left()
             self.inputs.release_space()
@@ -288,8 +293,8 @@ class ReelController:
             self.inputs.release_left()
             self.inputs.release_space()
         self._last_center = reading.rectangle_center
-        if decision.hold is True:
-            if self._last_hold is not True:
+        if decision.hold is not None:
+            if decision.hold != self._last_hold or self._hold_start_center is None:
                 self._hold_start_center = reading.rectangle_center
                 self._hold_started_at = self.clock()
                 self._no_response_frames = 0
