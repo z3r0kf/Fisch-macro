@@ -1540,6 +1540,44 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if hasattr(self, "status") and self.status is not None:
             self.status.configure(text=status_text)
 
+    def _configure_optional_workflow_bridge(self, profiles, read_semantics, actions):
+        """Bind calibrated workflow observations to the shared protected executor.
+
+        Feature-specific semantic readers and input callbacks are mandatory.
+        Until they are implemented and live-validated, the UI leaves the feature
+        toggles locked and this bridge remains unconfigured.
+        """
+        def capture_current_frame():
+            if not self.running or self.last_frame is None:
+                raise RuntimeError("live screen monitoring is not active")
+            return self.last_frame.copy()
+
+        def pre_action_check():
+            return bool(
+                self.running
+                and not self.automation_prefs.pause_all
+                and self.last_frame is not None
+                and roblox_is_foreground()
+            )
+
+        self.optional_workflow_bridge = OptionalWorkflowTransactionBridge(
+            self.optional_automation_adapters,
+            profiles,
+            capture_frame=capture_current_frame,
+            read_semantics=read_semantics,
+            actions=actions,
+            pre_action_check=pre_action_check,
+        )
+        return self.optional_workflow_bridge
+
+    def _run_optional_workflow_transaction(self, feature, *, confirmed=False):
+        bridge = self.optional_workflow_bridge
+        if bridge is None:
+            raise RuntimeError(
+                "Optional workflow is not configured with a validated semantic reader and action adapter.")
+        enabled = self.automation_prefs.is_active(feature)
+        return bridge.run(feature, enabled=enabled, confirmed=confirmed)
+
     def _toggle_live_validation_recorder(self):
         """Start or save a local record of the actual Windows/Fisch test session."""
         if self.live_validation_session is None:
