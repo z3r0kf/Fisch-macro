@@ -26,17 +26,30 @@ class CastChargeController:
                  minimum_confidence: float = 0.90,
                  perfect_cast_enabled: bool = True,
                  non_perfect_margin: float = 0.10):
-        if not 0.0 <= non_perfect_margin <= 0.5:
-            raise ValueError("non_perfect_margin must be between 0 and 0.5")
-        if not 0.25 <= timeout_seconds <= 10.0:
-            raise ValueError("cast timeout must be between 0.25 and 10 seconds")
-        if not 0.5 <= minimum_confidence <= 1.0:
-            raise ValueError("minimum_confidence must be between 0.5 and 1")
+        if (isinstance(non_perfect_margin, bool)
+                or not isinstance(non_perfect_margin, (int, float))
+                or not math.isfinite(non_perfect_margin)
+                or not 0.0 <= non_perfect_margin <= 0.5):
+            raise ValueError("non_perfect_margin must be finite and between 0 and 0.5")
+        if (isinstance(timeout_seconds, bool)
+                or not isinstance(timeout_seconds, (int, float))
+                or not math.isfinite(timeout_seconds)
+                or not 0.25 <= timeout_seconds <= 10.0):
+            raise ValueError("cast timeout must be finite and between 0.25 and 10 seconds")
+        if (isinstance(minimum_confidence, bool)
+                or not isinstance(minimum_confidence, (int, float))
+                or not math.isfinite(minimum_confidence)
+                or not 0.5 <= minimum_confidence <= 1.0):
+            raise ValueError("minimum_confidence must be finite and between 0.5 and 1")
+        if type(perfect_cast_enabled) is not bool:
+            raise ValueError("perfect_cast_enabled must be a boolean")
+        if not callable(clock):
+            raise TypeError("clock must be callable")
         self.inputs = inputs
         self.clock = clock
         self.timeout_seconds = timeout_seconds
         self.minimum_confidence = minimum_confidence
-        self.perfect_cast_enabled = bool(perfect_cast_enabled)
+        self.perfect_cast_enabled = perfect_cast_enabled
         self.non_perfect_margin = non_perfect_margin
         self.started_at: float | None = None
         self._last_indicator: float | None = None
@@ -204,10 +217,13 @@ class ShakePromptController:
                  minimum_confidence: float = 0.94,
                  screen_origin: tuple[int, int] = (0, 0),
                  disappearance_frames: int = 2):
-        if not 1 <= stable_frames <= 30:
-            raise ValueError("stable_frames must be between 1 and 30")
-        if not 0.5 <= minimum_confidence <= 1.0:
-            raise ValueError("minimum_confidence must be between 0.5 and 1")
+        if type(stable_frames) is not int or not 1 <= stable_frames <= 30:
+            raise ValueError("stable_frames must be an integer between 1 and 30")
+        if (isinstance(minimum_confidence, bool)
+                or not isinstance(minimum_confidence, (int, float))
+                or not math.isfinite(minimum_confidence)
+                or not 0.5 <= minimum_confidence <= 1.0):
+            raise ValueError("minimum_confidence must be finite and between 0.5 and 1")
         if type(disappearance_frames) is not int or not 1 <= disappearance_frames <= 30:
             raise ValueError("disappearance_frames must be an integer between 1 and 30")
         if (len(screen_origin) != 2
