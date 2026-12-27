@@ -47,7 +47,17 @@ class CalibrationWorkspaceService:
         if frame is None:
             raise RuntimeError("No live frame is available. Start screen monitoring first.")
         frame = frame.copy().convert("RGB")
-        profile, detectors = self.calibration_store.load(rod.name)
+        try:
+            profile, detectors = self.calibration_store.load(rod.name)
+        except FileNotFoundError:
+            profile = FischCalibration(
+                rod_name=rod.name,
+                shake_required=rod.requires_shake,
+                minigame_type=rod.minigame_type,
+                minigame_name=rod.minigame_name,
+            )
+            detectors = FischCalibrationBundle()
+            self.calibration_store.save(profile, detectors)
         return rod, frame, profile, detectors
 
     @staticmethod
