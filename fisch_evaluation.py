@@ -363,3 +363,78 @@ def evaluate_custom_rod_replay(
         min_positive_samples=min_positive_samples,
         min_negative_samples=min_negative_samples,
     )
+
+
+
+def evaluate_rod_mechanic_replay(
+    replay: CaptureReplay,
+    calibration,
+    *,
+    min_positive_samples: int = 20,
+    min_negative_samples: int = 20,
+) -> dict[str, DetectorEvaluation]:
+    """Evaluate additional calibrated rod mechanics on an isolated rod replay.
+
+    Mastery labels are ignored by base-profile evaluation so base and mastery
+    layouts can never silently contaminate one another's negative samples.
+    """
+    from rod_mechanic_detection import detect_rod_mechanic_signals
+
+    if not isinstance(replay, CaptureReplay):
+        raise TypeError("replay must be a CaptureReplay")
+    if replay.profile_name is None:
+        raise ValueError("rod mechanic replay must be filtered to the calibrated rod profile")
+    if replay.profile_name.casefold() != calibration.rod_name.casefold():
+        raise ValueError("capture replay profile does not match rod mechanic calibration")
+
+    rod = calibration.rod_name.casefold().replace("'", "")
+    definitions = {
+        "pinions aria": ("pinions_aria_notes", "pinions_aria_mastery",
+                         lambda s: bool(s.get("notes"))),
+        "pinion aria": ("pinions_aria_notes", "pinions_aria_mastery",
+                        lambda s: bool(s.get("notes"))),
+        "lullaby": ("lullaby_rhythm", "lullaby_mastery",
+                    lambda s: bool(s.get("sections")) and isinstance(s.get("pendulum"), dict)),
+        "stellarwave melody": ("stellarwave_zodiac", "stellarwave_mastery",
+                               lambda s: len(s.get("options", [])) == 12
+                               and isinstance(s.get("target_sign"), str)),
+        "splitbranch twig": ("splitbranch_choice", "splitbranch_mastery",
+                             lambda s: len(s.get("choices", [])) == 2
+                             and all(x.get("detected") for x in s["choices"])),
+        "halibut harpoon": ("halibut_harpoon", "halibut_mastery",
+                            lambda s: isinstance(s.get("control"), dict)
+                            and bool(s.get("harpoons"))),
+        "noiseform": ("noiseform_zones", "noiseform_mastery",
+                      lambda s: len(s.get("zones", [])) == 3
+                      and len(s.get("warnings", [])) == 3),
+        "noise form": ("noiseform_zones", "noiseform_mastery",
+                       lambda s: len(s.get("zones", [])) == 3
+                       and len(s.get("warnings", [])) == 3),
+    }
+    if rod not in definitions:
+        raise ValueError(f"no mechanic replay evaluator exists for {calibration.rod_name!r}")
+    label, mastery_label, predicate = definitions[rod]
+    frames = list(replay.frames())
+    sequence_by_path = {str(frame.image_path): index for index, frame in enumerate(frames)}
+    cache: dict[int, dict] = {}
+
+    def detect(frame: ReplayFrame) -> bool:
+        key = id(frame)
+        if key not in cache:
+            timestamp = datetime.fromisoformat(frame.captured_at.replace("Z", "+00:00"))
+            if timestamp.tzinfo is None:
+                raise ValueError("capture timestamp must include a timezone")
+            captured_at = timestamp.astimezone(timezone.utc).timestamp()
+            cache[key] = detect_rod_mechanic_signals(
+                frame.image, calibration,
+                sequence=sequence_by_path[str(frame.image_path)],
+                captured_at=captured_at, now=captured_at + 0.01,
+            )
+        return bool(predicate(cache[key]))
+
+    return evaluate_detector_suite(
+        replay, {label: detect},
+        ignored_labels=frozenset({"unknown_state", mastery_label}),
+        min_positive_samples=min_positive_samples,
+        min_negative_samples=min_negative_samples,
+    )
