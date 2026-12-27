@@ -204,17 +204,23 @@ class FischAutomationEngine:
         return self.machine.state
 
     def set_auto_shake_enabled(self, enabled: bool) -> None:
-        self.auto_shake_enabled = bool(enabled)
+        if not isinstance(enabled, bool):
+            raise TypeError("Auto Shake setting must be a boolean")
+        self.auto_shake_enabled = enabled
         if not self.auto_shake_enabled:
             self.shake_controller.reset()
 
     def set_auto_reel_enabled(self, enabled: bool) -> None:
-        self.auto_reel_enabled = bool(enabled)
+        if not isinstance(enabled, bool):
+            raise TypeError("Auto Reel setting must be a boolean")
+        self.auto_reel_enabled = enabled
         if not self.auto_reel_enabled and self.state == FishingState.REELING:
             self.reel_controller.pause()
 
     def set_perfect_cast_enabled(self, enabled: bool) -> None:
-        self.perfect_cast_enabled = bool(enabled)
+        if not isinstance(enabled, bool):
+            raise TypeError("Perfect Cast setting must be a boolean")
+        self.perfect_cast_enabled = enabled
         self.cast_controller.perfect_cast_enabled = self.perfect_cast_enabled
 
     @property
