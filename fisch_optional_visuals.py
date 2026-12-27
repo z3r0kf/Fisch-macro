@@ -47,10 +47,10 @@ class OptionalWorkflowObservation:
 
     @property
     def ready(self) -> bool:
-        return all(self.states[name].detected for name in ("panel", "eligible_item")
-                   if name in self.states) and (
-            "selected_target" not in self.states or self.states["selected_target"].detected
-        )
+        # Every pre-action checkpoint must be visible. A success/result template
+        # is deliberately excluded because it can only appear after the action.
+        prerequisites = (name for name in self.states if name not in {"success", "result"})
+        return all(self.states[name].detected for name in prerequisites)
 
     @property
     def success_verified(self) -> bool:
