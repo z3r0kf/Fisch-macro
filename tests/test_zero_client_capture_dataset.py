@@ -104,7 +104,7 @@ class CaptureDatasetTests(unittest.TestCase):
                 with self.assertRaises(OSError):
                     dataset.save_sample(Image.new("RGB", (10, 10)),
                         "cast_charge",
-                        {"left": 0, "top": 0, "width": 5, "height": 5})
+                        {"left": 0, "top": 0, "width": 10, "height": 10})
             self.assertEqual(dataset.count(), 0)
             self.assertEqual(list(Path(directory).rglob("*.tmp")), [])
             self.assertEqual(list(Path(directory).rglob("*.png")), [])
