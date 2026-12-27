@@ -337,12 +337,16 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             ("Auto Potions", "Manage potion use with explicit item allowlists and limits.", (
                 ("auto_potions", "Auto Potions", "Locked until inventory recognition, potion selection, duration checks and item-consumption safeguards are implemented and tested.", False),
             )),
-            ("Appraisal", "Fish and treasure appraisal are separate, cost-bearing workflows.", (
+            ("Fish Appraisal", "Fish rerolls are cost-bearing and must stop on verified goals or hard limits.", (
                 ("auto_appraiser", "Fish Appraisal", "Locked until target recognition and visible outcome verification are reliable. Every attempt must pass its own budget and confirmation checks.", False),
+            )),
+            ("Treasure Appraisal", "Treasure appraisal uses its own multiplier target and spending controls.", (
                 ("auto_treasure_appraiser", "Treasure Appraisal", "Locked until visible multiplier recognition and confirmed spend tracking are implemented and tested.", False),
             )),
-            ("Weather & Session", "Visible weather assistance, disconnect alerts and recovery.", (
+            ("Weather", "Visible weather recognition and weather-aware assistance.", (
                 ("weather_assist", "Weather Assistance", "Locked until weather recognition is stable across supported UI layouts.", False),
+            )),
+            ("Disconnect & Reconnect", "Detect connection loss and recover only with bounded, user-controlled retries.", (
                 ("disconnect_alerts", "Disconnect Alerts", "Locked until disconnect and reconnect screens are reliably distinguished from loading and ordinary UI.", False),
                 ("auto_reconnect", "Auto Reconnect", "Locked until bounded retries, backoff, foreground checks and manual cancellation are implemented and tested.", False),
             )),
@@ -370,10 +374,12 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                     ("PAUSE ALL · " + self.keybinds.pause_all, self._toggle_pause_from_hotkey),
                     ("ROD SETUP WIZARD", self._open_rod_setup_wizard),
                 )
+                self.fishing_action_buttons = {}
                 for action_index, (action_text, action_command) in enumerate(action_items):
-                    ttk.Button(actions, text=action_text, command=action_command).grid(
-                        row=action_index // 2, column=action_index % 2,
-                        sticky="ew", padx=4, pady=4)
+                    action_button = ttk.Button(actions, text=action_text, command=action_command)
+                    action_button.grid(row=action_index // 2, column=action_index % 2,
+                                       sticky="ew", padx=4, pady=4)
+                    self.fishing_action_buttons[action_index] = action_button
                 live_card = tk.Frame(page, bg="#211a2d", padx=15, pady=12)
                 live_card.pack(fill="x", pady=(0, 10))
                 tk.Label(live_card, text="LIVE FISHING SESSION", bg="#211a2d",
@@ -684,6 +690,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.rod_profile_selection_path.write_text(selected, encoding="utf-8")
             self._refresh_rod_profiles_summary()
             self._refresh_calibration_status()
+            self._refresh_dashboard_state()
 
     def _refresh_rod_profiles_summary(self):
         if not hasattr(self, "rod_profiles_summary"):
@@ -702,6 +709,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.active_rod_profile_var.set(self.active_rod_profile_name)
         self._refresh_rod_profiles_summary()
         self._refresh_calibration_status()
+        self._refresh_dashboard_state()
 
     def _open_rod_profiles_manager(self):
         if self.automation_engine is not None:
@@ -901,6 +909,16 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if hasattr(self, "emergency_footer"):
             self.emergency_footer.configure(text=updated.emergency_stop + "  EMERGENCY STOP")
         self._register_hotkey()
+        action_labels = (
+            "START / STOP AUTO FISHING · " + updated.start_stop,
+            "EMERGENCY STOP · " + updated.emergency_stop,
+            "PAUSE ALL · " + updated.pause_all,
+            "ROD SETUP WIZARD",
+        )
+        for index, label in enumerate(action_labels):
+            button = getattr(self, "fishing_action_buttons", {}).get(index)
+            if button is not None:
+                button.configure(text=label)
         messagebox.showinfo("Keybinds", "All six keybinds were saved. Conflicts were checked.")
 
     def _save_automation_preference(self, feature):
