@@ -505,8 +505,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
 
 
         self.drawer_open = False
-        self.drawer = tk.Frame(self.root, bg="#171321", highlightthickness=1,
-                               highlightbackground="#49336a", padx=18, pady=16)
+        self.drawer = tk.Frame(self.root, bg="#15111e", highlightthickness=1,
+                               highlightbackground="#65438c", padx=20, pady=18)
         self.drawer.place(x=2000, y=0, relheight=1, width=310)
         head = tk.Frame(self.drawer, bg="#171321")
         head.pack(fill="x", pady=(0, 15))
@@ -569,9 +569,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             control.pack(fill="x", pady=3)
 
         self.menu_button = tk.Button(self.root, text="☰", command=self._toggle_drawer,
-            bg="#282035", fg="#edf2f7", activebackground="#49336a",
+            bg="#2b1d40", fg="#f5f1fb", activebackground="#49336a",
             activeforeground="#ffffff", relief="flat", bd=0,
-            font=("Segoe UI", 12, "bold"), cursor="hand2")
+            font=("Segoe UI", 14, "bold"), cursor="hand2",
+            padx=12, pady=6)
         self.menu_button.place(relx=1.0, x=-14, y=12, anchor="ne")
         self.root.bind("<Escape>", lambda _event: self._hide_drawer())
         self.root.bind("<Configure>", self._keep_drawer_aligned, add="+")
