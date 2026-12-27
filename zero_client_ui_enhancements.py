@@ -1099,7 +1099,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         # Never display a success message merely because shutdown was requested.
         # A backend can fail after sending a physical press; retain an explicit,
         # persistent warning while the controller still owns an unreleased input.
-        held_inputs = getattr(inputs, "held_inputs", frozenset()) if inputs is not None else frozenset()
+        status_controller = (
+            inputs if inputs is not None
+            else getattr(self, "_unreleased_input_controller", None))
+        held_inputs = getattr(status_controller, "held_inputs", frozenset())
         # Retain the controller if release is uncertain so the window-close
         # path can retry instead of allowing the process to exit with an
         # owned input that the daemon watchdog can no longer release.
