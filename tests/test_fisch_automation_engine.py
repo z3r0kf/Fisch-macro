@@ -285,6 +285,26 @@ class AutomationEngineTests(unittest.TestCase):
         result = engine.process_frame(self.frame)
         self.assertEqual(result.state, FishingState.CHECK_READY)
 
+    def test_failure_result_is_not_counted_as_catch_and_blocks_recast_until_clear(self):
+        failed = td(True, (30, 20, 60, 40))
+        engine = self.make_engine([
+            with_signals(failure=failed),
+            with_signals(failure=failed),
+            empty_signals(), empty_signals(),
+        ])
+        engine.start()
+        engine.machine.state = FishingState.REELING
+        engine.state_started_at = self.clock()
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.REELING)
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.RECOVERY)
+        self.assertIn("failure UI", result.reason)
+        self.assertEqual(engine.metrics.catches_confirmed, 0)
+        # Recovery requires the failure result to disappear before another cast.
+        self.clock.advance(FishingTimeouts().recovery_delay)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.CHECK_READY)
+
     def test_full_progress_without_explicit_catch_never_recasts(self):
         minigame = td(True, (10, 10, 90, 70))
         full = ProgressDetection(.999, .99, "full progress")
@@ -456,8 +476,9 @@ class AutomationEngineTests(unittest.TestCase):
                 reel=NormalizedRegion(0, 0, 1, 1),
                 progress=NormalizedRegion(0, 0, 1, 1),
                 catch=NormalizedRegion(0, 0, 1, 1),
+                failure=NormalizedRegion(0, 0, 1, 1),
             ), capture_size=(100, 80))
-        for stage in ("cast", "bite", "reel", "progress", "catch"):
+        for stage in ("cast", "bite", "reel", "progress", "catch", "failure"):
             template = Image.new("RGB", (8, 8), "#e0e0e0")
             ImageDraw.Draw(template).rectangle((1, 1, 3, 6), fill="#252525")
             self.store.save("Test Rod", stage, template)
