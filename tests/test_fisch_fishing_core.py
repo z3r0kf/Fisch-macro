@@ -66,6 +66,38 @@ class FishingCoreTests(unittest.TestCase):
         self.assertFalse(choose_cast_release(BarReading(.5, .1, .3, .99)))
         self.assertFalse(choose_cast_release(BarReading(.2, .1, .3, .4)))
 
+    def test_detector_readings_reject_boolean_and_non_finite_values(self):
+        for value in (True, False, float("nan"), float("inf"), "0.5"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    BarReading(value, .1, .3, .99)
+                with self.assertRaises(ValueError):
+                    RectangleReading(.1, .3, .4, .6, value)
+
+    def test_rectangle_controller_rejects_boolean_or_non_finite_configuration(self):
+        for kwargs in (
+            {"hold_direction": True},
+            {"deadband": True},
+            {"deadband": float("nan")},
+            {"minimum_confidence": True},
+            {"minimum_overlap": float("inf")},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    RectangleController(**kwargs)
+
+    def test_cast_and_catch_thresholds_must_be_normalized_finite_numbers(self):
+        with self.assertRaises(ValueError):
+            choose_cast_release(BarReading(.2, .1, .3, .99), minimum_confidence=True)
+        for args in (
+            (True, .99),
+            (.9, float("nan")),
+            (.9, .99, True, .995),
+        ):
+            with self.subTest(args=args):
+                with self.assertRaises(ValueError):
+                    catch_progress_complete(*args)
+
     def test_rectangle_holds_toward_lower_screen_when_configured_down(self):
         controller = RectangleController(hold_direction=1)
         decision = controller.decide(RectangleReading(.2, .3, .6, .7, .99))
