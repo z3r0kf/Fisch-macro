@@ -63,6 +63,10 @@ def assess_calibration_quality(profile, detectors, templates) -> CalibrationQual
                      "reel_confidence", "progress_confidence", "catch_confidence",
                      "failure_confidence"):
             value = getattr(thresholds, name, 1.0)
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not __import__("math").isfinite(value) or not 0.0 <= value <= 1.0):
+                errors.append(f"{name} must be a finite confidence value between 0 and 1.")
+                continue
             if value < 0.90:
                 warnings.append(f"{name} is below the recommended 0.90 confidence floor.")
     return CalibrationQualityReport(not errors, tuple(errors), tuple(warnings))
