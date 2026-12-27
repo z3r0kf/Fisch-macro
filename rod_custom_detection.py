@@ -215,6 +215,27 @@ def detect_custom_rod_signals(frame: Image.Image, calibration: CustomRodVisualCa
                 "fish": {"id": f"fish-{round(fish.centroid_x)}",
                          "x": fish.centroid_x / crop.width,
                          "confidence": fish.confidence}}
+    if name in {"bellona's war axe", "bellona", "remembrance"}:
+        if calibration.secondary_color is None:
+            raise ValueError("dual-marker rod requires a separately calibrated control-bar colour")
+        _, bars = _components(frame, calibration, calibration.secondary_color)
+        if len(primary) > 2 or len(bars) > 1:
+            raise ValueError("dual-marker fish/control observations are ambiguous")
+        markers = [{
+            "id": f"marker-{index}-{round(item.centroid_x)}-{round(item.centroid_y)}",
+            "x": item.centroid_x / crop.width,
+            "confidence": item.confidence,
+        } for index, item in enumerate(primary)]
+        control = None
+        if bars:
+            bar = bars[0]
+            control = {"left": bar.left / crop.width, "right": bar.right / crop.width}
+        confidence = min(
+            [item.confidence for item in primary] + [item.confidence for item in bars],
+            default=1.0,
+        )
+        return {**_meta(sequence, captured_at, now, confidence),
+                "control": control, "markers": markers}
     if name == "oppressor":
         if calibration.secondary_color is None:
             raise ValueError("Oppressor requires a separately calibrated control-bar colour")
