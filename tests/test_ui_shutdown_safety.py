@@ -1,0 +1,77 @@
+import unittest
+
+from zero_client_ui_enhancements import ZeroClientEnhancements
+
+
+class FakeLabel:
+    def __init__(self):
+        self.options = {}
+    def configure(self, **kwargs):
+        self.options.update(kwargs)
+
+
+class FakeInputs:
+    def __init__(self, held=()):
+        self.held_inputs = frozenset(held)
+        self.close_called = False
+    def close(self):
+        self.close_called = True
+
+
+class FakeRuntime:
+    def __init__(self, error=None):
+        self.error = error
+        self.stop_called = False
+    def stop(self):
+        self.stop_called = True
+        if self.error:
+            raise RuntimeError(self.error)
+
+
+class ShutdownStatusTests(unittest.TestCase):
+    def make_app(self, inputs, runtime=None):
+        app = object.__new__(ZeroClientEnhancements)
+        app.automation_engine = None
+        app.automation_inputs = inputs
+        app.automation_runtime = runtime
+        app._last_engine_state = "REELING"
+        app.automation_status_label = FakeLabel()
+        app.status = FakeLabel()
+        app.logger = None
+        app.fishing_stats_summary = None
+        app.automation_vars = {}
+        return app
+
+    def test_unconfirmed_input_release_is_never_reported_as_success(self):
+        inputs = FakeInputs(held=("left",))
+        runtime = FakeRuntime("worker did not stop")
+        app = self.make_app(inputs, runtime)
+
+        app._stop_fisch_automation(persist=False)
+
+        for label in (app.automation_status_label, app.status):
+            self.assertIn("INPUT RELEASE UNCONFIRMED", label.options["text"])
+            self.assertIn("left", label.options["text"])
+            self.assertEqual(label.options["fg"], "#ff667d")
+        self.assertTrue(inputs.close_called)
+        self.assertTrue(runtime.stop_called)
+        self.assertIsNone(app.automation_inputs)
+        self.assertIsNone(app.automation_runtime)
+
+    def test_confirmed_release_reports_success_without_false_warning(self):
+        inputs = FakeInputs()
+        app = self.make_app(inputs)
+
+        app._stop_fisch_automation(persist=False)
+
+        self.assertEqual(
+            app.automation_status_label.options["text"],
+            "STOPPED · All owned game inputs released.",
+        )
+        self.assertEqual(app.status.options["text"], app.automation_status_label.options["text"])
+        self.assertEqual(app.automation_status_label.options["fg"], "#9ba8b8")
+        self.assertTrue(inputs.close_called)
+
+
+if __name__ == "__main__":
+    unittest.main()
