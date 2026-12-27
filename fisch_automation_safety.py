@@ -150,17 +150,23 @@ def authorize_planned_transaction(
     feature: str,
     plan_decision,
     *,
+    automation_enabled: bool,
     currency_cost: int | None,
     item_count: int | None,
     confirmed: bool = False,
 ) -> TransactionDecision:
-    """Join planner eligibility and transaction budgets at one fail-closed gate.
+    """Join feature preference, planner eligibility and budgets at one fail-closed gate.
 
     Optional automation adapters should call this immediately before each
     purchase or item-consuming action. A planner's READY result is necessary
     but never sufficient: feature enablement, explicit costs, per-action and
     session limits, and confirmation are checked again here.
     """
+    if type(automation_enabled) is not bool or not automation_enabled:
+        return TransactionDecision(
+            TransactionStatus.DISABLED,
+            "The automation preference is off or Pause All is active.",
+        )
     if getattr(plan_decision, "ready", False) is not True:
         reason = getattr(plan_decision, "reason", "Planner did not approve this action.")
         return TransactionDecision(
