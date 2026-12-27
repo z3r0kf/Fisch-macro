@@ -167,8 +167,10 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 ## Latest working slice (2026-12-27)
 - [x] Add a Windows low-level manual-input monitor that distinguishes physical keyboard/mouse activity from SendInput-injected events; F6–F11 control keys are excluded from takeover detection.
 - [x] Wire physical takeover to immediate input disarm/release and preserve a watchdog retry path if release fails.
+- [x] Prevent the desktop process from exiting while an owned input remains unreleased; retain the controller for repeated close/release attempts and show an actionable warning.
 - [x] Add event-filter and controller-level manual-takeover regression tests.
 - [x] Require a fresh stable bite signal after the shake stage instead of reusing the shake-stage temporal gate count.
 - [x] Ensure one failing cleanup operation cannot skip subsequent reel/input cleanup.
 - [x] Reject generic standard/unverified rod handler registration so unsupported custom rods cannot be enabled by a catch-all handler.
 - [ ] Run the new tests and Windows low-level hook implementation in a fresh green CI run; physical hook behaviour still needs real Windows validation.
+- [ ] Verify close-window retry behaviour on a real Windows desktop with a deliberately failing/recovering input backend.
