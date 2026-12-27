@@ -219,7 +219,8 @@ class ControlTests(unittest.TestCase):
         self.assertFalse(self.inputs.held_inputs)
 
     def test_reel_fails_closed_when_hold_produces_no_measurable_response(self):
-        reel = ReelController(self.inputs, control="left", hold_direction=1)
+        reel = ReelController(
+            self.inputs, control="left", hold_direction=1, clock=self.clock)
         reading = RectangleReading(.1, .3, .7, .8, .99)
         first = reel.update(reading, progress=ProgressDetection(.3, .99, "ok"))
         self.assertTrue(first.hold)
