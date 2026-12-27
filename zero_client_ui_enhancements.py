@@ -1758,15 +1758,40 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             if signals is None:
                 diagnostic_text = "DETECTORS · Waiting for the first analysed frame."
             else:
-                checks = (
-                    ("CAST", signals.cast.reading is not None, signals.cast.confidence, signals.cast.reason),
-                    ("BITE", signals.bite.detected, signals.bite.confidence, signals.bite.reason),
-                    ("REEL", signals.reel.reading is not None, signals.reel.confidence, signals.reel.reason),
-                    ("PROGRESS", signals.progress.progress is not None, signals.progress.confidence, signals.progress.reason),
-                    ("CATCH", signals.catch.detected, signals.catch.confidence, signals.catch.reason),
-                )
-                diagnostic_text = "DETECTOR FEEDBACK · " + update.state.value + "\n" + "\n".join(
-                    f"{name}: {'OK' if detected else 'WAIT'} · {confidence:.2f} · {reason}"
+                state = update.state.value
+                if state == "CAST_CHARGE":
+                    checks = (("CAST METER", signals.cast.reading is not None,
+                               signals.cast.confidence, signals.cast.reason),)
+                elif state == "CAST_VERIFY":
+                    checks = (("CAST METER", signals.cast.reading is not None,
+                               signals.cast.confidence, signals.cast.reason),
+                              ("CAST UI", signals.cast_ui.detected,
+                               signals.cast_ui.confidence, signals.cast_ui.reason))
+                elif state in {"SHAKING", "DETECTING_BITE"}:
+                    checks = (("BITE", signals.bite.detected,
+                               signals.bite.confidence, signals.bite.reason),)
+                    if state == "SHAKING" and snapshot.auto_shake_enabled:
+                        checks = (("SHAKE PROMPT", signals.shake.detected,
+                                   signals.shake.confidence, signals.shake.reason),) + checks
+                elif state == "WAITING_FOR_MINIGAME":
+                    checks = (("REEL MINIGAME", signals.minigame.detected,
+                               signals.minigame.confidence, signals.minigame.reason),)
+                elif state == "REELING":
+                    checks = (("REEL BAR", signals.reel.reading is not None,
+                               signals.reel.confidence, signals.reel.reason),
+                              ("PROGRESS", signals.progress.progress is not None,
+                               signals.progress.confidence, signals.progress.reason),
+                              ("CATCH RESULT", signals.catch.detected,
+                               signals.catch.confidence, signals.catch.reason),
+                              ("FAILURE RESULT", signals.failure.detected,
+                               signals.failure.confidence, signals.failure.reason))
+                else:
+                    checks = (("CATCH RESULT", signals.catch.detected,
+                               signals.catch.confidence, signals.catch.reason),
+                              ("FAILURE RESULT", signals.failure.detected,
+                               signals.failure.confidence, signals.failure.reason))
+                diagnostic_text = "DETECTOR FEEDBACK · " + state + "\n" + "\n".join(
+                    f"{name}: {'SEEN' if detected else 'NOT SEEN'} · {confidence:.2f} · {reason}"
                     for name, detected, confidence, reason in checks)
             diagnostics.configure(text=diagnostic_text)
         self._set_dashboard_fishing_status(live_text, "#50d890")
