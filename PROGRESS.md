@@ -379,3 +379,18 @@
 - The worker accepts injected capture/image dependencies for deterministic unit testing. Next: add worker lifecycle tests and continue extracting settings/statistics and input services from the hidden Tk host.
 
 - CI caught an existing happy-path test that assumed immediate recasting. The test now advances its fake clock through the default one-second post-catch pause, verifying the new pacing without weakening the UI-clear safety gate.
+
+
+## Tk-independent calibration and workspace migration — 2026-12-27
+- Added `zero_client_calibration_service.py`, a UI-framework-independent calibration service for per-rod region selection, visual-template capture, HSV colour sampling, clearing regions and calibration readiness snapshots.
+- Added service tests for first-use profile creation, normalized region persistence, exact template cropping, HSV persistence, out-of-bounds selection rejection and the active-fishing edit lock.
+- Added a browser calibration workspace in the pywebview UI. Users can drag selections over the live captured frame and save regions, templates or colour samples without opening Tk dialogs. Calibration edits send no game input.
+- Detector replay now returns structured read-only detector results to the web UI instead of opening a Tk message box.
+- Moved workspace state reads, settings changes, automation preference changes, rod profile CRUD/selection, log clearing/export, and update checks to direct bridge/service calls rather than Tk event-loop callbacks. Log export is now a browser download rather than a Tk Save As dialog.
+- Zero Client tests run **52187727024** on code commit `4039de733259478b186df8d0a3c7cca6973f8f3d`: **success**, 472 tests (one skipped).
+- Rod regression run **52187726873**: **success**.
+- Windows validation run **52187726857**: **success**. JavaScript syntax, Python compilation, core tests, Windows EXE build, installer build, install/uninstall smoke test and artifact upload all passed. Artifact `ZeroClient-Windows` is 81,636,257 bytes.
+- Dashboard browser run **52187726915** is still running at the time of this update. The previous browser run **52175911438** verified all requested box positions within the 2px tolerance; its only failures were the four absent PNG source files (each image returned natural size 0×0). The screenshot artifact was still uploaded.
+- The uploaded source pack does not contain the requested filenames/dimensions. It contains `zero-client-logo.png` (210×257), `zero-client-monkey.png` (193×165), `zero-client-fishing-scene.png` (260×211), and `zero-client-mountains.png` (281×37). Required files remain `logo.png` (225×250), `mascot.png` (192×177), `fishing-scene.png` (255×229), and `mountains.png` (280×52). No image was resized, redrawn, renamed or substituted.
+- The Tk host is **not removed**. Remaining dependencies are the fishing engine start/stop and focus-arm/poll lifecycle, global hotkey callbacks, and shutdown/cleanup. Those paths still call the hidden Tk root and update Tk-owned status widgets; removing the root now would be unsafe.
+- Actual Fisch detection and fishing remain **test in Roblox**. No automated CI result is being treated as live-game proof.

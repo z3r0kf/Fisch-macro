@@ -110,3 +110,13 @@ Full-width 54px, thin top line.
 - Do not force-push, delete branches or merge into main without the user's permission.
 - User's Discord invite was not supplied; prompt contained “[PASTE HERE]”. Keep invite configuration unset and report it as required before enabling the link.
 - Completion means PROGRESS.md is fully ticked except genuinely user-dependent items, Windows build passes, and user receives a download link plus a precise test list.
+
+
+## Latest explicit dashboard overrides — 2026-12-27
+The following user-provided placement requirements override earlier illustrative sizing and sidebar-brand wording above:
+- Canvas is exactly 1672×941; positions are left/top coordinates on `#scale-root`.
+- The separate ZERO CLIENT wordmark/text beneath the logo is removed. The supplied logo image is the complete brand artwork.
+- Required unmodified PNG files and intrinsic sizes: `assets/logo.png` 225×250 at (30,8); `assets/mascot.png` 192×177 at (1230,682); `assets/fishing-scene.png` 255×229 at (320,420); `assets/mountains.png` 280×52 at (3,832). Artwork stays behind text/buttons and must not be stretched or cropped.
+- Exact dashboard boxes: Sidebar (0,0,285,887); Footer (0,887,1672,54); stat cards (317,190,305,111), (650,190,305,111), (984,190,305,111), (1320,190,325,111); Auto Fishing (317,328,917,325); Detector Status (1256,328,388,325); Quick Actions (317,674,427,181); Recent Activity (764,674,440,181); Promo (1227,673,418,188); Start Fishing (576,460,255,71); Stop Fishing (576,552,255,61).
+- Replace text-symbol icons with the bundled filled Tabler icon set. Remove the MENU and FISCH WORKSPACE labels.
+- User's configured Discord invite is `https://discord.gg/wfUGV2Gy5J`.
