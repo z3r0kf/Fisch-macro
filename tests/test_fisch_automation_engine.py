@@ -273,6 +273,9 @@ class AutomationEngineTests(unittest.TestCase):
             with_signals(shake=shake), with_signals(shake=shake),
             # Three stable bite frames are required in each bite-detection stage.
             with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
+            # The shared bite gate confirms the prompt in SHAKING, then
+            # independently confirms it again in DETECTING_BITE.
+            with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
             with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
             with_signals(minigame=minigame), with_signals(minigame=minigame),
             with_signals(reel=reel, progress=ProgressDetection(.1, .99, "progress")),
