@@ -209,15 +209,18 @@ def capability_report(catalogue: RodCatalogue = DEFAULT_ROD_CATALOGUE,
             # than the custom handler registry.
             status = HandlerStatus(
                 True, None,
-                f"{spec.name} uses the integrated standard fishing engine.")
+                f"{spec.name} uses the integrated standard fishing engine; "
+                "experimental until repeated live-game validation is complete.")
+            capability_status = "experimental"
         else:
             status = registry.resolve(spec)
+            capability_status = "available" if status.supported else "research_only"
         report.append({
             "rod": spec.name,
             "handler": spec.handler.value,
             "passive": spec.passive.value,
             "available": status.supported,
-            "status": "available" if status.supported else "research_only",
+            "status": capability_status,
             "reason": status.reason,
         })
     return report
