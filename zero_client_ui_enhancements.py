@@ -75,6 +75,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.settings.emergency_hotkey = self.keybinds.emergency_stop
         self.settings_store.update(emergency_hotkey=self.keybinds.emergency_stop)
         self.automation_vars = {}
+        if engine is not None:
+            self.stats.stop_fishing()
         self.automation_engine = None
         self.automation_inputs = None
         self._unreleased_input_controller = None
@@ -1448,6 +1450,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
         self._last_engine_state = engine.state
         self._last_engine_catch_count = engine.metrics.catches_confirmed
+        self._last_engine_loss_count = engine.metrics.failures_confirmed
         if hasattr(self, "logger"):
             self.logger.info("Auto Fishing prepared for rod profile %s; waiting for Roblox foreground focus", profile.name)
         if self.automation_status_label is not None:
@@ -1475,6 +1478,12 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                         "No gameplay inputs were sent.")
             return
         try:
+            if getattr(self.automation_prefs, "auto_equip_rod", False):
+                import keyboard
+                hotbar_key = str(getattr(self.settings, "rod_hotbar_key", "1")).strip()
+                if not hotbar_key or len(hotbar_key) > 8:
+                    raise ValueError("Auto Equip Rod hotbar key is invalid.")
+                keyboard.press_and_release(hotbar_key)
             engine.start()
         except Exception as exc:
             if not roblox_is_foreground() and attempts < 20:
@@ -1488,6 +1497,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             runtime = FischAutomationRuntime(engine)
             runtime.start()
             self.automation_runtime = runtime
+            self.stats.start_fishing()
         except Exception as exc:
             self._fail_pending_fisch_start(engine, "Could not start the background fishing worker: " + str(exc))
             return
@@ -1517,6 +1527,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if engine is not None:
             self.last_fishing_metrics_summary = engine.metrics.summary()
             self._last_engine_catch_count = engine.metrics.catches_confirmed
+            self._last_engine_loss_count = engine.metrics.failures_confirmed
             if self.fishing_stats_summary is not None:
                 self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
         self.automation_engine = None

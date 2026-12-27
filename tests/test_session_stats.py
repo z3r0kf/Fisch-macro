@@ -74,6 +74,25 @@ class SessionStatsTests(unittest.TestCase):
                     "zero_client_core.STATS_FILE", root / "statistics.json"):
                 self.assertEqual(SessionStats().success_rate(), 0.0)
 
+    def test_fishing_time_is_persisted_and_interrupted_sessions_do_not_count_downtime(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stats_file = root / "statistics.json"
+            with patch("zero_client_core.APP_DIR", root), patch(
+                    "zero_client_core.STATS_FILE", stats_file):
+                stats = SessionStats()
+                stats.start_fishing()
+                self.assertGreaterEqual(stats.current_fishing_seconds(), 0)
+                stats.stop_fishing()
+                saved = json.loads(stats_file.read_text(encoding="utf-8"))
+                self.assertIsNone(saved["fishing_started_at"])
+                self.assertGreaterEqual(saved["fishing_seconds"], 0)
+                saved["fishing_started_at"] = "2026-12-01T00:00:00+00:00"
+                stats_file.write_text(json.dumps(saved), encoding="utf-8")
+                reopened = SessionStats()
+                self.assertIsNone(reopened.data["fishing_started_at"])
+                self.assertEqual(reopened.current_fishing_seconds(), saved["fishing_seconds"])
+
     def test_invalid_outcome_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

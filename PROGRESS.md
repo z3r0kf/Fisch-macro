@@ -77,7 +77,7 @@
 - [ ] Catches Today uses real catch events.
 - [ ] Catches Today resets at local midnight without losing lifetime total.
 - [ ] Yesterday comparison and trend use persisted real values.
-- [ ] Session Time counts only while fishing.
+- [x] Session Time counts only while fishing and pauses when the engine stops (persisted fishing_seconds).
 - [ ] Session timer pauses/stops correctly and persists total time.
 - [ ] Success Rate uses caught ÷ (caught + lost), with zero-denominator handled.
 - [ ] Lifetime catches persist.
@@ -177,7 +177,7 @@
 - [ ] Caught total is accurate.
 - [ ] Lost total is accurate.
 - [ ] Success rate is accurate.
-- [ ] Total fishing time is accurate.
+- [x] Total fishing time is persisted separately from passive monitor time.
 - [ ] Stats survive restart.
 - [ ] No fabricated values.
 
@@ -301,3 +301,12 @@
 ## Auto Equip Rod persistence regression — 2026-12-27
 - Extended the existing feature-preference regression suite to include `auto_equip_rod` in default-off and persisted round-trip assertions.
 - Awaiting the current branch CI run for the latest commit before treating this regression as verified.
+
+
+## Fishing-time accounting and safe Auto Equip ordering — 2026-12-27
+- Added a separate persisted fishing-time counter; passive screen-monitor time is no longer used as a substitute for fishing time.
+- Fishing time begins only after the engine and background runtime successfully start, stops when the engine is disarmed, and is not inflated by downtime after an unexpected process exit.
+- Added a regression test for persisted fishing-time state and interrupted-session recovery.
+- Fixed catch/loss delta baselines when a new engine instance is prepared, preventing a previous engine's loss count from suppressing early outcomes in the next session.
+- Moved Auto Equip Rod's ordinary OS keypress into the post-calibration, foreground-confirmed arm step. It no longer presses a hotbar key before calibration/start confirmation.
+- These changes are awaiting the newest CI run.

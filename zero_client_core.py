@@ -81,6 +81,9 @@ class SessionStats:
   self.data.setdefault("fish_losses",0)
   self.data.setdefault("daily_outcomes",{})
   self.data.setdefault("outcome_events",[])
+  self.data.setdefault("fishing_seconds", 0)
+  if self.data.get("fishing_started_at"):
+   self.data["fishing_started_at"] = None
   self.started=None; self.session_catches=0; self.session_losses=0
   self._lock=threading.RLock()
  def start(self):
@@ -127,6 +130,36 @@ class SessionStats:
    caught=int(self.data.get("fish_catches",0)); lost=int(self.data.get("fish_losses",0))
    total=caught+lost
    return (caught/total*100.0) if total else 0.0
+ def start_fishing(self):
+  with self._lock:
+   if self.data.get("fishing_started_at") is None:
+    self.data["fishing_started_at"] = datetime.now(timezone.utc).isoformat()
+    self._save_unlocked()
+ def stop_fishing(self):
+  with self._lock:
+   started = self.data.get("fishing_started_at")
+   if started:
+    try:
+     began = datetime.fromisoformat(started)
+     if began.tzinfo is None: began = began.replace(tzinfo=timezone.utc)
+     elapsed = max(0, int((datetime.now(timezone.utc)-began.astimezone(timezone.utc)).total_seconds()))
+     self.data["fishing_seconds"] = int(self.data.get("fishing_seconds", 0)) + elapsed
+    except (TypeError, ValueError):
+     pass
+    self.data["fishing_started_at"] = None
+   self._save_unlocked()
+ def current_fishing_seconds(self):
+  with self._lock:
+   total = int(self.data.get("fishing_seconds", 0))
+   started = self.data.get("fishing_started_at")
+   if started:
+    try:
+     began = datetime.fromisoformat(started)
+     if began.tzinfo is None: began = began.replace(tzinfo=timezone.utc)
+     total += max(0, int((datetime.now(timezone.utc)-began.astimezone(timezone.utc)).total_seconds()))
+    except (TypeError, ValueError):
+     pass
+   return total
  def stop(self):
   with self._lock:
    if self.started:

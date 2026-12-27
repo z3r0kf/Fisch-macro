@@ -76,6 +76,7 @@ class ZeroClientBridge:
                 "lifetimeCatches": catches,
                 "lifetimeLosses": losses,
                 "successRate": success_rate,
+                "sessionSeconds": stats.current_fishing_seconds() if stats is not None else None,
                 "recentOutcomes": list(reversed(data.get("outcome_events", [])[-3:])),
                 "autoReel": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_reel", False)),
                 "autoShake": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_shake", False)),
@@ -191,6 +192,7 @@ class ZeroClientBridge:
                 "lifetimeCatches": int(data.get("fish_catches", 0) or 0),
                 "lifetimeLosses": int(data.get("fish_losses", 0) or 0),
                 "monitorSeconds": int(data.get("monitor_seconds", 0) or 0),
+                "totalFishingSeconds": stats.current_fishing_seconds() if stats is not None else 0,
                 "sessions": int(data.get("sessions", 0) or 0),
                 "logs": log_text,
             }
