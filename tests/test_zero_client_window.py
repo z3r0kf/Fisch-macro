@@ -3,7 +3,7 @@ import ctypes
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from main import enable_windows_dpi_awareness
+from zero_client_dpi import enable_windows_dpi_awareness
 from zero_client_window import WindowTarget, _is_roblox_candidate, region_intersects_window
 
 
