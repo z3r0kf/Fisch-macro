@@ -1,0 +1,74 @@
+import unittest
+
+from rod_custom_handlers import (
+    MiguSlashHandler, OppressorParryHandler, RequiemRhythmHandler,
+    TranquilityLaneHandler,
+)
+
+
+def signals(sequence, **values):
+    return {"confidence": 0.99, "age_seconds": 0.05, "sequence": sequence, **values}
+
+
+class CustomRodHandlerTests(unittest.TestCase):
+    def test_tranquility_taps_only_note_inside_hit_window_once(self):
+        handler = TranquilityLaneHandler(); handler.start()
+        notes = [{"id": "n1", "lane": 2, "y": 0.51, "confidence": 0.99}]
+        first = handler.update(None, signals(1, hit_line_y=0.5, hit_window=0.02, notes=notes))
+        second = handler.update(None, signals(2, hit_line_y=0.5, hit_window=0.02, notes=notes))
+        self.assertEqual([(a.kind, a.key) for a in first.actions], [("key_tap", "k")])
+        self.assertEqual(second.actions, ())
+
+    def test_tranquility_rejects_stale_low_confidence_and_invalid_lane(self):
+        handler = TranquilityLaneHandler(); handler.start()
+        stale = handler.update(None, signals(1, age_seconds=0.5, hit_line_y=0.5, notes=[]))
+        self.assertFalse(stale.safe)
+        low = handler.update(None, signals(2, confidence=0.7, hit_line_y=0.5, notes=[]))
+        self.assertFalse(low.safe)
+        invalid = handler.update(None, signals(3, hit_line_y=0.5, notes=[{"id":"x","lane":4,"y":0.5,"confidence":1.0}]))
+        self.assertEqual(invalid.actions, ())
+
+    def test_migu_slash_chooses_safe_side_and_never_repeats(self):
+        handler = MiguSlashHandler(); handler.start()
+        state = signals(1, control={"left":0.4,"right":0.6}, slashes=[{"id":"s1","x":0.5,"warning":True,"confidence":0.99}])
+        first = handler.update(None, state)
+        second = handler.update(None, signals(2, control={"left":0.4,"right":0.6}, slashes=state["slashes"]))
+        self.assertEqual(len(first.actions), 1)
+        self.assertIn(first.actions[0].target_x, (0.27, 0.73))
+        self.assertEqual(second.actions, ())
+
+    def test_requiem_requires_explicit_safe_window_and_deduplicates(self):
+        handler = RequiemRhythmHandler(); handler.start()
+        no_window = handler.update(None, signals(1, safe_input_window_id="w1", fish_inside_control=True, safe_input_window=False))
+        yes_window = handler.update(None, signals(2, safe_input_window_id="w1", fish_inside_control=True, safe_input_window=True))
+        duplicate = handler.update(None, signals(3, safe_input_window_id="w1", fish_inside_control=True, safe_input_window=True))
+        self.assertEqual(no_window.actions, ())
+        self.assertEqual([(a.kind, a.key) for a in yes_window.actions], [("single_tap", "space")])
+        self.assertEqual(duplicate.actions, ())
+
+    def test_oppressor_parries_only_glowing_projectile_when_aligned(self):
+        handler = OppressorParryHandler(); handler.start()
+        aligned = handler.update(None, signals(1,
+            projectile={"id":"p1","landing_x":0.5,"glowing":True,"confidence":0.99},
+            control={"left":0.4,"right":0.6}))
+        self.assertEqual([(a.kind, a.key) for a in aligned.actions], [("special_tap", "right")])
+        handler.start()
+        not_glowing = handler.update(None, signals(1,
+            projectile={"id":"p2","landing_x":0.5,"glowing":False,"confidence":0.99},
+            control={"left":0.4,"right":0.6}))
+        self.assertEqual(not_glowing.actions, ())
+
+    def test_handlers_stop_and_reject_duplicate_or_out_of_order_frames(self):
+        handler = OppressorParryHandler(); handler.start()
+        sample = signals(2, projectile={"id":"p1","landing_x":0.5,"glowing":True,"confidence":0.99},
+                         control={"left":0.4,"right":0.6})
+        self.assertTrue(handler.update(None, sample).safe)
+        duplicate = handler.update(None, sample)
+        self.assertFalse(duplicate.safe)
+        handler.pause()
+        self.assertFalse(handler.update(None, signals(3, **{k:v for k,v in sample.items() if k not in {"confidence","age_seconds","sequence"}})).safe)
+        handler.stop()
+
+
+if __name__ == "__main__":
+    unittest.main()
