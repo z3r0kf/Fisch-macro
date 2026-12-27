@@ -51,8 +51,7 @@ class FischTemplateAnalyzer:
             except FileNotFoundError:
                 return FischSignal(stage, TemplateDetection(
                     False, None, 0.0, f"{stage} template has not been captured"))
-        threshold_name = "catch_confidence" if stage == "failure" else f"{stage}_confidence"
-        threshold = getattr(self.calibration.thresholds, threshold_name)
+        threshold = getattr(self.calibration.thresholds, f"{stage}_confidence")
         result = detect_visual_template(
             frame, region, template,
             minimum_confidence=threshold, stride=self.stride,
