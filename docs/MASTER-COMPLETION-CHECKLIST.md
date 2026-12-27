@@ -206,3 +206,15 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [ ] Complete the live standard-rod sequence and recovery matrix using a freshly calibrated profile.
 - [ ] Complete final audit of all feature pages, rod profiles/custom handlers, optional automation budgets, privacy, installer lifecycle and release documentation.
 - [ ] Do not promote standard Auto Fishing from experimental until the live Windows and Fisch gates above have reproducible evidence.
+
+
+## Engineering hardening update (2026-12-27)
+
+- [x] Add a multi-detector replay evaluation API keyed by each supported capture label. Each detector is evaluated against its own positive class and all other known states as negatives.
+- [x] Include per-detector positive/negative sample counts and an explicit `insufficient_samples` status; unknown-state captures are skipped and detector exceptions are reported separately.
+- [x] Add JSON-serializable suite reporting without inventing metrics when a class has no samples.
+- [x] Add a shared optional-automation authorization gate that requires a READY planner decision and then rechecks feature enablement, explicit known costs, action/session budgets and confirmation.
+- [x] Add regression tests for suite metrics, insufficient/unknown-only datasets, invalid detector labels, planner rejection, and transaction budget/confirmation enforcement.
+- [ ] Connect every optional game adapter to the shared authorization gate immediately before each consuming action; verify visible transaction results and persist conservative usage accounting.
+- [ ] Collect real positive and negative Fisch captures before publishing detector accuracy or changing thresholds. The new evaluator reports sample sufficiency but cannot manufacture a representative dataset.
+- [ ] Keep Windows desktop hooks, UI accessibility/layout, installer lifecycle and live-game behaviour as manual release gates; CI cannot prove these.
