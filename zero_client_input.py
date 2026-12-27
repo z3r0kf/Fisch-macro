@@ -408,7 +408,10 @@ class SafeInputController:
             self._held.add(name)
             self._last_heartbeat[name] = now
             try:
-                getattr(self.backend, "press_" + name)()
+                if name.startswith("key:"):
+                    self.backend.press_key(name[4:])
+                else:
+                    getattr(self.backend, "press_" + name)()
             except Exception:
                 self._armed = False
                 try:
