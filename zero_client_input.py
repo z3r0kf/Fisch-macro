@@ -228,6 +228,20 @@ class WindowsManualInputMonitor:
             ctypes.c_long, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
         user32 = ctypes.windll.user32
         kernel32 = ctypes.windll.kernel32
+        user32.SetWindowsHookExW.restype = ctypes.c_void_p
+        user32.SetWindowsHookExW.argtypes = [
+            ctypes.c_int, callback_type, ctypes.c_void_p, wintypes.DWORD]
+        user32.UnhookWindowsHookEx.argtypes = [ctypes.c_void_p]
+        user32.UnhookWindowsHookEx.restype = wintypes.BOOL
+        user32.CallNextHookEx.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
+        user32.CallNextHookEx.restype = ctypes.c_ssize_t
+        user32.GetMessageW.argtypes = [
+            ctypes.POINTER(MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT]
+        user32.GetMessageW.restype = ctypes.c_int
+        kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+        kernel32.GetModuleHandleW.restype = ctypes.c_void_p
+        kernel32.GetCurrentThreadId.restype = wintypes.DWORD
         self._thread_id = kernel32.GetCurrentThreadId()
         try:
             def keyboard_callback(code, message, data):
@@ -255,8 +269,11 @@ class WindowsManualInputMonitor:
                 self.WH_MOUSE_LL, self._mouse_proc, module, 0)
             if not self._keyboard_hook or not self._mouse_hook:
                 raise OSError("Windows refused to install low-level input hooks")
-            self._ready.set()
+            # Force creation of the thread message queue before start() can
+            # return and a concurrent close() can post WM_QUIT.
             msg = MSG()
+            user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)
+            self._ready.set()
             while not self._stop_requested.is_set():
                 result = user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
                 if result <= 0:
@@ -290,6 +307,8 @@ class SafeInputController:
         self.manual_input_monitor = manual_input_monitor
         self.manual_override_reason: str | None = None
         self._lock = threading.RLock()
+        if self.manual_input_monitor is not None:
+            self.manual_input_monitor.on_manual_input = self.manual_override
         self._armed = False
         self._closing = False
         self._watchdog_tripped = False
