@@ -203,8 +203,13 @@ class CustomRodVisualCalibrationStore:
             raise ValueError("invalid variant name")
         if type(mastery_unlocked) is not bool:
             raise ValueError("mastery_unlocked must be a boolean")
-        identity = json.dumps([rod_name.strip().casefold(), variant_name.strip().casefold(), mastery_unlocked], separators=(",", ":"))
-        slug = re.sub(r"[^a-z0-9]+", "-", rod_name.strip().casefold()).strip("-") or "rod"
+        normalized = rod_name.strip().casefold()
+        slug = re.sub(r"[^a-z0-9]+", "-", normalized).strip("-") or "rod"
+        if not variant_name.strip() and not mastery_unlocked:
+            # Preserve the original schema-v1 base profile path for upgrades.
+            suffix = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:10]
+            return self.root / f"{slug}-{suffix}.json"
+        identity = json.dumps([normalized, variant_name.strip().casefold(), mastery_unlocked], separators=(",", ":"))
         variant_slug = re.sub(r"[^a-z0-9]+", "-", variant_name.strip().casefold()).strip("-") or "base"
         suffix = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:10]
         return self.root / f"{slug}-{variant_slug}-{int(mastery_unlocked)}-{suffix}.json"
