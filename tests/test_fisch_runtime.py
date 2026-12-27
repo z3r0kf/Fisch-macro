@@ -124,6 +124,8 @@ class FischRuntimeTests(unittest.TestCase):
             self.assertIn("stale screen frame", snapshot.update.reason)
             self.assertEqual(engine.frames, ["in-flight"])
             self.assertTrue(engine.stop_called)
+            if runtime._thread is not None:
+                runtime._thread.join(timeout=1.0)
             self.assertFalse(runtime.running)
         finally:
             if not runtime._closed:
