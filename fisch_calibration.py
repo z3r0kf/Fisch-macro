@@ -178,7 +178,7 @@ def calibration_from_dict(data: Any) -> tuple[FischCalibration, FischCalibration
     if not isinstance(regions_raw, dict):
         raise ValueError("regions must be an object")
     regions = RegionSet(**{name: _region_from_dict(regions_raw.get(name))
-                           for name in ("cast", "shake", "bite", "reel", "progress", "catch", "rod_identity")})
+                           for name in ("cast", "shake", "bite", "reel", "progress", "catch", "failure", "rod_identity")})
     profile = FischCalibration(
         rod_name=data["rod_name"], shake_required=data.get("shake_required", True),
         minigame_type=data.get("minigame_type", "standard"),
