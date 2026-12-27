@@ -434,6 +434,7 @@ def main():
         easy_drag=False, background_color="#0D0619", text_select=False,
     )
     bridge.window = window
+    window.on_top = bool(getattr(backend.settings, "always_on_top", False))
     webview.start(debug=False, private_mode=True)
 
 

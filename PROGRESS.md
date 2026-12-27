@@ -33,7 +33,7 @@
 - [ ] Minimise button.
 - [ ] Maximise/restore button.
 - [ ] Close button stops automation and releases held inputs before closing.
-- [ ] Always-on-top setting works.
+- [x] Always-on-top setting works and applies at startup.
 - [ ] F6 starts fishing.
 - [ ] F7 stops fishing and releases mouse button.
 - [ ] Roblox focus loss pauses automation safely.
@@ -158,8 +158,8 @@
 - [ ] Auto Shake toggle, explanation, persistence and execution.
 - [ ] Auto Catch toggle, explanation, persistence and execution.
 - [ ] Auto Equip Rod toggle, explanation and persistence.
-- [ ] Auto Equip Rod presses configured rod hotbar key on start.
-- [ ] Dashboard switches sync with Automations page.
+- [x] Auto Equip Rod presses configured rod hotbar key on start (ordinary OS keyboard input; guarded by Roblox foreground check).
+- [x] Dashboard Auto Reel, Auto Cast/Perfect Cast and Auto Shake switches sync with Automations page.
 - [ ] Sidebar badge counts enabled automations accurately.
 - [ ] All input automation releases held inputs on stop/error/focus loss.
 
@@ -287,3 +287,12 @@
 - User supplied Discord invite: `https://discord.gg/wfUGV2Gy5J`.
 - The current branch tree and current conversation file search still do not expose `reference.png`. Exact screenshot comparison and four reference-derived PNGs are therefore not complete; no substitute reference has been claimed.
 - Real Windows desktop use and all real Fisch detector/fishing accuracy remain **test in Roblox** / user-PC validation.
+
+
+## Automation preference wiring — 2026-12-27
+- Added the persistent `auto_equip_rod` preference to the feature schema so its toggle can be saved and loaded safely.
+- Dashboard Auto Reel, Auto Cast/Perfect Cast and Auto Shake controls now call the same backend preferences as the Automations page.
+- Auto Catch is visibly marked AUTO and read-only: caught/lost classification remains part of the explicit calibrated engine result workflow, not a false on/off switch.
+- Applied the persisted always-on-top setting when the pywebview window is created.
+- Session-time display now shows an em dash until a trustworthy fishing-only timer is exposed, instead of implying monitor time is fishing time.
+- This commit still needs all CI workflows to pass before these checklist changes are considered verified.

@@ -26,19 +26,20 @@ $("test-detectors").addEventListener("click",runDetectorTest);
 async function runDetectorTest(){const r=await callApi("test_detectors");if(r?.ok)toast(typeof r.value==="string"?r.value:"Detector test started.");}
 $("rod-select-button").addEventListener("click",()=>setPage("rods"));
 $("discord-button").addEventListener("click",()=>callApi("open_discord"));
+["auto-reel","auto-cast","auto-shake"].forEach(id=>$(id).addEventListener("change",async()=>{const key=id==="auto-reel"?"auto_reel":id==="auto-shake"?"auto_shake":"perfect_cast";const r=await callApi("set_automation",key,$(id).checked);if(!r?.ok)$(id).checked=!$(id).checked;else if(workspace){workspace.automations[key]=$(id).checked;updateAutomationBadge();toast("Automation preference saved.");}}));
 function fmt(sec){sec=Math.max(0,Math.floor(sec));return [Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(v=>String(v).padStart(2,"0")).join(":");}
 function relativeTime(iso){const t=Date.parse(iso);if(!Number.isFinite(t))return "Recently";const m=Math.max(0,Math.floor((Date.now()-t)/60000));return m<1?"Just now":m<60?m+"m ago":m<1440?Math.floor(m/60)+"h ago":Math.floor(m/1440)+"d ago";}
 function applyState(payload){if(!payload?.ok||!payload.value)return;const s=payload.value;currentState=s;$("fish-count").textContent=String(s.catches??0);
  if(s.preview){$("preview-image").src=s.preview;$("preview-image").classList.add("visible");$("preview-placeholder").style.display="none";}else{$("preview-image").classList.remove("visible");$("preview-placeholder").style.display="block";}
- $("session-time").textContent=fmt(s.sessionSeconds||0);$("rank-level").textContent=`Level ${Math.floor((s.lifetimeCatches||0)/100)+1}`;$("success-rate").textContent=(Number(s.successRate||0)).toFixed(0)+"%";$("start-fishing").disabled=!!s.fishing;$("stop-fishing").disabled=!s.fishing;
+ $("session-time").textContent=s.sessionSeconds==null?"--:--:--":fmt(s.sessionSeconds);$("rank-level").textContent=`Level ${Math.floor((s.lifetimeCatches||0)/100)+1}`;$("success-rate").textContent=(Number(s.successRate||0)).toFixed(0)+"%";$("start-fishing").disabled=!!s.fishing;$("stop-fishing").disabled=!s.fishing;
  $("fishing-state").innerHTML=`<i></i> ${s.fishing?s.status:(s.monitoring?"Monitoring":"Idle")}`;$("detector-live").innerHTML=`<i class="dot ${s.monitoring?"green":"grey"}"></i> ${s.monitoring?"Capture Active":"Detectors Idle"}`;$("detector-summary").textContent="Check Setup";
  $("footer-status").textContent=s.fishing?"Auto Fishing is running":s.monitoring?"Screen capture is active":"Zero Client is ready!";$("performance-status").textContent=s.monitoring?"Screen capture active":"Waiting for capture";$("start-hint").textContent=s.fishing?"Fishing engine is active.":s.captureReady?"Capture is ready; rod calibration is still required.":"Start requires a visible capture and completed rod calibration.";
  const activity=$("activity-list"),events=s.recentOutcomes||[];activity.innerHTML=events.map(ev=>{const caught=ev.outcome==="caught";return '<div class="activity-row"><i class="dot '+(caught?'green':'red')+'"></i><span>'+(caught?'Fish caught':'Fish lost')+'</span><small>'+relativeTime(ev.timestamp)+'</small></div>';}).join("");$("activity-empty").style.display=events.length?"none":"block";
  const roblox=$("connection");if(s.robloxFound){roblox.innerHTML='<span class="dot green"></span><span>Connected</span><b>⌄</b>';}else{roblox.innerHTML='<span class="dot red"></span><span>Not Found</span><b>⌄</b>';}
  $("auto-reel").checked=!!s.autoReel;$("auto-shake").checked=!!s.autoShake;
- if(workspace){$("auto-cast").checked=!!s.autoCast;updateAutomationBadge();}
+ if(workspace){$("auto-cast").checked=!!s.autoCast;$("auto-catch").checked=true;updateAutomationBadge();}
 }
-async function refresh(){if(!window.pywebview?.api)return;const [state,data]=await Promise.all([callApi("get_state"),callApi("get_workspace_data")]);applyState(state);if(data?.ok){workspace=data.value;if(currentPage!=="dashboard")renderPage(currentPage);$("welcome-username").textContent=workspace.settings?.username||"Z3R0F";}}
+async function refresh(){if(!window.pywebview?.api)return;const [state,data]=await Promise.all([callApi("get_state"),callApi("get_workspace_data")]);applyState(state);if(data?.ok){workspace=data.value;if(currentPage!=="dashboard" && $("page-view").dataset.renderedPage!==currentPage)renderPage(currentPage);$("welcome-username").textContent=workspace.settings?.username||"Z3R0F";updateAutomationBadge();}}
 window.addEventListener("pywebviewready",()=>{refresh();setInterval(refresh,1500);});
 document.addEventListener("keydown",e=>{if(e.key==="F6"){e.preventDefault();callApi("start_fishing");}if(e.key==="F7"){e.preventDefault();callApi("stop_fishing");}});
 let dragOrigin=null;$("titlebar").addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;dragOrigin={x:e.screenX,y:e.screenY,wx:window.screenX,wy:window.screenY};$("titlebar").setPointerCapture?.(e.pointerId);});
@@ -93,7 +94,7 @@ function renderPage(page){
   card("Community",`<p class="muted-note">Join the Zero Client Discord for help and release updates.</p><button class="primary" id="support-discord">Join Discord</button>`)+
   card("Bug report",`<p class="muted-note">Copy the current application log so you can include it in a support report.</p><button class="secondary" id="copy-logs">Copy logs</button>`);
  }
- $("page-view").innerHTML=html;
+ $("page-view").innerHTML=html;$("page-view").dataset.renderedPage=page;
  wirePage(page);
 }
 function wirePage(page){
