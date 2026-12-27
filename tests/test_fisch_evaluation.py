@@ -200,9 +200,9 @@ class ReplayEvaluationTests(unittest.TestCase):
 
             with patch("rod_custom_detection.detect_custom_rod_signals", side_effect=fake_detector):
                 verdant = evaluate_custom_rod_replay(
-                    CaptureReplay(root, profile_name="Verdant Oath", profile_variant="", mastery_unlocked=False), SimpleNamespace(rod_name="Verdant Oath"))
+                    CaptureReplay(root, profile_name="Verdant Oath", profile_variant="", mastery_unlocked=False), SimpleNamespace(rod_name="Verdant Oath", variant_name="", mastery_unlocked=False))
                 dreambreaker = evaluate_custom_rod_replay(
-                    CaptureReplay(root, profile_name="Dreambreaker", profile_variant="", mastery_unlocked=False), SimpleNamespace(rod_name="Dreambreaker"))
+                    CaptureReplay(root, profile_name="Dreambreaker", profile_variant="", mastery_unlocked=False), SimpleNamespace(rod_name="Dreambreaker", variant_name="", mastery_unlocked=False))
 
             self.assertEqual(
                 (verdant["verdant_split_bar"].result.true_positive,
@@ -247,7 +247,7 @@ class ReplayEvaluationTests(unittest.TestCase):
                 ):
                     reports = evaluate_custom_rod_replay(
                         CaptureReplay(root, profile_name=rod, profile_variant="", mastery_unlocked=False),
-                        SimpleNamespace(rod_name=rod))
+                        SimpleNamespace(rod_name=rod, variant_name="", mastery_unlocked=False))
                     result = reports[label].result
                     self.assertEqual((result.true_positive, result.false_positive), (1, 0))
 
@@ -276,7 +276,7 @@ class ReplayEvaluationTests(unittest.TestCase):
                        side_effect=fake_detector):
                 report = evaluate_rod_mechanic_replay(
                     CaptureReplay(root, profile_name="Pinion's Aria", profile_variant="", mastery_unlocked=False),
-                    SimpleNamespace(rod_name="Pinion's Aria"),
+                    SimpleNamespace(rod_name="Pinion's Aria", variant_name="", mastery_unlocked=False),
                 )["pinions_aria_notes"]
             self.assertEqual((report.positive_samples, report.negative_samples), (1, 1))
             self.assertEqual(report.result.true_positive, 1)
@@ -288,7 +288,7 @@ class ReplayEvaluationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "must be filtered"):
                 evaluate_rod_mechanic_replay(
                     CaptureReplay(Path(temp)),
-                    SimpleNamespace(rod_name="Lullaby"),
+                    SimpleNamespace(rod_name="Lullaby", variant_name="", mastery_unlocked=False),
                 )
 
     def test_custom_rod_replay_rejects_mixed_variant_or_mastery_samples(self):
