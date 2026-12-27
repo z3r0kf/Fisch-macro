@@ -67,3 +67,15 @@ Do not mark the client release-ready until:
 - [ ] Logs contain no unhandled errors and Statistics match the observed catches.
 
 Keep the first live test low-stakes. If a detector is uncertain, stop and recalibrate instead of lowering its confidence threshold.
+
+
+## Six-part completion gate (updated 2026-12-27)
+
+1. **CI and build evidence:** verify all required workflows on the exact release commit and confirm the Windows artifact is present and unexpired. A prior green run is not evidence for a later code commit.
+2. **Windows input hooks and shutdown:** on a physical Windows desktop, test physical keyboard input, mouse buttons/wheel, SendInput filtering, F6-F11 controls, hook startup failure, focus loss, held-input release, worker shutdown and close/retry behaviour.
+3. **Calibration:** use the expanded local capture labels. Capture cast charge and cast UI, shake, bite, reel minigame, empty progress, filled progress, catch result, failure result and unknown/overlay states. Re-run calibration after any rod, resolution, scale or UI change.
+4. **Live standard fishing:** verify the full cast → optional shake → bite → minigame → reel → confirmed catch sequence, including the no-shake rod path. Do not count minigame disappearance as catch evidence.
+5. **Detector replay:** evaluate each detector against both positive and negative labelled samples. Record precision, recall, false-positive rate, false-negative rate and detector errors; do not tune thresholds from positive-only samples.
+6. **Final feature audit:** re-read the master checklist, verify rod-profile gating and custom-handler separation, audit optional automation spending protections, privacy and shutdown safety, then rerun all CI on the release commit.
+
+The capture dataset now accepts the complete standard-fishing label set: `cast_charge`, `cast_ui`, `shake_prompt`, `bite_indicator`, `reel_minigame`, `progress_empty`, `progress_filled`, `catch_result`, `failure_result` and `unknown_state`. Automated tests cover acceptance of each label. Live sample collection and detector accuracy measurement remain manual/data-dependent gates.
