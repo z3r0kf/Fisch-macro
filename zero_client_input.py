@@ -208,6 +208,13 @@ class SafeInputController:
             raise ValueError("click coordinates must be signed integer screen pixels from -32768 to 32767")
         with self._lock:
             self._check_ready()
+            if "left" in self._held:
+                raise RuntimeError("cannot issue a click while the left button is already held")
+            # A click backend can fail after the physical press but before it
+            # confirms release. Track ownership before calling it so the
+            # independent watchdog can retry release after any partial failure.
+            self._held.add("left")
+            self._last_heartbeat["left"] = self.clock()
             try:
                 self.backend.click_at(x, y)
             except Exception:
@@ -215,8 +222,12 @@ class SafeInputController:
                 try:
                     self.release_all()
                 except Exception:
+                    # Keep ownership recorded; the independent watchdog retries.
                     pass
                 raise
+            else:
+                self._held.discard("left")
+                self._last_heartbeat.pop("left", None)
 
     def tick(self) -> None:
         """Call from the control loop; releases a key if its bounded hold elapsed."""
