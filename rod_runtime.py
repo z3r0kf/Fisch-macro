@@ -100,6 +100,16 @@ class RodRuntime:
                                else "No custom rod is selected.")
         if calibration.rod_name.casefold() != self.spec.name.casefold():
             raise ValueError("custom visual calibration does not match the active rod")
+        handler = status.handler
+        if (self.spec.handler == HandlerKind.TRANQUILITY_LANES
+                and tuple(handler.lane_keys) != tuple(calibration.lane_keys)):
+            raise ValueError("Tranquility handler lane keys do not match saved visual calibration")
+        if (self.spec.handler == HandlerKind.REQUIEM_RHYTHM
+                and handler.input_key != calibration.rhythm_key.casefold()):
+            raise ValueError("Requiem handler key does not match saved visual calibration")
+        if (self.spec.handler == HandlerKind.OPPRESSOR_PARRY
+                and handler.special_key != calibration.special_key.casefold()):
+            raise ValueError("Oppressor handler key does not match saved visual calibration")
         signals = detect_custom_rod_signals(
             frame, calibration, sequence=sequence,
             captured_at=captured_at, now=now,
