@@ -256,26 +256,13 @@ class ZeroClientBridge:
         return {"ok": True, "value": result["value"].get("logs", "")}
 
     def export_logs(self):
-        def export():
-            from tkinter import filedialog
-            from zero_client_core import LOG_FILE
-            try:
-                content = LOG_FILE.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                content = ""
-            path = filedialog.asksaveasfilename(
-                parent=self.backend.root,
-                title="Export Zero Client logs",
-                defaultextension=".log",
-                filetypes=[("Log files", "*.log"), ("Text files", "*.txt"), ("All files", "*.*")],
-                initialfile="zero-client.log",
-            )
-            if not path:
-                return None
-            from pathlib import Path
-            Path(path).write_text(content, encoding="utf-8")
-            return path
-        return self._on_tk(export, timeout=60)
+        """Return log contents to the web UI; browser download owns the save flow."""
+        from zero_client_core import LOG_FILE
+        try:
+            content = LOG_FILE.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            content = ""
+        return {"ok": True, "value": content}
 
     def clear_logs(self):
         def clear():
