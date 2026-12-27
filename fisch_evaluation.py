@@ -248,6 +248,7 @@ def evaluate_calibrated_replay(
     detector_map = {label: make_detector(label) for label in selected}
     return evaluate_detector_suite(
         replay, detector_map,
+        ignored_labels=frozenset(ignored_labels),
         min_positive_samples=min_positive_samples,
         min_negative_samples=min_negative_samples,
     )
