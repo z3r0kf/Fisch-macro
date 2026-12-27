@@ -174,8 +174,9 @@ def detect_rod_mechanic_signals(
                  for i, item in enumerate(primary)]
         confidence = min((item["confidence"] for item in notes), default=1.0)
         return {**meta, "mechanic": "falling_notes", "notes": notes,
+                "visible_note_count": len(notes),
                 "hit_line_y": calibration.hit_line_y,
-                "resonance_candidate": len(notes) >= 7, "confidence": confidence}
+                "confidence": confidence}
 
     if name == "lullaby":
         if calibration.secondary_color is None:
@@ -219,8 +220,12 @@ def detect_rod_mechanic_signals(
         recognised = [item for item in options if item["sign"] is not None]
         if len(recognised) != 12:
             raise ValueError("Stellarwave requires all 12 option positions to be uniquely recognised")
+        matching_options = [
+            item["index"] for item in options if item["sign"] == target
+        ]
         return {**meta, "mechanic": "zodiac_sequence", "target_sign": target,
                 "expected_order": ZODIAC_ORDER, "options": options,
+                "matching_option_indices": matching_options,
                 "confidence": min([target_conf] + [item["confidence"] for item in options])}
 
     if name == "splitbranch twig":
