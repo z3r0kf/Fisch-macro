@@ -189,9 +189,11 @@ def detect_horizontal_progress(
     """
     crop = region.crop(frame)
     components = _components(crop, fill_color, min_area)
-    fill = _unambiguous_largest(components)
-    if fill is None:
-        return ProgressDetection(None, 0.0, "progress fill is missing/ambiguous")
+    if not components:
+        return ProgressDetection(None, 0.0, "progress fill is missing")
+    if len(components) > 1 and components[1].area >= components[0].area * 0.90:
+        return ProgressDetection(None, 0.0, "progress fill is ambiguous")
+    fill = components[0]
     confidence = fill.confidence
     if confidence < minimum_confidence:
         return ProgressDetection(None, confidence, "progress confidence is below threshold")
