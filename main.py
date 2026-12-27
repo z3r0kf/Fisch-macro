@@ -210,9 +210,11 @@ class ZeroClient(ZeroClientEnhancements):
         tk.Label(sidebar, text="WORKSPACE", bg="#100d19", fg="#827b91",
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=18, pady=(0, 8))
         nav = ttk.Style()
-        nav.configure("Nav.TButton", font=("Segoe UI", 8, "bold"),
-                      anchor="w", padding=(10, 4), background="#100d19",
-                      foreground=MUTED, borderwidth=0)
+        nav.configure("Nav.TButton", font=("Segoe UI Semibold", 9),
+                      anchor="w", padding=(14, 11), background="#100d19",
+                      foreground="#a99eb9", borderwidth=0, focusthickness=0)
+        nav.map("Nav.TButton", background=[("active", "#282035")],
+                foreground=[("active", "#ffffff")])
         nav.map("Nav.TButton", background=[("active", "#282035")],
                 foreground=[("active", TEXT)])
         self.pages = ttk.Notebook(content, style="Zero.TNotebook")
@@ -246,11 +248,40 @@ class ZeroClient(ZeroClientEnhancements):
         title_area = tk.Frame(top, bg=BG)
         title_area.pack(side="left")
         tk.Label(title_area, text="Dashboard", bg=BG, fg=TEXT,
-                 font=("Segoe UI", 21, "bold")).pack(anchor="w")
+                 font=("Segoe UI Semibold", 25, "bold")).pack(anchor="w")
         tk.Label(title_area, text="Your Fisch session at a glance",
                  bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(anchor="w", pady=(3, 0))
         tk.Label(top, text="BETA", bg=PANEL2, fg=PURPLE, padx=11, pady=6,
                  font=("Segoe UI", 8, "bold")).pack(side="right", pady=5)
+
+        # High-visibility session hero: a real product landing surface rather
+        # than making users hunt through settings to find the fishing workflow.
+        hero = tk.Frame(self.dashboard_page, bg="#1b1527", padx=22, pady=18,
+                        highlightthickness=1, highlightbackground="#39294f")
+        hero.pack(fill="x", pady=(0, 16))
+        hero_left = tk.Frame(hero, bg="#1b1527")
+        hero_left.pack(side="left", fill="both", expand=True)
+        tk.Label(hero_left, text="FISCH SESSION", bg="#1b1527", fg="#b58cff",
+                 font=("Segoe UI Semibold", 8, "bold")).pack(anchor="w")
+        tk.Label(hero_left, text="Ready when you are.", bg="#1b1527", fg="#f5f1fb",
+                 font=("Segoe UI Semibold", 19, "bold")).pack(anchor="w", pady=(5, 2))
+        tk.Label(hero_left,
+                 text="Monitor your game, calibrate your rod and run the experimental fishing workflow from one place.",
+                 bg="#1b1527", fg="#b9aec9", font=("Segoe UI", 9),
+                 wraplength=520, justify="left").pack(anchor="w")
+        hero_actions = tk.Frame(hero, bg="#1b1527")
+        hero_actions.pack(side="right", padx=(16, 0))
+        ttk.Button(hero_actions, text="OPEN AUTO FISHING",
+                   style="Accent.TButton",
+                   command=lambda: self.pages.select(
+                       self.automation_detail_pages["Auto Fishing"])).pack(fill="x", pady=(0, 7))
+        ttk.Button(hero_actions, text="START / STOP · F6",
+                   style="Quiet.TButton",
+                   command=self._toggle_automation_master).pack(fill="x")
+        self.dashboard_hero_status = tk.Label(
+            hero_left, text="●  IDLE · No game inputs are active.",
+            bg="#1b1527", fg="#a99eb9", font=("Segoe UI", 8, "bold"))
+        self.dashboard_hero_status.pack(anchor="w", pady=(12, 0))
 
         cards = tk.Frame(self.dashboard_page, bg=BG)
         cards.pack(fill="x", pady=(0, 14))
