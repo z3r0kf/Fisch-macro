@@ -22,6 +22,7 @@ from zero_client_capture import CaptureDataset, SAMPLE_LABELS
 from zero_client_window import (discover_roblox_window, region_intersects_window, window_binding_changed)
 from zero_client_dpi import enable_windows_dpi_awareness
 from zero_client_capture_health import CaptureHealthMonitor
+from zero_client_capture_service import ScreenCaptureWorker
 
 try:
     import keyboard
@@ -748,44 +749,25 @@ class ZeroClient(ZeroClientEnhancements):
             self._refresh_dashboard_state("MONITOR STARTING · waiting for first captured frame", "#f2c66d")
 
     def _capture_loop(self) -> None:
-        previous = None
-        last_window_check = 0.0
+        def check_window():
+            if sys.platform != "win32":
+                return None
+            current = discover_roblox_window()
+            expected = self.window_target
+            if current is None:
+                return "Roblox Player window disappeared or was minimized; capture stopped safely."
+            if window_binding_changed(expected, current):
+                return ("Roblox Player window moved, resized or changed display DPI; "
+                        "capture stopped so calibration can be checked again.")
+            if not region_intersects_window(self.region, current):
+                return "Roblox Player moved outside the selected capture region; capture stopped safely."
+            return None
+
         try:
-            with mss.mss() as capture:
-                while not self.stop_event.is_set():
-                    now = time.monotonic()
-                    if sys.platform == "win32" and now - last_window_check >= 1.0:
-                        current = discover_roblox_window()
-                        expected = self.window_target
-                        if current is None:
-                            raise RuntimeError("Roblox Player window disappeared or was minimized; capture stopped safely.")
-                        if window_binding_changed(expected, current):
-                            raise RuntimeError(
-                                "Roblox Player window moved, resized or changed display DPI; "
-                                "capture stopped so the screen calibration can be checked again.")
-                        if not region_intersects_window(self.region, current):
-                            raise RuntimeError("Roblox Player moved outside the selected capture region; capture stopped safely.")
-                        last_window_check = now
-                    raw = capture.grab(self.region)
-                    captured_at = time.monotonic()
-                    frame = Image.frombytes("RGB", raw.size, raw.rgb)
-                    small = frame.resize((160, 90)).convert("L")
-                    change = 0.0
-                    if previous is not None:
-                        diff = ImageChops.difference(small, previous)
-                        change = ImageStat.Stat(diff).mean[0]
-                    previous = small
-                    self.stats.add_frame()
-                    item = (frame, change, captured_at)
-                    try:
-                        self.frames.put_nowait(item)
-                    except queue.Full:
-                        try:
-                            self.frames.get_nowait()
-                        except queue.Empty:
-                            pass
-                        self.frames.put_nowait(item)
-                    self.stop_event.wait(0.12)
+            ScreenCaptureWorker(
+                region=self.region, stop_event=self.stop_event, frames=self.frames,
+                stats=self.stats, window_check=check_window,
+            ).run()
         except Exception as exc:
             if not self.closing:
                 self.root.after(0, lambda error=str(exc): self._capture_failed(error))
