@@ -32,6 +32,24 @@ class LiveValidationRecorderTests(unittest.TestCase):
         self.assertEqual(report["counts"]["focus_losses"], 1)
         self.assertFalse(report["live_test_passed"])
 
+    def test_engine_counter_reset_is_counted_as_a_new_fishing_worker_session(self):
+        session = LiveValidationSession.start(LiveValidationMetadata(rod_name="Standard Rod"))
+        def snapshot(count):
+            return (
+                SimpleNamespace(state=SimpleNamespace(value="REELING"), reason="running"),
+                SimpleNamespace(
+                    casts_started=count, casts_verified=count, bites_detected=count,
+                    minigames_started=count, catches_confirmed=count,
+                    recoveries=0, errors=0),
+            )
+        update, metrics = snapshot(3)
+        session.record_engine_snapshot(update, metrics)
+        update, metrics = snapshot(1)
+        session.record_engine_snapshot(update, metrics)
+        report = session.report()
+        self.assertEqual(report["counts"]["catches_confirmed"], 4)
+        self.assertTrue(any(e["type"] == "engine_counter_reset" for e in report["events"]))
+
     def test_detector_review_keeps_unknown_counts_unknown(self):
         session = LiveValidationSession.start(LiveValidationMetadata(rod_name="Lullaby"))
         session.record_detector_review(
