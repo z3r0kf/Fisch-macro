@@ -38,6 +38,9 @@ class FishingTimeouts:
     waiting_for_minigame: float = 20.0
     reeling: float = 180.0
     catch_confirmation: float = 10.0
+    # A full progress meter is not itself proof of a catch. Wait for the
+    # game's explicit result UI; if it never arrives, disarm rather than recast.
+    catch_result_timeout: float = 10.0
     recovery_delay: float = 1.0
     recovery_clear_timeout: float = 15.0
 
@@ -200,6 +203,8 @@ class FischAutomationEngine:
         self._cast_ui_seen = False
         self._catch_absent_frames = 0
         self._recovery_clear_frames = 0
+        self._minigame_absent_frames = 0
+        self._progress_complete_at: float | None = None
 
     @property
     def state(self) -> FishingState:
@@ -262,6 +267,8 @@ class FischAutomationEngine:
         self._cast_ui_seen = False
         self._catch_absent_frames = 0
         self._recovery_clear_frames = 0
+        self._minigame_absent_frames = 0
+        self._progress_complete_at = None
 
     def start(self) -> EngineUpdate:
         if self.state not in {FishingState.IDLE, FishingState.STOPPED}:
@@ -372,7 +379,9 @@ class FischAutomationEngine:
                 FishingState.SHAKING: ({"shake", "bite"} if self.auto_shake_enabled else {"bite"}),
                 FishingState.DETECTING_BITE: {"bite"},
                 FishingState.WAITING_FOR_MINIGAME: {"minigame"},
-                FishingState.REELING: ({"reel", "progress", "catch"} if self.auto_reel_enabled else {"catch"}),
+                FishingState.REELING: (
+                    {"reel", "progress", "progress_ui", "minigame", "catch"}
+                    if self.auto_reel_enabled else {"catch"}),
                 FishingState.CATCH_CONFIRMATION: {"catch", "minigame", "cast_ui"},
                 FishingState.RECOVERY: {"cast_ui", "minigame", "catch"},
             }.get(self.state, set())
@@ -455,17 +464,59 @@ class FischAutomationEngine:
                     self._transition(FishingState.REELING, "reel minigame detected")
             elif self.state == FishingState.REELING:
                 if self.catch_gate.update(signals.catch):
+                    # Only the explicit, calibrated catch-result template can
+                    # confirm success. A full progress bar or vanished minigame
+                    # is never counted as a catch.
                     self.reel_controller.stop()
                     self.catch_gate.reset()
                     self._catch_absent_frames = 0
-                    self._transition(FishingState.CATCH_CONFIRMATION, "catch result detected")
+                    self._progress_complete_at = None
+                    self._transition(FishingState.CATCH_CONFIRMATION, "explicit catch result detected")
                 elif not self.auto_reel_enabled:
                     self.reel_controller.pause()
-                elif signals.reel.reading is None:
-                    self.reel_controller.pause()
                 else:
-                    self.reel_controller.update(
-                        signals.reel.reading, progress=signals.progress)
+                    if signals.minigame.detected:
+                        self._minigame_absent_frames = 0
+                    else:
+                        self._minigame_absent_frames += 1
+
+                    progress = signals.progress
+                    progress_valid = (
+                        progress.progress is not None
+                        and progress.confidence >= self.calibration.thresholds.progress_confidence
+                    )
+                    if progress_valid and progress.progress <= 0.005:
+                        self._recover(
+                            "reel progress reached zero; treating this as a line snap and waiting "
+                            "for all minigame/result UI to clear before retrying")
+                    elif progress_valid and progress.progress >= 0.995:
+                        self.reel_controller.pause()
+                        if self._progress_complete_at is None:
+                            self._progress_complete_at = self.clock()
+                        elif self.clock() - self._progress_complete_at > self.timeouts.catch_result_timeout:
+                            self._enter_error(
+                                "progress reached full but no explicit catch result appeared; "
+                                "stopped without recasting")
+                    else:
+                        if self._progress_complete_at is not None:
+                            # A confirmed progress rollback means the fish was
+                            # not landed; resume normal feedback control.
+                            self._progress_complete_at = None
+                        if self._minigame_absent_frames >= max(
+                                3, self.calibration.thresholds.stable_frames):
+                            if progress_valid and progress.progress <= 0.05:
+                                self._recover(
+                                    "reel minigame disappeared at near-zero progress; "
+                                    "recovering from a likely interrupted reel/line snap")
+                            else:
+                                self._enter_error(
+                                    "reel minigame disappeared without a confirmed catch or "
+                                    "reliable line-snap evidence; disarmed to prevent unsafe recast")
+                        elif signals.reel.reading is None:
+                            self.reel_controller.pause()
+                        else:
+                            self.reel_controller.update(
+                                signals.reel.reading, progress=signals.progress)
             elif self.state == FishingState.CATCH_CONFIRMATION:
                 if (signals.catch.detected or signals.minigame.detected
                         or signals.cast_ui.detected):
