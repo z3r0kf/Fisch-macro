@@ -210,6 +210,14 @@ class ReplayEvaluationTests(unittest.TestCase):
                 (dreambreaker["dreambreaker_reversal"].result.true_positive,
                  dreambreaker["dreambreaker_reversal"].result.false_positive), (1, 0))
 
+    def test_custom_rod_replay_requires_profile_isolation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(ValueError, "must be filtered"):
+                evaluate_custom_rod_replay(
+                    CaptureReplay(Path(temp)),
+                    SimpleNamespace(rod_name="Verdant Oath"),
+                )
+
     def test_calibrated_replay_rejects_unknown_requested_detector(self):
         with self.assertRaises(ValueError):
             evaluate_calibrated_replay(
