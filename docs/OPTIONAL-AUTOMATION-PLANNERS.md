@@ -14,3 +14,12 @@ The UI/game adapter still needs to supply verified visible readings and call `au
 
 
 The combined authorization call also requires the caller to pass the current `AutomationPreferences.is_active(feature)` result as `automation_enabled`. This keeps the user's main feature toggle and Pause All authoritative in addition to the separate spending-protection switch. The game adapter must still perform the authorization immediately before the visible transaction and persist only visibly confirmed usage.
+
+
+## Visible transaction execution bridge
+
+`fisch_transaction_adapter.VisibleTransactionExecutor` is the shared execution boundary for future feature-specific adapters. It serializes actions, reads a fresh observation, evaluates the planner, calls the shared authorization gate with the current feature-enabled state (including Pause All), checks the configured costs and explicit confirmation, performs a final foreground/window safety check, and invokes the visible action callback. It records usage only if the post-action screen check returns an exact positive boolean. Unknown results and exceptions are never automatically retried.
+
+Automated tests cover disabled/paused state, unknown costs, missing confirmation, failed foreground checks, unverified results, interrupted actions, and session-budget exhaustion.
+
+This is an execution primitive, not a finished Aquarium/Totem/Potion/Appraiser game adapter. Each feature still needs its own screen recognizer, state revalidation, action mapping, visible success/failure templates, and live Fisch tests. Keep those UI toggles unavailable until the entire feature-specific path is implemented.
