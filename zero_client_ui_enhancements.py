@@ -782,7 +782,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             active = "  <- ACTIVE" if profile.name == self.active_rod_profile_name else ""
             shake = "Shake required" if profile.shake_required else "Skips shake"
             game = profile.minigame_name if profile.minigame_type == "custom" else "Standard minigame"
-            lines.append(f"- {profile.name}{active}\n  {shake} · {game}")
+            variant = f" · Variant: {profile.variant_name}" if profile.variant_name else ""
+            mastery = " · Mastery unlocked" if profile.mastery_unlocked else ""
+            lines.append(f"- {profile.name}{active}\n  {shake} · {game}{variant}{mastery}")
         self.rod_profiles_summary.configure(text="\n\n".join(lines))
 
     def _refresh_rod_profile_controls(self):
@@ -812,7 +814,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         window.configure(bg="#0b0a12")
         tk.Label(window, text="ROD PROFILES", bg="#0b0a12", fg="#edf2f7",
                  font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=18, pady=(16, 3))
-        tk.Label(window, text="Standard rods: cast → shake → detect bite → wait for minigame → confirm catch. Rods that skip shaking: cast → detect bite → minigame → catch.",
+        tk.Label(window, text="Standard rods: cast → shake → detect bite → wait for minigame → confirm catch. Rods that skip shaking: cast → detect bite → minigame → catch. Keep separate profiles for each variant/form and mastery state when their visible mechanics differ.",
                  bg="#0b0a12", fg="#9ba8b8", wraplength=455, justify="left",
                  font=("Segoe UI", 8)).pack(anchor="w", padx=18, pady=(0, 12))
         body = tk.Frame(window, bg="#0b0a12")
@@ -832,6 +834,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         game_var = tk.StringVar(value="Standard")
         custom_name_var = tk.StringVar()
         lure_speed_var = tk.StringVar()
+        variant_var = tk.StringVar()
+        mastery_var = tk.StringVar(value="Not unlocked")
 
         def field(label, widget):
             tk.Label(right, text=label, bg="#0b0a12", fg="#edf2f7",
@@ -849,6 +853,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         field("MINIGAME TYPE", ttk.Combobox(right, textvariable=game_var,
               values=("Standard", "Custom"), state="readonly"))
         field("CUSTOM MINIGAME NAME", ttk.Entry(right, textvariable=custom_name_var))
+        field("ROD VARIANT / FORM", ttk.Entry(right, textvariable=variant_var))
+        field("MASTERY STATUS", ttk.Combobox(right, textvariable=mastery_var,
+              values=("Not unlocked", "Unlocked"), state="readonly"))
         tk.Label(right, text="Custom minigames get their own named profile and can be calibrated independently.",
                  bg="#0b0a12", fg="#9ba8b8", wraplength=235, justify="left",
                  font=("Segoe UI", 8)).pack(anchor="w", pady=(8, 0))
@@ -861,6 +868,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             game_var.set("Custom" if profile.minigame_type == "custom" else "Standard")
             custom_name_var.set(profile.minigame_name)
             lure_speed_var.set("" if profile.lure_speed_percent is None else str(profile.lure_speed_percent))
+            variant_var.set(profile.variant_name)
+            mastery_var.set("Unlocked" if profile.mastery_unlocked else "Not unlocked")
 
         def refresh_list(select_name=None):
             listing.delete(0, "end")
@@ -889,6 +898,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             game_var.set("Standard")
             custom_name_var.set("")
             lure_speed_var.set("")
+            variant_var.set("")
+            mastery_var.set("Not unlocked")
 
         def save_profile():
             try:
@@ -903,6 +914,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                     minigame_type="custom" if game_var.get() == "Custom" else "standard",
                     minigame_name=custom_name_var.get().strip(),
                     lure_speed_percent=lure_speed,
+                    variant_name=variant_var.get().strip(),
+                    mastery_unlocked=mastery_var.get() == "Unlocked",
                 )
                 profiles = list(self.rod_profiles)
                 match = next((i for i, item in enumerate(profiles)
