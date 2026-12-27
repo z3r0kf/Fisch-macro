@@ -224,7 +224,7 @@ class WindowsManualInputMonitor:
             ]
 
         callback_type = getattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE)(
-            ctypes.c_long, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+            ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
         user32 = ctypes.windll.user32
         kernel32 = ctypes.windll.kernel32
         user32.SetWindowsHookExW.restype = ctypes.c_void_p
