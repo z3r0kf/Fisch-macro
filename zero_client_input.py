@@ -127,7 +127,8 @@ class SafeInputController:
 
     @property
     def armed(self) -> bool:
-        return self._armed
+        with self._lock:
+            return self._armed
 
     @property
     def watchdog_tripped(self) -> bool:
@@ -136,7 +137,9 @@ class SafeInputController:
 
     @property
     def held_inputs(self) -> frozenset[str]:
-        return frozenset(self._held)
+        # The watchdog mutates ownership concurrently with the UI/control loop.
+        with self._lock:
+            return frozenset(self._held)
 
     def arm(self) -> None:
         with self._lock:
