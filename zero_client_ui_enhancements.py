@@ -55,6 +55,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.automation_vars = {}
         self.automation_engine = None
         self.automation_inputs = None
+        self._unreleased_input_controller = None
         self.automation_runtime = None
         self.automation_status_label = None
         self._aquarium_reminder_after_id = None
@@ -1099,6 +1100,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         # A backend can fail after sending a physical press; retain an explicit,
         # persistent warning while the controller still owns an unreleased input.
         held_inputs = getattr(inputs, "held_inputs", frozenset()) if inputs is not None else frozenset()
+        # Retain the controller if release is uncertain so the window-close
+        # path can retry instead of allowing the process to exit with an
+        # owned input that the daemon watchdog can no longer release.
+        self._unreleased_input_controller = inputs if held_inputs else None
         if held_inputs:
             input_names = ", ".join(sorted(str(name) for name in held_inputs))
             status_text = (
