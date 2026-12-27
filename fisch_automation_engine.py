@@ -198,8 +198,6 @@ class FischAutomationEngine:
         self.catch_gate = TemplateStabilityGate(
             thresholds.stable_frames, thresholds.catch_confidence)
         self.failure_gate = TemplateStabilityGate(
-            thresholds.stable_frames, thresholds.catch_confidence)
-        self.failure_gate = TemplateStabilityGate(
             thresholds.stable_frames, thresholds.failure_confidence)
         self.state_started_at = clock()
         self.state_history: deque[FishingStateEvent] = deque(maxlen=500)
