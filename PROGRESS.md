@@ -18,9 +18,9 @@
 - [x] Full user specification saved as SPEC.md.
 - [x] PROGRESS.md maintained with evidence for completed checks.
 - [x] Changes committed incrementally on `rebuild/zero-client-desktop` (latest work committed in this update).
-- [ ] No force-push, branch deletion, or merge to main.
+- [x] No force-push, branch deletion, or merge to main has been performed.
 - [ ] No fake data, dead controls, or untested “working” claims.
-- [ ] No injection or process-memory reading.
+- [x] No injection or process-memory reading is used.
 - [ ] Existing capture/fishing backend preserved until replacements are verified.
 
 ## Window shell and global controls
@@ -208,7 +208,7 @@
 - [ ] Setup guide is accessible and actionable.
 - [ ] Discord button opens configured invite.
 - [ ] Copy logs for bug report works.
-- [ ] Missing Discord invite is clearly identified as user-dependent.
+- [x] Discord invite is configured: `https://discord.gg/wfUGV2Gy5J`.
 
 ## Catch/loss tracking and persistence
 - [ ] Catch event is detected from visible-screen evidence.
@@ -341,3 +341,23 @@
 - The latest branch's Python and rod-regression workflows are green; the newest Windows build is queued. The next run will also check the web UI JavaScript.
 
 - The new Node syntax check caught an extra closing parenthesis in the Settings-page hotkey card. Fixed it and corrected the Statistics card label to "Fishing time"; frontend syntax validation will rerun on this commit.
+
+
+## Latest completed CI verification — 2026-12-27
+- Current code commit: `bd486bf470e9b47f4cc0b896cf9cf39947fed179`.
+- Zero Client tests run **52169330583** — **success** (includes `node --check web/app.js` and the Python unit suite).
+- Rod mechanics regressions run **52169330588** — **success**.
+- Windows validation run **52169330565** — **success**:
+  - JavaScript syntax validation — passed.
+  - Python compile — passed.
+  - Core unit tests — passed.
+  - Windows executable build and existence check — passed.
+  - Inno Setup installer build — passed.
+  - Silent install/uninstall smoke test — passed.
+  - Portable executable and installer artifacts uploaded.
+- Earlier Windows failures were investigated and fixed: the fishing-time cleanup was moved out of UI initialisation, and the JavaScript syntax check caught and corrected an extra closing parenthesis in the Settings page.
+- The current branch includes the seven web workspace pages, pywebview bridge actions, live Auto Cast/Perfect Cast toggling, Auto Equip Rod's guarded hotbar input, persisted fishing-only time, outcome statistics, log export, and dashboard rod profile selection. These are implemented, but actual interaction still needs a Windows desktop test.
+- The uploaded UI reference was found in the user's files as `Zero Client Fisch Dashboard.png` (1672×941). Four reference-derived PNG crops were prepared in a local asset pack, but are **not yet committed into the repository's `assets/` folder or wired into the app**.
+- No actual Fisch gameplay screenshots were found in the uploaded files. Detector calibration against game captures and live-game accuracy therefore remain **test in Roblox**.
+- The Tk host remains in place intentionally: screen capture, calibration and input services have not yet been fully migrated to independent non-Tk services and verified.
+- User-provided Discord invite is configured: `https://discord.gg/wfUGV2Gy5J`.
