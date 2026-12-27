@@ -155,7 +155,7 @@ class RodProfileTests(unittest.TestCase):
         for kwargs in (
             {"variant_name": 42},
             {"variant_name": "x" * 65},
-            {"variant_name": "Night\\nForm"},
+            {"variant_name": "Night" + chr(10) + "Form"},
             {"mastery_unlocked": "yes"},
         ):
             with self.subTest(kwargs=kwargs):
