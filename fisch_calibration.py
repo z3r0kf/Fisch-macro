@@ -46,6 +46,7 @@ class DetectorThresholds:
     reel_confidence: float = 0.95
     progress_confidence: float = 0.99
     catch_confidence: float = 0.99
+    failure_confidence: float = 0.99
     stable_frames: int = 3
 
     def __post_init__(self) -> None:
