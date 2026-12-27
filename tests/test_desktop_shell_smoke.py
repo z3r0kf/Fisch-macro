@@ -1,3 +1,4 @@
+import gc
 import sys
 import tkinter as tk
 from tkinter import ttk
@@ -95,8 +96,13 @@ class DesktopShellSmokeTests(unittest.TestCase):
         finally:
             if app is not None:
                 app.close()
+                app = None
             elif root.winfo_exists():
                 root.destroy()
+            # Tk variables/widgets must be finalized on the thread that owns
+            # the Tcl interpreter. Collect the destroyed shell here, before
+            # any unrelated worker-thread teardown can trigger cyclic GC.
+            gc.collect()
 
 
 if __name__ == "__main__":
