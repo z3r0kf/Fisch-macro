@@ -13,7 +13,7 @@ from zero_client_dpi import enable_windows_dpi_awareness
 from zero_client_window import discover_roblox_window
 
 ROOT = Path(__file__).resolve().parent
-DISCORD_URL = ""  # User must provide their invite before this action is enabled.
+DISCORD_URL = "https://discord.gg/wfUGV2Gy5J"
 
 
 class ZeroClientBridge:
@@ -79,6 +79,8 @@ class ZeroClientBridge:
                 "recentOutcomes": list(reversed(data.get("outcome_events", [])[-3:])),
                 "autoReel": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_reel", False)),
                 "autoShake": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_shake", False)),
+                "autoCast": bool(getattr(getattr(self.backend, "automation_prefs", None), "perfect_cast", False)),
+                "autoEquipRod": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_equip_rod", False)),
                 "rod": str(getattr(self.backend, "active_rod_profile_name", "Default")),
                 "captureReady": getattr(self.backend, "last_frame", None) is not None,
                 "preview": self._preview_data(getattr(self.backend, "last_frame", None)),
@@ -96,7 +98,22 @@ class ZeroClientBridge:
         return result
 
     def start_fishing(self):
-        return self._on_tk(self.backend._toggle_automation_master)
+        def start():
+            runtime = getattr(self.backend, "automation_runtime", None)
+            if runtime is None and getattr(getattr(self.backend, "automation_prefs", None), "auto_equip_rod", False):
+                from zero_client_input import roblox_is_foreground
+                if not roblox_is_foreground():
+                    raise RuntimeError("Focus the Roblox Player window before Auto Equip Rod can send its hotbar key.")
+                try:
+                    import keyboard
+                    key = str(getattr(self.backend.settings, "rod_hotbar_key", "1")).strip()
+                    if not key or len(key) > 8:
+                        raise ValueError("Set a valid rod hotbar key in Settings.")
+                    keyboard.press_and_release(key)
+                except Exception as exc:
+                    raise RuntimeError(f"Auto Equip Rod could not press its configured key: {exc}") from exc
+            return self.backend._toggle_automation_master()
+        return self._on_tk(start)
 
     def stop_fishing(self):
         return self._on_tk(self.backend._stop)
@@ -123,7 +140,7 @@ class ZeroClientBridge:
             return {"ok": False, "error": str(exc)}
 
     def set_automation(self, key, enabled):
-        allowed = {"auto_reel", "auto_shake"}
+        allowed = {"auto_reel", "auto_shake", "perfect_cast", "auto_equip_rod"}
         if key not in allowed:
             return {"ok": False, "error": f"{key} is not connected to the fishing engine yet."}
         def update():
@@ -142,6 +159,205 @@ class ZeroClientBridge:
             return bool(getattr(prefs, key))
         return self._on_tk(update)
 
+    def get_workspace_data(self):
+        def read():
+            from dataclasses import asdict
+            from zero_client_core import LOG_FILE
+            stats = getattr(self.backend, "stats", None)
+            data = getattr(stats, "data", {}) if stats else {}
+            settings = asdict(self.backend.settings)
+            prefs = getattr(self.backend, "automation_prefs", None)
+            automations = asdict(prefs) if prefs is not None else {}
+            keys = asdict(self.backend.keybinds) if getattr(self.backend, "keybinds", None) else {}
+            profiles = []
+            for profile in getattr(self.backend, "rod_profiles", []):
+                profiles.append({
+                    "name": profile.name,
+                    "shake_required": profile.shake_required,
+                    "minigame_type": profile.minigame_type,
+                    "minigame_name": profile.minigame_name,
+                    "lure_speed_percent": profile.lure_speed_percent,
+                    "variant_name": profile.variant_name,
+                    "mastery_unlocked": profile.mastery_unlocked,
+                })
+            try:
+                log_text = LOG_FILE.read_text(encoding="utf-8", errors="replace")[-60000:]
+            except OSError:
+                log_text = ""
+            return {
+                "settings": settings, "automations": automations, "keybinds": keys,
+                "profiles": profiles, "activeRod": getattr(self.backend, "active_rod_profile_name", ""),
+                "dailyOutcomes": data.get("daily_outcomes", {}),
+                "lifetimeCatches": int(data.get("fish_catches", 0) or 0),
+                "lifetimeLosses": int(data.get("fish_losses", 0) or 0),
+                "monitorSeconds": int(data.get("monitor_seconds", 0) or 0),
+                "sessions": int(data.get("sessions", 0) or 0),
+                "logs": log_text,
+            }
+        return self._on_tk(read)
+
+    def update_setting(self, key, value):
+        allowed = {"username", "always_on_top", "rod_hotbar_key",
+                   "cast_hold_ms", "shake_delay_ms", "reel_sensitivity",
+                   "delay_between_casts_ms"}
+        if key not in allowed:
+            return {"ok": False, "error": "That setting is not editable."}
+        try:
+            if key == "username":
+                value = str(value).strip()[:24]
+                if not value:
+                    raise ValueError("Username cannot be empty.")
+            elif key == "always_on_top":
+                if type(value) is not bool:
+                    raise ValueError("Always on top must be a boolean.")
+            elif key == "rod_hotbar_key":
+                value = str(value).strip()
+                if not value or len(value) > 8:
+                    raise ValueError("Enter a valid hotbar key, such as 1.")
+            else:
+                value = int(value)
+                bounds = {"cast_hold_ms": (100, 3000), "shake_delay_ms": (20, 1000),
+                          "reel_sensitivity": (1, 100), "delay_between_casts_ms": (0, 5000)}
+                low, high = bounds[key]
+                if not low <= value <= high:
+                    raise ValueError(f"Value must be between {low} and {high}.")
+        except (TypeError, ValueError) as exc:
+            return {"ok": False, "error": str(exc)}
+        def save():
+            self.backend.settings_store.update(**{key: value})
+            self.backend.settings = self.backend.settings_store.get_settings()
+            if key == "always_on_top" and self.window:
+                self.window.on_top = value
+            if hasattr(self.backend, "logger"):
+                self.backend.logger.info("Setting updated: %s", key)
+            return value
+        return self._on_tk(save)
+
+    def update_keybinds(self, values):
+        def save():
+            from zero_client_features import Keybinds
+            current = self.backend.keybinds
+            merged = {name: str(values.get(name, getattr(current, name))).strip().upper()
+                      for name in ("start_stop", "emergency_stop", "pause_all",
+                                   "toggle_auto_fishing", "toggle_auto_reel", "toggle_perfect_cast")}
+            updated = Keybinds(**merged)
+            updated.validate()
+            self.backend.keybinds = updated
+            self.backend.feature_store.save(self.backend.automation_prefs, updated)
+            self.backend.settings_store.update(emergency_hotkey=updated.emergency_stop)
+            self.backend.settings = self.backend.settings_store.get_settings()
+            self.backend._register_hotkey()
+            return merged
+        return self._on_tk(save)
+
+    def get_logs(self):
+        result = self.get_workspace_data()
+        if not result.get("ok"):
+            return result
+        return {"ok": True, "value": result["value"].get("logs", "")}
+
+    def clear_logs(self):
+        def clear():
+            from zero_client_core import LOG_FILE
+            for handler in getattr(self.backend.logger, "handlers", []):
+                try:
+                    handler.flush()
+                except Exception:
+                    pass
+            LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+            LOG_FILE.write_text("", encoding="utf-8")
+            self.backend.logger.info("Log history cleared from the Zero Client interface.")
+            return True
+        return self._on_tk(clear)
+
+    def test_detectors(self):
+        def run():
+            if getattr(self.backend, "last_frame", None) is None:
+                raise RuntimeError("No live frame is available. Start screen monitoring before testing detectors.")
+            tester = getattr(self.backend, "_test_current_frame", None)
+            if not callable(tester):
+                raise RuntimeError("The detector test workflow is not available in this build.")
+            tester()
+            return "Detector replay opened using the latest captured frame."
+        return self._on_tk(run, timeout=20)
+
+    def save_rod_profile(self, payload):
+        def save():
+            from rod_profiles import RodProfile
+            profiles = list(self.backend.rod_profiles)
+            profile = RodProfile(
+                name=str(payload.get("name", "")).strip(),
+                shake_required=bool(payload.get("shake_required", True)),
+                minigame_type=str(payload.get("minigame_type", "standard")),
+                minigame_name=str(payload.get("minigame_name", "")).strip(),
+                lure_speed_percent=(None if payload.get("lure_speed_percent") in (None, "")
+                                    else float(payload.get("lure_speed_percent"))),
+                variant_name=str(payload.get("variant_name", "")).strip(),
+                mastery_unlocked=bool(payload.get("mastery_unlocked", False)),
+            )
+            old = next((i for i, item in enumerate(profiles)
+                        if item.name.casefold() == profile.name.casefold()), None)
+            if old is None:
+                profiles.append(profile)
+            else:
+                profiles[old] = profile
+            self.backend.rod_profile_store.save(profiles)
+            self.backend.rod_profiles = profiles
+            self.backend.active_rod_profile_name = profile.name
+            self.backend.rod_profile_selection_path.parent.mkdir(parents=True, exist_ok=True)
+            self.backend.rod_profile_selection_path.write_text(profile.name, encoding="utf-8")
+            self.backend._refresh_rod_profile_controls()
+            return {"profiles": [item.name for item in profiles], "active": profile.name}
+        return self._on_tk(save)
+
+    def duplicate_rod_profile(self, name):
+        def duplicate():
+            import dataclasses
+            source = next((p for p in self.backend.rod_profiles if p.name == name), None)
+            if source is None:
+                raise ValueError("The selected rod profile no longer exists.")
+            base_name = source.name + " Copy"
+            candidate, index = base_name, 2
+            names = {p.name.casefold() for p in self.backend.rod_profiles}
+            while candidate.casefold() in names:
+                candidate = f"{base_name} {index}"
+                index += 1
+            clone = dataclasses.replace(source, name=candidate)
+            self.backend.rod_profiles.append(clone)
+            self.backend.rod_profile_store.save(self.backend.rod_profiles)
+            self.backend._refresh_rod_profile_controls()
+            return candidate
+        return self._on_tk(duplicate)
+
+    def delete_rod_profile(self, name):
+        def delete():
+            profiles = [p for p in self.backend.rod_profiles if p.name != name]
+            if len(profiles) == len(self.backend.rod_profiles):
+                raise ValueError("The selected rod profile no longer exists.")
+            self.backend.rod_profile_store.save(profiles)
+            self.backend.rod_profiles = profiles
+            if self.backend.active_rod_profile_name == name:
+                self.backend.active_rod_profile_name = profiles[0].name
+                self.backend.rod_profile_selection_path.write_text(
+                    self.backend.active_rod_profile_name, encoding="utf-8")
+            self.backend._refresh_rod_profile_controls()
+            return self.backend.active_rod_profile_name
+        return self._on_tk(delete)
+
+    def select_rod_profile(self, name):
+        def select():
+            if getattr(self.backend, "automation_runtime", None) is not None:
+                raise RuntimeError("Stop Auto Fishing before changing rod profiles.")
+            profile = next((p for p in self.backend.rod_profiles if p.name == name), None)
+            if profile is None:
+                raise ValueError("The selected rod profile no longer exists.")
+            self.backend.active_rod_profile_name = profile.name
+            self.backend.rod_profile_selection_path.parent.mkdir(parents=True, exist_ok=True)
+            self.backend.rod_profile_selection_path.write_text(profile.name, encoding="utf-8")
+            self.backend._refresh_rod_profile_controls()
+            return profile.name
+        return self._on_tk(select)
+
     def open_statistics(self):
         return self._on_tk(self.backend._show_stats)
 
@@ -152,7 +368,8 @@ class ZeroClientBridge:
         return self._on_tk(self.backend._open_rod_profiles_manager)
 
     def open_calibration(self):
-        return self._on_tk(self.backend._open_rod_profiles_manager)
+        action = getattr(self.backend, "_open_rod_setup_wizard", self.backend._open_rod_profiles_manager)
+        return self._on_tk(action, timeout=20)
 
     def check_updates(self):
         return self._on_tk(self.backend._check_updates, timeout=20)

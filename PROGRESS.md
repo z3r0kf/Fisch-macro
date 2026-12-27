@@ -17,7 +17,7 @@
 ## Specification files and project safety
 - [x] Full user specification saved as SPEC.md.
 - [x] PROGRESS.md maintained with evidence for completed checks.
-- [ ] Changes committed incrementally on `rebuild/zero-client-desktop`.
+- [x] Changes committed incrementally on `rebuild/zero-client-desktop` (latest work committed in this update).
 - [ ] No force-push, branch deletion, or merge to main.
 - [ ] No fake data, dead controls, or untested “working” claims.
 - [ ] No injection or process-memory reading.
@@ -133,7 +133,7 @@
 - [ ] View All opens Logs.
 - [ ] Promo card uses monkey PNG and crown decoration.
 - [ ] Discord button opens configured DISCORD_URL.
-- [ ] Discord invite supplied by user before enabling the real link.
+- [x] Discord invite supplied by user and configured: https://discord.gg/wfUGV2Gy5J.
 
 ## Footer
 - [ ] Footer status reflects actual app/runtime state or error.
@@ -270,3 +270,20 @@
 - These additions remain **unchecked** until the corresponding current-commit workflows finish successfully. They do not yet prove real detector accuracy; that remains **test in Roblox**.
 - Current latest commit at time of update: `c4ed317f45af0f84354c803457583ac5c88c27f2`.
 - Latest CI runs for that commit: Zero Client tests, rod regressions, and Windows installer workflow are queued/in progress.
+
+
+## Verification and desktop workspace update — 2026-12-27
+- Latest outcome-statistics commit `89ec26d59285dca86f5048d0d40eb2722392d15e` was verified by all three latest workflows:
+  - Zero Client tests run **52166504170** — success.
+  - Windows installer run **52166504165** — success, including compile, tests, EXE, installer, install/uninstall smoke test and artifact upload.
+  - Rod regressions run **52166504151** — success.
+- Added pywebview workspace data bridge for saved settings, feature preferences, rod profiles, daily outcomes, totals, monitor time and local logs.
+- Added working HTML pages for Auto Fishing preferences, Automations, Settings, Statistics, Logs, Rod Profiles and Support.
+- Added persistent settings editing, always-on-top control, keybind save/re-register, supported automation switches, hotbar key preference, log filtering/refresh/export/clear, profile create/edit/duplicate/delete/select, Discord invite, calibration entry and detector replay action.
+- Auto Equip Rod now presses the configured hotbar key before start only when enabled and Roblox is foreground; it uses ordinary OS keyboard input.
+- Auto Catch remains an always-on, explicit-result detector in the fishing engine, rather than a misleading toggle that could silently discard outcome records.
+- Some timing preferences currently save but are not yet wired into engine timing; these remain unchecked and are labelled as tuning preferences in the UI.
+- Rod profile editor exposes only fields supported by the current `RodProfile` model. Per-colour tolerance/reel timing remain in calibration data and are not falsely represented as rod-profile fields.
+- User supplied Discord invite: `https://discord.gg/wfUGV2Gy5J`.
+- The current branch tree and current conversation file search still do not expose `reference.png`. Exact screenshot comparison and four reference-derived PNGs are therefore not complete; no substitute reference has been claimed.
+- Real Windows desktop use and all real Fisch detector/fishing accuracy remain **test in Roblox** / user-PC validation.

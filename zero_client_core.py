@@ -27,6 +27,13 @@ class Settings:
  emergency_hotkey:str="F7"
  profile:str="Default"
  check_updates_on_start:bool=False
+ username:str="Z3R0F"
+ always_on_top:bool=False
+ rod_hotbar_key:str="1"
+ cast_hold_ms:int=900
+ shake_delay_ms:int=120
+ reel_sensitivity:int=50
+ delay_between_casts_ms:int=800
 
 class SettingsStore:
  def __init__(self):
