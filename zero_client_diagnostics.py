@@ -48,7 +48,10 @@ def filter_log_lines(
         if not isinstance(line, str):
             continue
         parts = line.split(maxsplit=2)
-        observed_level = parts[1].upper() if len(parts) >= 2 else ""
+        # The application formatter emits date, time, level, then message.
+        # Also accept compact test/legacy lines containing only level + message.
+        observed_level = (parts[2].upper() if len(parts) >= 3 else
+                          parts[1].upper() if len(parts) >= 2 else "")
         if normalized_level != "ALL" and observed_level != normalized_level:
             continue
         if needle and needle not in line.casefold():
