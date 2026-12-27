@@ -54,6 +54,8 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
             self.assertEqual(store.load("MiguRod", "Night Form", True), night)
             with self.assertRaises(FileNotFoundError):
                 store.load("MiguRod", "Night Form", False)
+            self.assertTrue(store.delete("MiguRod", "Night Form", True))
+            self.assertEqual(store.load("MiguRod"), base)
 
     def test_custom_calibration_rejects_invalid_variant_and_mastery(self):
         base = self.calibration("MiguRod")
