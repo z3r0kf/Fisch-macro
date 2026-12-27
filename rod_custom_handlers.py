@@ -145,6 +145,11 @@ class MiguSlashHandler(_SignalHandler):
         invalid = self._accept(signals)
         if invalid:
             return HandlerUpdate(False, invalid)
+        # Mastery adds a separate Shift follow-up. Until that stage has its
+        # own calibrated detector and input path, fail closed instead of
+        # treating the rod as an ordinary three/four-cut sequence.
+        if signals.get("mastery_required") is True:
+            return HandlerUpdate(False, "Migu mastery Shift follow-up requires its own calibrated detector.")
         control, slashes = signals.get("control"), signals.get("slashes")
         if not isinstance(control, dict) or not isinstance(slashes, list):
             return HandlerUpdate(False, "Migu slash/control observations are incomplete.")
@@ -233,11 +238,6 @@ class OppressorParryHandler(_SignalHandler):
         projectile, control = signals.get("projectile"), signals.get("control")
         if not isinstance(projectile, dict) or not isinstance(control, dict):
             return HandlerUpdate(False, "Oppressor projectile/control observations are incomplete.")
-        # The mastery Shift follow-up is a distinct minigame stage. Until a
-        # dedicated calibrated detector exists, refuse the whole event rather
-        # than treating it as an ordinary slash-avoidance sequence.
-        if signals.get("mastery_required") is True:
-            return HandlerUpdate(False, "Migu mastery Shift follow-up requires its own calibrated detector.")
         projectile_id = projectile.get("id")
         landing = projectile.get("landing_x")
         glowing = projectile.get("glowing")
