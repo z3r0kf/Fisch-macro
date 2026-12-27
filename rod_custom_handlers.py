@@ -121,8 +121,10 @@ class TranquilityLaneHandler(_SignalHandler):
 
 
 class MiguSlashHandler(_SignalHandler):
-    """Avoid visible slash zones; uncertain or already-resolved slashes are ignored."""
+    """Avoid all simultaneously visible slash zones with one safe bar target."""
+
     handler_kind = HandlerKind.MIGU_SLASHES
+    clearance = 0.03
 
     def update(self, frame, signals):
         invalid = self._accept(signals)
@@ -135,7 +137,8 @@ class MiguSlashHandler(_SignalHandler):
         if not self._number(left) or not self._number(right) or left >= right:
             return HandlerUpdate(False, "Migu control-bar geometry is invalid.")
         half_width = (right - left) / 2.0
-        actions = []
+        center = (left + right) / 2.0
+        active = []
         for slash in slashes:
             if not isinstance(slash, dict) or slash.get("warning") is not True:
                 continue
@@ -143,26 +146,32 @@ class MiguSlashHandler(_SignalHandler):
             if (not self._identifier(slash_id) or not self._number(x)
                     or isinstance(confidence, bool) or not isinstance(confidence, (int, float))
                     or confidence < self.minimum_confidence):
-                continue
+                return HandlerUpdate(False, "A visible Migu slash has ambiguous identity, position or confidence.")
             key = str(slash_id)
-            if key in self.handled:
-                continue
-            if not left <= x <= right:
-                continue
-            candidates = []
-            left_center = x - half_width - 0.03
-            right_center = x + half_width + 0.03
-            if half_width <= left_center <= 1.0 - half_width:
-                candidates.append(left_center)
-            if half_width <= right_center <= 1.0 - half_width:
-                candidates.append(right_center)
-            if not candidates:
-                return HandlerUpdate(False, "No safe control-bar position exists around the detected slash.")
-            target = max(candidates, key=lambda center: abs(center - x))
-            actions.append(HandlerAction("align_control", key, target_x=target))
+            if key not in self.handled:
+                active.append((key, x))
+        if not active:
+            return HandlerUpdate(True, "No new verified Migu slash warning.")
+        # Three cuts can be active together. One target must clear every
+        # warning; emitting one conflicting movement per cut is unsafe.
+        candidates = {half_width, 1.0 - half_width, center}
+        for _, x in active:
+            candidates.add(min(max(x - half_width - self.clearance, half_width), 1.0 - half_width))
+            candidates.add(min(max(x + half_width + self.clearance, half_width), 1.0 - half_width))
+        safe = [
+            candidate for candidate in candidates
+            if all(abs(candidate - x) > half_width + self.clearance for _, x in active)
+        ]
+        if not safe:
+            return HandlerUpdate(False, "No single control-bar position clears all visible Migu slash zones.")
+        target = min(safe, key=lambda value: abs(value - center))
+        for key, _ in active:
             self.handled.add(key)
-        return HandlerUpdate(True, "Calibrated Migu slash zones evaluated.", tuple(actions))
-
+        return HandlerUpdate(
+            True,
+            "One control-bar target clears every currently visible Migu slash warning.",
+            (HandlerAction("align_control", ",".join(key for key, _ in active), target_x=target),),
+        )
 
 class RequiemRhythmHandler(_SignalHandler):
     """Permit one measured input edge per explicit safe rhythm window; never spam."""
