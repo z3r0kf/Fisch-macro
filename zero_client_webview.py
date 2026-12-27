@@ -54,7 +54,7 @@ class ZeroClientBridge:
                 "status": str(getattr(state, "value", "Monitoring" if self.backend.running else "Idle")),
                 "catches": catches,
                 "sessionCatches": session,
-                "sessionSeconds": int(getattr(self.backend.stats, "data", {}).get("monitor_seconds", 0)),
+                "sessionSeconds": 0,  # Fishing-only timer is added with the fishing-page integration.\n                "lifetimeCatches": catches,\n                "autoReel": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_reel", False)),\n                "autoShake": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_shake", False)),
                 "rod": str(getattr(self.backend, "active_rod_profile_name", "Default")),
                 "captureReady": bool(getattr(self.backend, "last_frame", None) is not None),
                 "detectors": ["untested"] * 5,
@@ -151,13 +151,13 @@ def main():
     bridge = ZeroClientBridge(backend)
     window = webview.create_window(
         "Zero Client",
-        (ROOT / "web" / "index.html").as_uri(),
+        str(ROOT / "web" / "index.html"),
         js_api=bridge,
         width=1672,
         height=941,
         min_size=(1180, 720),
         frameless=True,
-        easy_drag=False,
+        easy_drag=True,
         background_color="#0D0619",
         text_select=False,
     )
