@@ -96,9 +96,22 @@ class LiveValidationSession:
         }
         with self._lock:
             for key, value in current.items():
-                if type(value) is not int or value < self._last_metrics.get(key, 0):
+                if type(value) is not int or value < 0:
                     continue
-                self.counts[key] += value - self._last_metrics.get(key, 0)
+                previous = self._last_metrics.get(key, 0)
+                if value < previous:
+                    # A new engine instance can reset its session counters while
+                    # the outer validation recording remains active.
+                    self.events.append({
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "type": "engine_counter_reset",
+                        "counter": key,
+                        "previous": previous,
+                        "current": value,
+                    })
+                    self.counts[key] += value
+                else:
+                    self.counts[key] += value - previous
                 self._last_metrics[key] = value
             if state != self._last_state:
                 self.events.append({
