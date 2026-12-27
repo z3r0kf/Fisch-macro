@@ -28,6 +28,15 @@ from fisch_optional_workflows import OptionalWorkflowTransactionBridge
 
 
 class ZeroClientEnhancements(CalibrationToolsMixin):
+    def _navigate_to_page(self, page):
+        """Switch workspace page and keep the left navigation visibly in sync."""
+        self.pages.select(page)
+        for button, target in getattr(self, "_nav_buttons", ()):
+            try:
+                button.configure(style=("NavActive.TButton" if target is page else "Nav.TButton"))
+            except tk.TclError:
+                pass
+
     def _build_enhancements(self):
         self.ai_key_store = AIKeyStore()
         self.ai_assistant = OpenAIAssistant(self.ai_key_store)
@@ -156,10 +165,14 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             ("LOGS", self.logs_page),
             ("ROD PROFILES", self.rod_profiles_page),
         )
+        self._nav_buttons = []
         for label, page in primary_pages:
-            ttk.Button(self.nav_frame, text=label, style="Nav.TButton",
-                       command=lambda target=page: self.pages.select(target)).pack(
-                           fill="x", padx=10, pady=3)
+            button = ttk.Button(
+                self.nav_frame, text=label, style="Nav.TButton",
+                command=lambda target=page: self._navigate_to_page(target))
+            button.pack(fill="x", padx=12, pady=4)
+            self._nav_buttons.append((button, page))
+        self._navigate_to_page(self.dashboard_page)
         self._page_heading(self.automations_page, "Automations",
             "Set Auto Shake, Auto Reel and Perfect Cast before starting. F10 and F11 can toggle Auto Reel and Perfect Cast while Roblox stays focused.")
         protection_card = tk.Frame(self.automations_page, bg="#211a2d", padx=16, pady=12)
