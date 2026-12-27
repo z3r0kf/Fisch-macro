@@ -773,6 +773,21 @@ class ZeroClient(ZeroClientEnhancements):
                 )
                 return
             self._unreleased_input_controller = None
+        worker = getattr(self, "worker", None)
+        if (worker is not None and worker is not threading.current_thread()
+                and worker.is_alive()):
+            worker.join(timeout=1.0)
+            if worker.is_alive():
+                self.closing = False
+                messagebox.showwarning(
+                    "Shutdown still in progress",
+                    "The screen-capture worker has not stopped yet. Zero Client will stay open "
+                    "rather than exit with a background worker still running. Try closing again shortly.",
+                    parent=self.root,
+                )
+                return
+        if worker is not None and not worker.is_alive():
+            self.worker = None
         if hasattr(self, "_set_aquarium_reminder"):
             self._set_aquarium_reminder(False)
         if keyboard is not None:
