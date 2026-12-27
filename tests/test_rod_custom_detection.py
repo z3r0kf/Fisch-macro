@@ -156,7 +156,7 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
             image, self.calibration("Verdant Oath", GREEN),
             sequence=8, captured_at=4.0, now=4.01)
         self.assertLess(result["control"]["left"], result["control"]["right"])
-        self.assertAlmostEqual(result["fish"]["x"], 0.46875)
+        self.assertAlmostEqual(result["fish"]["x"], 0.465625)
 
     def test_dreambreaker_requires_three_signals_and_detects_reversal(self):
         image = frame_with_blocks([
