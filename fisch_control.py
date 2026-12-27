@@ -202,11 +202,14 @@ class ShakePromptController:
     """Click each stable, distinct shake prompt once using its detected bounds."""
     def __init__(self, inputs: SafeInputController, *, stable_frames: int = 2,
                  minimum_confidence: float = 0.94,
-                 screen_origin: tuple[int, int] = (0, 0)):
+                 screen_origin: tuple[int, int] = (0, 0),
+                 disappearance_frames: int = 2):
         if not 1 <= stable_frames <= 30:
             raise ValueError("stable_frames must be between 1 and 30")
         if not 0.5 <= minimum_confidence <= 1.0:
             raise ValueError("minimum_confidence must be between 0.5 and 1")
+        if type(disappearance_frames) is not int or not 1 <= disappearance_frames <= 30:
+            raise ValueError("disappearance_frames must be an integer between 1 and 30")
         if (len(screen_origin) != 2
                 or any(type(value) is not int or not -32768 <= value <= 32767
                        for value in screen_origin)):
@@ -215,8 +218,10 @@ class ShakePromptController:
         self.stable_frames = stable_frames
         self.minimum_confidence = minimum_confidence
         self.screen_origin = screen_origin
+        self.disappearance_frames = disappearance_frames
         self._candidate_bounds: tuple[int, int, int, int] | None = None
         self._candidate_frames = 0
+        self._absent_frames = 0
         self._last_clicked_bounds: tuple[int, int, int, int] | None = None
 
     def update(self, detection: ShakePromptDetection) -> bool:
@@ -224,11 +229,20 @@ class ShakePromptController:
                 or not isinstance(detection.confidence, (int, float))
                 or not math.isfinite(detection.confidence)
                 or detection.confidence < self.minimum_confidence):
-            self.reset(clear_last=True)
+            self._candidate_bounds = None
+            self._candidate_frames = 0
+            self._absent_frames += 1
+            if self._absent_frames >= self.disappearance_frames:
+                self._last_clicked_bounds = None
             return False
+        self._absent_frames = 0
         if (not isinstance(detection.bounds, tuple) or len(detection.bounds) != 4
                 or any(type(value) is not int or value < 0 for value in detection.bounds)):
-            self.reset(clear_last=True)
+            self._candidate_bounds = None
+            self._candidate_frames = 0
+            self._absent_frames += 1
+            if self._absent_frames >= self.disappearance_frames:
+                self._last_clicked_bounds = None
             return False
         if detection.bounds != self._candidate_bounds:
             self._candidate_bounds = detection.bounds
@@ -252,5 +266,6 @@ class ShakePromptController:
     def reset(self, *, clear_last: bool = True) -> None:
         self._candidate_bounds = None
         self._candidate_frames = 0
+        self._absent_frames = 0
         if clear_last:
             self._last_clicked_bounds = None
