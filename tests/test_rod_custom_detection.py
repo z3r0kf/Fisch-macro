@@ -1,9 +1,13 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from PIL import Image, ImageDraw
 
 from fisch_detection import NormalizedRegion
 from fisch_vision import HSVRange
-from rod_custom_detection import CustomRodVisualCalibration, detect_custom_rod_signals
+from rod_custom_detection import (CustomRodVisualCalibration, CustomRodVisualCalibrationStore,
+                                  detect_custom_rod_signals)
 
 
 def frame_with_blocks(blocks, size=(160, 100)):
@@ -26,6 +30,27 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
             name, REGION, RED, secondary_color=secondary, tertiary_color=tertiary, hit_line_y=hit_line,
             minimum_component_area=4, minimum_confidence=0.97,
         )
+
+
+    def test_custom_calibration_store_round_trips_per_rod_settings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            store = CustomRodVisualCalibrationStore(Path(temp))
+            profile = self.calibration("MiguRod", GREEN, tertiary=BLUE)
+            profile_path = store.save(profile)
+            self.assertTrue(profile_path.is_file())
+            self.assertEqual(store.load("MiguRod"), profile)
+            self.assertTrue(store.delete("MiguRod"))
+            self.assertFalse(store.delete("MiguRod"))
+
+    def test_custom_calibration_store_rejects_unsupported_schema(self):
+        with tempfile.TemporaryDirectory() as temp:
+            store = CustomRodVisualCalibrationStore(Path(temp))
+            path = store.save(self.calibration("Oppressor", GREEN))
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["schema_version"] = 99
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unsupported"):
+                store.load("Oppressor")
 
     def test_tranquility_returns_lane_notes_and_frame_metadata(self):
         image = frame_with_blocks([
