@@ -253,3 +253,50 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [ ] Add dedicated calibrated detectors and production input adapters for each custom rod handler.
 - [~] Add feature-specific planner-to-transaction adapters for Aquarium, Totems, Potions, Fish Appraiser and Treasure Appraiser; production visible-screen recognizers, UI wiring and game-input callbacks remain outstanding.
 - [ ] Validate window discovery, movement, scaling, minimized-window handling, frozen-frame shutdown and stale-frame shutdown on the user's actual Windows desktop.
+
+
+
+## Final completion workstream — research-led implementation (2026-12-27)
+
+This section promotes the remaining release blockers into explicit implementation tasks. A planner, handler primitive, or passing unit test is not equivalent to a calibrated screen detector, production input connection, or live-game validation.
+
+### Standard fishing — implementation and live validation
+- [ ] Capture and label diverse positive/negative samples for cast charge, cast UI, shake, bite, reel, empty/filled progress, catch result and failure result across real sessions.
+- [ ] Verify the configured sequence remains profile-specific: standard shake rod = cast → shake → fresh bite → minigame → reel → explicit catch/failure result; no-shake rod = cast → fresh bite → minigame → reel → explicit catch/failure result.
+- [ ] Validate detector precision/recall and false-trigger rate against held-out captures; do not tune thresholds using only the same samples used for calibration.
+- [ ] Exercise lag, occlusion, window movement, resolution/DPI change, stale/frozen frames, focus loss, manual takeover, line snap and recovery.
+- [ ] Complete repeated low-stakes live catches on a real Windows desktop before promoting the feature from experimental.
+
+### Custom rods — detector-to-input completion
+- [ ] Treat current Tranquility, MiguRod, Requiem and Oppressor classes as action-intent state-machine foundations only; they are not production-supported until calibrated detectors and input adapters are connected.
+- [ ] Tranquility: detect all four note lanes, note identities, hit line, timing window, lane lockouts and special/fake progress states. Only issue a lane tap for a fresh, confidently tracked note inside its calibrated hit window.
+- [ ] MiguRod: detect each warning marker and cut zone, preserve the three-cut/four-cut mastery variant, predict the safe control-bar side from measured geometry, and add the mastery Shift mini-puzzle as a separate stage. Never use a generic standard reel action while slash cues are unresolved.
+- [ ] Requiem: detect fish-in-control state and distinct input start/end opportunities; schedule bounded tap/release edges, deduplicate each event and stop on any uncertain state. Input spam must never be used as a progress strategy.
+- [ ] Oppressor: detect projectile landing marker, glow window, control-bar geometry and configured special-action key. Align first; issue the special action only while the same projectile is visibly glowing and aligned.
+- [ ] Implement separate calibrated visual detector contracts for each custom UI; collect labelled replay fixtures and prove stale/duplicate/ambiguous observations cannot emit actions.
+- [ ] Connect emitted intents to the guarded Windows input controller only after handler-specific replay tests pass. Keep unsupported rods rejected rather than falling back to standard reel.
+- [ ] Research and implement remaining ExoPanda Image/Color-mode rods one at a time from current public guides; do not infer mechanics from names or copy proprietary source.
+
+### Optional automations — visible UI and spending safety
+- [ ] Aquarium: implement visible aquarium/menu/food-state recognition, per-food hourly cooldown tracking and idempotent feed/rebuy flow. Never claim reward collection is automated; keep reward claims manual.
+- [ ] Totems: implement visible weather/day-night/cooldown/inventory recognition; require per-item allow-list, user-selected schedule, explicit per-use confirmation, per-session item/currency caps and visible post-use confirmation. Aurora/Sundial actions are server-wide and must not run by default.
+- [ ] Potions: implement only when inventory item, active buff and remaining duration are visibly identifiable. Keep unknown potion variants blocked; never purchase potions automatically.
+- [ ] Fish appraisal: identify the exact selected fish and NPC dialogue, read the current quoted fee before every attempt, show weight/mutation downside, enforce max attempts and max C$ spend, and stop if identity/fee/result is unreadable. Each reroll requires explicit authorization under the spending gate.
+- [ ] Treasure appraisal: implement as a separate board/row state machine, not as fish appraisal. Detect every card/row state and cost; enforce per-session spend/attempt limits and a manual take/bank fallback.
+- [ ] Weather assistance: provide verified visible-state notifications only until a dedicated, tested interaction workflow exists.
+- [ ] Disconnect/reconnect: detect disconnect/teleport screens conservatively; require user opt-in and a bounded retry count; never repeatedly rejoin on ambiguous or account/session errors.
+- [ ] Wire every actual action through VisibleTransactionExecutor immediately before the action. Unknown cost, unknown inventory, stale screen, failed foreground check, missing confirmation, or unverified result must block and must never auto-retry.
+- [ ] Keep each automation visibly marked unavailable/experimental until its screen recognizer, UI action adapter, budget gate and replay tests are all complete.
+
+### Windows desktop reliability and release
+- [ ] Validate actual Roblox Player HWND/PID binding, window replacement, minimized/hidden state, monitor moves, negative-coordinate monitors and selected capture-region changes on the user's desktop.
+- [ ] Test 100%, 125%, 150% and mixed-monitor DPI configurations; verify captured pixels and OS input coordinates agree before allowing automation.
+- [ ] Test F6–F11 hotkeys, physical-input takeover, focus loss, partial press failure, emergency release, worker shutdown and close/retry behaviour on real Windows.
+- [ ] Run the exact release commit through all CI workflows; inspect Windows executable and installer artifacts and complete install/upgrade/uninstall smoke tests.
+- [ ] Publish a capability matrix distinguishing implemented, experimental, unavailable and live-verified features. No live-game or desktop test may be marked complete from CI evidence alone.
+
+### Research notes (27 December 2026)
+- ExoPanda's public setup guide describes Image/Color and AI detection separately from Memory Reading. Zero Client remains visible-screen-only and will not add process-memory access.
+- Fisch Wiki describes Tranquility as a four-lane falling-note minigame; MiguRod as warning-marked cuts with a mastery Shift follow-up; Requiem as progress rewards on input start and end with snapping risk from spam; Oppressor as a glowing projectile parry requiring control-bar alignment and a special action.
+- ExoPanda's Auto Aquarium guide says fish food is fed/re-bought hourly and reward claiming remains manual. Its appraisal guide describes variable fees and downside risk on each reroll. Totem guide describes server-wide effects.
+- References: https://exopanda.com/guides/fisch/setup ; https://exopanda.com/guides/fisch/auto-aquarium-setup ; https://exopanda.com/guides/fisch/auto-totems ; https://exopanda.com/guides/fisch/auto-appraisal ; https://fisch.wiki/wiki/tranquility-rod/ ; https://fisch.wiki/wiki/migurod/ ; https://fisch.wiki/wiki/requiem/ ; https://fisch.wiki/wiki/oppressor/ ; https://fisch.wiki/wiki/fishing/
