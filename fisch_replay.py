@@ -24,6 +24,9 @@ class ReplayFrame:
     image_path: Path
     metadata_path: Path
     captured_at: str
+    profile_name: str | None = None
+    profile_variant: str | None = None
+    mastery_unlocked: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -35,13 +38,26 @@ class ReplayIssue:
 class CaptureReplay:
     """Load a stable, timestamp-ordered snapshot of a local capture dataset."""
 
-    def __init__(self, root: Path, *, profile_name: str | None = None):
+    def __init__(
+        self, root: Path, *, profile_name: str | None = None,
+        profile_variant: str | None = None,
+        mastery_unlocked: bool | None = None,
+    ):
         self.root = Path(root)
         if profile_name is not None and (
                 not isinstance(profile_name, str) or not profile_name.strip()
                 or len(profile_name) > 64):
             raise ValueError("profile_name must be non-empty text up to 64 characters")
+        if profile_variant is not None and (
+                not isinstance(profile_variant, str) or len(profile_variant) > 64):
+            raise ValueError("profile_variant must be text up to 64 characters")
+        if mastery_unlocked is not None and type(mastery_unlocked) is not bool:
+            raise ValueError("mastery_unlocked must be a boolean or None")
+        if profile_name is None and (profile_variant is not None or mastery_unlocked is not None):
+            raise ValueError("variant/mastery filters require profile_name")
         self.profile_name = profile_name.strip() if profile_name is not None else None
+        self.profile_variant = profile_variant.strip() if profile_variant is not None else None
+        self.mastery_unlocked = mastery_unlocked
         self.issues: list[ReplayIssue] = []
         self._records: list[tuple[Path, dict]] = []
         self.refresh()
@@ -60,6 +76,12 @@ class CaptureReplay:
                 if label not in SAMPLE_LABELS:
                     raise ValueError("unsupported or missing sample label")
                 if self.profile_name is not None and metadata.get("profile_name") != self.profile_name:
+                    continue
+                if (self.profile_variant is not None
+                        and metadata.get("profile_variant") != self.profile_variant):
+                    continue
+                if (self.mastery_unlocked is not None
+                        and metadata.get("mastery_unlocked") is not self.mastery_unlocked):
                     continue
                 image_name = metadata.get("image")
                 if not isinstance(image_name, str) or not image_name:
@@ -135,6 +157,9 @@ class CaptureReplay:
                     image_path=image_path,
                     metadata_path=metadata_path,
                     captured_at=str(metadata.get("captured_at", "")),
+                    profile_name=metadata.get("profile_name"),
+                    profile_variant=metadata.get("profile_variant"),
+                    mastery_unlocked=metadata.get("mastery_unlocked"),
                 )
             except (OSError, ValueError, TypeError) as exc:
                 self.issues.append(ReplayIssue(metadata_path, f"cannot read image: {exc}"))
