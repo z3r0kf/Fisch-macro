@@ -187,6 +187,7 @@ class ReplayEvaluationTests(unittest.TestCase):
                     "label": label, "captured_at": "2026-12-27T12:00:00+00:00",
                     "image": name + ".png", "image_size": [8, 8],
                     "region": {"left": 0, "top": 0, "width": 8, "height": 8},
+                    "profile_name": ("Verdant Oath" if name.startswith("verdant") else "Dreambreaker"),
                 }), encoding="utf-8")
 
             def fake_detector(image, calibration, **kwargs):
@@ -198,9 +199,9 @@ class ReplayEvaluationTests(unittest.TestCase):
 
             with patch("rod_custom_detection.detect_custom_rod_signals", side_effect=fake_detector):
                 verdant = evaluate_custom_rod_replay(
-                    CaptureReplay(root), SimpleNamespace(rod_name="Verdant Oath"))
+                    CaptureReplay(root, profile_name="Verdant Oath"), SimpleNamespace(rod_name="Verdant Oath"))
                 dreambreaker = evaluate_custom_rod_replay(
-                    CaptureReplay(root), SimpleNamespace(rod_name="Dreambreaker"))
+                    CaptureReplay(root, profile_name="Dreambreaker"), SimpleNamespace(rod_name="Dreambreaker"))
 
             self.assertEqual(
                 (verdant["verdant_split_bar"].result.true_positive,
