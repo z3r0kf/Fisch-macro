@@ -30,6 +30,8 @@ from zero_client_input import SafeInputController
 @dataclass(frozen=True)
 class FishingTimeouts:
     cast_charge: float = 4.0
+    # Give the cast meter a short render grace, then release rather than blind-hold.
+    cast_detection_grace: float = 0.75
     cast_verify: float = 3.0
     shaking: float = 180.0
     detecting_bite: float = 180.0
@@ -400,7 +402,15 @@ class FischAutomationEngine:
                 self._transition(FishingState.CAST_CHARGE, "started cast charge")
             elif self.state == FishingState.CAST_CHARGE:
                 if signals.cast.reading is None:
-                    self.inputs.hold_left()  # keep the bounded cast hold alive while waiting for pixels
+                    cast_started = self.cast_controller.started_at
+                    missing_for = (self.clock() - cast_started
+                                   if cast_started is not None else self.timeouts.cast_detection_grace)
+                    if missing_for > self.timeouts.cast_detection_grace:
+                        self._recover(
+                            "cast meter was not confidently detected after the initial press; "
+                            "released input instead of continuing a blind hold")
+                    else:
+                        self.inputs.hold_left()  # short render grace only; never wait indefinitely
                 else:
                     result = self.cast_controller.update(signals.cast.reading)
                     if result.status == "released":
