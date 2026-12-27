@@ -35,3 +35,12 @@ This is an execution primitive, not a finished Aquarium/Totem/Potion/Appraiser g
 - Treasure Appraiser: known target/result/fee, attempt cap and currency cap; stop immediately when the target is reached.
 
 These wrappers use the shared visible transaction executor and are covered by deterministic tests. They are not yet live UI/game adapters: their observation, input and result-verification callbacks must be supplied by dedicated calibrated screen recognition. Until those callbacks exist and pass live tests, the associated UI actions must remain locked.
+
+
+## Calibrated visual-to-transaction bridge
+
+`fisch_optional_visuals.OptionalAutomationVisualProfile` now stores user-captured local templates for each workflow's pre-action checkpoints and post-action result. `fisch_optional_workflows.OptionalWorkflowTransactionBridge` binds those visual checks to the five `FischOptionalAutomationAdapters` entrypoints and the shared `VisibleTransactionExecutor`.
+
+The bridge refuses to act when a pre-action checkpoint is missing, when a stale success/result template is already visible, when the semantic reader does not return a current dictionary, when confirmation/feature enablement is absent, or when the post-action result is not visibly confirmed. It never interprets pixels as currency, inventory count, item identity, fish identity or appraisal values by itself.
+
+The five workflows remain locked in the UI because feature-specific semantic readers (inventory/weather/time/potion duration/fish attributes/multipliers), live input mappings and real-game result templates are still required. A callback interface is not a substitute for those implementations or live tests.
