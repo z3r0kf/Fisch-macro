@@ -873,6 +873,39 @@ class CalibrationToolsMixin:
         window.transient(self.root)
         window.grab_set()
 
+    def _sync_active_rod_profile_variant(self, rod_name, variant_name="", mastery_unlocked=False):
+        """Keep capture tags, saved calibration and active rod profile identical."""
+        from rod_profiles import RodProfile
+
+        if type(mastery_unlocked) is not bool:
+            raise ValueError("mastery_unlocked must be boolean")
+        profiles = list(getattr(self, "rod_profiles", []))
+        index = next(
+            (i for i, item in enumerate(profiles)
+             if item.name.casefold() == rod_name.casefold()),
+            None)
+        if index is None:
+            profiles.append(RodProfile(
+                name=rod_name, minigame_type="custom", minigame_name=rod_name,
+                variant_name=variant_name, mastery_unlocked=mastery_unlocked))
+        else:
+            profiles[index] = replace(
+                profiles[index], variant_name=variant_name,
+                mastery_unlocked=mastery_unlocked)
+        store = getattr(self, "rod_profile_store", None)
+        if store is None:
+            raise RuntimeError("Rod profile store is not available")
+        store.save(profiles)
+        self.rod_profiles = profiles
+        self.active_rod_profile_name = rod_name
+        selection_path = getattr(self, "rod_profile_selection_path", None)
+        if selection_path is not None:
+            selection_path.write_text(rod_name, encoding="utf-8")
+        if hasattr(self, "_refresh_rod_profiles_summary"):
+            self._refresh_rod_profiles_summary()
+        if hasattr(self, "_refresh_dashboard_state"):
+            self._refresh_dashboard_state()
+
     def _open_rod_template_calibration(self):
         """Capture stable templates for Stellarwave's zodiac UI or Splitbranch's two cards."""
         if self._calibration_edit_locked():
@@ -1089,6 +1122,8 @@ class CalibrationToolsMixin:
                         mastery_unlocked=bool(mastery_var.get()),
                     )
                 path = RodMechanicCalibrationStore().save(calibration)
+                self._sync_active_rod_profile_variant(
+                    name, "", bool(mastery_var.get()))
             except Exception as exc:
                 messagebox.showwarning("Template calibration incomplete", str(exc), parent=window)
                 return
@@ -1287,6 +1322,8 @@ class CalibrationToolsMixin:
                     mastery_unlocked=bool(mastery_var.get()),
                 )
                 path = RodMechanicCalibrationStore().save(calibration)
+                self._sync_active_rod_profile_variant(
+                    name, calibration.variant_name, bool(mastery_var.get()))
             except Exception as exc:
                 messagebox.showerror("Rod mechanic calibration", str(exc), parent=window)
                 return
@@ -1474,6 +1511,8 @@ class CalibrationToolsMixin:
                     hit_line_y=(float(hit_line_var.get()) if name == "Tranquility" else None),
                     progress_threshold=(float(reversal_threshold_var.get()) if name == "Dreambreaker" else None))
                 path = CustomRodVisualCalibrationStore().save(calibration)
+                self._sync_active_rod_profile_variant(
+                    name, calibration.variant_name, bool(mastery_var.get()))
             except Exception as exc:
                 messagebox.showerror("Custom calibration", str(exc), parent=window)
                 return
