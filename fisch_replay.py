@@ -65,10 +65,17 @@ class CaptureReplay:
                 required = ("left", "top", "width", "height")
                 if not isinstance(region, dict) or any(key not in region for key in required):
                     raise ValueError("capture region is incomplete")
-                normalized_region = {key: int(region[key]) for key in required}
+                if any(type(region[key]) is not int for key in required):
+                    raise ValueError("capture region values must be integers")
+                normalized_region = {key: region[key] for key in required}
                 if (normalized_region["left"] < 0 or normalized_region["top"] < 0
                         or normalized_region["width"] <= 0 or normalized_region["height"] <= 0):
                     raise ValueError("capture region has invalid bounds")
+                expected_size = metadata.get("image_size")
+                if expected_size is not None and (
+                        not isinstance(expected_size, list) or len(expected_size) != 2
+                        or any(type(value) is not int or value <= 0 for value in expected_size)):
+                    raise ValueError("image_size must contain two positive integer dimensions")
                 self._records.append((metadata_path, metadata))
             except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
                 self.issues.append(ReplayIssue(metadata_path, str(exc)))
@@ -87,10 +94,14 @@ class CaptureReplay:
                 with Image.open(image_path) as source:
                     image = source.convert("RGB").copy()
                 expected_size = metadata.get("image_size")
-                if expected_size and list(image.size) != list(expected_size):
+                if expected_size is not None and list(image.size) != expected_size:
                     self.issues.append(ReplayIssue(metadata_path, "image dimensions do not match metadata"))
                     continue
                 region = metadata["region"]
+                if (region["width"], region["height"]) != image.size:
+                    self.issues.append(ReplayIssue(
+                        metadata_path, "capture region dimensions do not match saved frame dimensions"))
+                    continue
                 yield ReplayFrame(
                     image=image,
                     label=metadata["label"],
