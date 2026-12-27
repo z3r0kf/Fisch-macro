@@ -587,7 +587,6 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         lines.extend("Calibration issue: " + issue for issue in quality.errors)
         lines.extend("Calibration warning: " + warning for warning in quality.warnings)
         lines.append("")
-        ]
         for label, report in sorted(reports.items()):
             result = report.result
             status = "SAMPLE COVERAGE MET" if report.sufficient_samples else "MORE SAMPLES NEEDED"
