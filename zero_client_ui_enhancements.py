@@ -1294,6 +1294,20 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             catches = engine.metrics.catches_confirmed
         else:
             catches = int(getattr(self, "_last_engine_catch_count", 0))
+        hero_status = getattr(self, "dashboard_hero_status", None)
+        if hero_status is not None:
+            if engine is not None:
+                hero_status.configure(
+                    text=f"●  AUTO FISHING · {engine.state.value} · {profile_name}",
+                    fg="#50d890")
+            elif monitor == "ON":
+                hero_status.configure(
+                    text="●  MONITORING · Screen capture is active; fishing is not armed.",
+                    fg="#f2c66d")
+            else:
+                hero_status.configure(
+                    text="●  IDLE · No game inputs are active.",
+                    fg="#a99eb9")
         for name, value in (
             ("dashboard_monitor_state", f"MONITOR · {monitor}"),
             ("dashboard_active_rod", f"ROD · {profile_name}"),
