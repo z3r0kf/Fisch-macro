@@ -529,6 +529,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if not getattr(self, "drawer_open", False):
             return
         widget = self.root.winfo_containing(event.x_root, event.y_root)
+        if widget is getattr(self, "menu_button", None):
+            return
         while widget is not None:
             if widget is self.drawer:
                 return
