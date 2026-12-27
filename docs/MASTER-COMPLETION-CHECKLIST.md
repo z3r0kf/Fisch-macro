@@ -46,7 +46,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [ ] Validate monitor enumeration and negative coordinates on multi-monitor Windows setups.
 - [ ] Validate mixed-DPI displays, Windows scaling, windowed/fullscreen and Roblox resizing.
 - [~] Add documented Win32 Roblox Player executable/window discovery, bind capture to the selected HWND/PID, verify the selected region still overlaps the same visible window, and stop on minimize/disappearance/replacement. Real multi-monitor/DPI/windowed/fullscreen validation remains outstanding.
-- [~] Timestamp captured frames and discard frames older than 0.75s before UI/fishing processing; detect minimized/disappeared/replaced Roblox windows. Frozen-frame, occlusion, loading-screen and capture-permission-specific classification still needs work.
+- [~] Timestamp captured frames and discard frames older than 0.75s before UI/fishing processing; detect minimized/disappeared/replaced Roblox windows; stop Auto Fishing after 3 seconds of identical frames. Occlusion, loading-screen and capture-permission-specific classification still needs work.
 - [ ] Provide calibration wizard with guided screenshots for cast, shake, bite, minigame, progress, catch and rod identity.
 - [ ] Provide clear sample quality feedback and reject low-detail, clipped, stale or inconsistent samples.
 - [ ] Build a labelled capture corpus across supported resolutions/scales and current Fisch UI versions.
@@ -111,7 +111,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [ ] Recalibrate when rod, bait, enchantment, buff, UI scale or game update changes.
 - [ ] Implement and replay-test each supported custom minigame as its own handler.
 - [x] Keep every unimplemented custom rod explicitly unsupported; never silently route it to standard reel logic.
-- [~] Add signal-driven Tranquility lane, Migu slash, Requiem rhythm and Oppressor parry handler primitives with confidence/freshness/sequence gates and deduplicated action intents. They are not yet connected to production visual detectors or live input; keep their capability status unsupported until that integration and live validation are complete.
+- [~] Add signal-driven Tranquility lane, Migu slash, Requiem rhythm and Oppressor parry handler primitives with confidence/freshness/sequence gates, deduplicated action intents and RodRuntime lifecycle integration. They are not yet connected to production visual detectors or live input; keep their capability status unsupported until that integration and live validation are complete.
 - [ ] Implement capture/label/export workflow so users can contribute samples without uploading private account data.
 - [ ] Add tests for rod identification ambiguity, stale samples, near-identical rods and changed hotbar slots.
 - [ ] Validate passive timing and progress modifiers against current game behaviour; do not let unverified passive guesses alter inputs.
@@ -216,7 +216,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Add JSON-serializable suite reporting without inventing metrics when a class has no samples.
 - [x] Add a shared optional-automation authorization gate that requires a READY planner decision and then rechecks feature enablement, explicit known costs, action/session budgets and confirmation.
 - [x] Add regression tests for suite metrics, insufficient/unknown-only datasets, invalid detector labels, planner rejection, and transaction budget/confirmation enforcement.
-- [~] Add a serialized visible-transaction executor that re-evaluates the planner, checks current enablement/Pause All, requires explicit costs and confirmation, rechecks foreground/window safety immediately before action, and records usage only after positive visual confirmation. Feature-specific screen recognizers and UI/game adapters still need integration.
+- [~] Add a serialized visible-transaction executor plus feature-specific Aquarium, Totem, Potion, Fish Appraiser and Treasure Appraiser planning bridges. They require current enablement/Pause All, explicit costs and confirmation, a final foreground/window check, and positive visual confirmation before usage is recorded. Production screen recognizers and UI/game input adapters still need integration.
 - [ ] Collect real positive and negative Fisch captures before publishing detector accuracy or changing thresholds. The new evaluator reports sample sufficiency but cannot manufacture a representative dataset.
 - [ ] Keep Windows desktop hooks, UI accessibility/layout, installer lifecycle and live-game behaviour as manual release gates; CI cannot prove these.
 
@@ -246,9 +246,10 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Add platform-independent tests for Roblox Player executable/title matching and capture-region overlap, including negative-coordinate monitor layouts.
 - [x] On Windows, discover the visible RobloxPlayerBeta.exe top-level window with documented Win32 APIs; bind monitoring to its HWND/PID and stop if it is minimized, disappears, is replaced, or moves outside the selected capture region.
 - [x] Timestamp monitor frames and reject frames older than 0.75 seconds before preview or fishing-engine processing.
+- [x] Stop Auto Fishing after 3 seconds of identical captured frames while leaving passive monitoring available.
 - [x] Add pure custom-handler state machines for Tranquility four-lane note timing, Migu slash avoidance, Requiem bounded input windows and Oppressor glowing-projectile parry. Reject stale, low-confidence, duplicate and out-of-order observations.
 - [x] Expose custom handler lifecycle through RodRuntime while retaining explicit registry registration; no custom rod is enabled by default.
-- [x] Add a serialized optional-transaction executor that blocks unknown costs, disabled/paused features, missing confirmation and failed foreground checks; never retries uncertain actions and records spend only after visible confirmation.
+- [x] Add a serialized optional-transaction executor and feature-specific Aquarium/Totem/Potion/Appraiser planning bridges; block unknown costs, disabled/paused features, missing confirmation and failed foreground checks, never retry uncertain actions, and record usage only after visible confirmation.
 - [ ] Add dedicated calibrated detectors and production input adapters for each custom rod handler.
-- [ ] Add per-feature visible-screen adapters and connect aquarium, totem, potion and appraisal actions to the transaction executor.
-- [ ] Validate window discovery, movement, scaling, minimized-window handling and stale-frame shutdown on the user's actual Windows desktop.
+- [~] Add feature-specific planner-to-transaction adapters for Aquarium, Totems, Potions, Fish Appraiser and Treasure Appraiser; production visible-screen recognizers, UI wiring and game-input callbacks remain outstanding.
+- [ ] Validate window discovery, movement, scaling, minimized-window handling, frozen-frame shutdown and stale-frame shutdown on the user's actual Windows desktop.
