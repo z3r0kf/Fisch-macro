@@ -58,6 +58,8 @@ class CalibrationToolsMixin:
         ttk.Button(row, text="CUSTOM ROD CALIBRATION", command=self._open_custom_rod_calibration).pack(side="left", padx=(8, 0))
         ttk.Button(section, text="OPTIONAL AUTOMATION VISUAL CALIBRATION",
                    command=self._open_optional_automation_visual_calibration).pack(anchor="w", pady=(8, 0))
+        ttk.Button(section, text="ADDITIONAL ROD MECHANIC CALIBRATION",
+                   command=self._open_additional_rod_mechanic_calibration).pack(anchor="w", pady=(6, 0))
         color_row = tk.Frame(section, bg="#171321")
         color_row.pack(fill="x", pady=(8, 0))
         tk.Label(color_row, text="HSV COLOUR:", bg="#171321", fg="#9ba8b8",
@@ -866,6 +868,198 @@ class CalibrationToolsMixin:
                    command=window.destroy).pack(side="right")
         feature_box.bind("<<ComboboxSelected>>", lambda _event: refresh())
         refresh()
+        window.transient(self.root)
+        window.grab_set()
+
+    def _open_additional_rod_mechanic_calibration(self):
+        """Calibrate verified colour-driven rod mechanics without assuming UI coordinates."""
+        if self._calibration_edit_locked():
+            return
+        if self.last_frame is None:
+            messagebox.showinfo(
+                "Live frame required",
+                "Start screen monitoring and show the selected rod's mechanic first.",
+                parent=self.root)
+            return
+        from rod_mechanic_detection import RodMechanicCalibration
+        from rod_mechanic_calibration_store import RodMechanicCalibrationStore
+        from fisch_detection import NormalizedRegion
+
+        window = tk.Toplevel(self.root)
+        window.title("Zero Client · Additional rod mechanic calibration")
+        window.configure(bg="#0b0a12")
+        window.geometry("600x540")
+        window.minsize(560, 500)
+        body = tk.Frame(window, bg="#0b0a12", padx=16, pady=14)
+        body.pack(fill="both", expand=True)
+        tk.Label(body, text="ADDITIONAL ROD MECHANIC CALIBRATION",
+                 bg="#0b0a12", fg="#edf2f7",
+                 font=("Segoe UI", 12, "bold")).pack(anchor="w")
+        tk.Label(
+            body,
+            text=("Calibrate only visible signals from the current game build. "
+                  "This saves detection settings; it does not activate a rod handler. "
+                  "Stellarwave and Splitbranch require image-template calibration and "
+                  "are intentionally not offered by this colour-only wizard."),
+            bg="#0b0a12", fg="#9ba8b8", wraplength=550, justify="left"
+        ).pack(anchor="w", pady=(6, 12))
+
+        form = tk.Frame(body, bg="#0b0a12")
+        form.pack(fill="x")
+
+        def field(label, default=""):
+            row = tk.Frame(form, bg="#0b0a12")
+            row.pack(fill="x", pady=3)
+            tk.Label(row, text=label, width=18, anchor="w",
+                     bg="#0b0a12", fg="#c7c1d5").pack(side="left")
+            value = tk.StringVar(value=default)
+            ttk.Entry(row, textvariable=value, width=34).pack(side="left", fill="x", expand=True)
+            return value
+
+        rod_var = field("Rod", self.active_rod_profile_name)
+        hit_line_var = field("Note hit-line Y", "0.5")
+        variant_var = tk.StringVar(value="Resistant Composition")
+        variant_row = tk.Frame(form, bg="#0b0a12")
+        variant_row.pack(fill="x", pady=3)
+        tk.Label(variant_row, text="Lullaby variant", width=18, anchor="w",
+                 bg="#0b0a12", fg="#c7c1d5").pack(side="left")
+        variant_box = ttk.Combobox(
+            variant_row, textvariable=variant_var, state="readonly",
+            values=("Resistant Composition", "Quickening Symphony",
+                    "Strengthening Melody", "Fortuitous Harmony",
+                    "Prismatic Sinfonia", "Serene Hymn"), width=31)
+        variant_box.pack(side="left")
+
+        detector_var = tk.StringVar(value="Pinion's Aria")
+        detector_row = tk.Frame(form, bg="#0b0a12")
+        detector_row.pack(fill="x", pady=3)
+        tk.Label(detector_row, text="Mechanic", width=18, anchor="w",
+                 bg="#0b0a12", fg="#c7c1d5").pack(side="left")
+        detector_box = ttk.Combobox(
+            detector_row, textvariable=detector_var, state="readonly",
+            values=("Pinion's Aria", "Lullaby", "Halibut Harpoon", "Noiseform"), width=31)
+        detector_box.pack(side="left")
+
+        samples = {"region": None, "primary_color": None, "secondary_color": None}
+        status = tk.Label(body, text="Region: missing · Primary: missing · Secondary: missing",
+                          bg="#171321", fg="#f2c66d", padx=10, pady=9,
+                          justify="left", wraplength=540)
+        status.pack(fill="x", pady=(12, 8))
+
+        def refresh():
+            status.configure(text=(
+                "Region: " + ("captured" if samples["region"] else "missing")
+                + " · Primary: " + ("sampled" if samples["primary_color"] else "missing")
+                + " · Secondary: " + ("sampled" if samples["secondary_color"] else "missing")
+            ))
+
+        def select_sample(title, key):
+            frame = self.last_frame.copy().convert("RGB")
+            width, height = frame.size
+            scale = min(1.0, 900 / width, 600 / height)
+            sw, sh = max(1, int(width * scale)), max(1, int(height * scale))
+            child = tk.Toplevel(window)
+            child.title("Select " + title)
+            canvas = tk.Canvas(child, width=sw, height=sh, highlightthickness=1)
+            canvas.pack(padx=8, pady=8)
+            photo = ImageTk.PhotoImage(frame.resize((sw, sh)))
+            canvas.create_image(0, 0, image=photo, anchor="nw")
+            canvas.image = photo
+            selection = {"start": None, "end": None, "rect": None}
+
+            def down(event):
+                x, y = max(0, min(sw, event.x)), max(0, min(sh, event.y))
+                selection["start"] = (x, y)
+                selection["end"] = (x, y)
+                if selection["rect"] is not None:
+                    canvas.delete(selection["rect"])
+                selection["rect"] = canvas.create_rectangle(
+                    x, y, x + 1, y + 1, outline="#50d890", width=2)
+
+            def move(event):
+                if selection["start"] is None:
+                    return
+                x, y = max(0, min(sw, event.x)), max(0, min(sh, event.y))
+                selection["end"] = (x, y)
+                canvas.coords(selection["rect"], *selection["start"], x, y)
+
+            def save():
+                if selection["start"] is None or selection["end"] is None:
+                    messagebox.showwarning("Selection required", "Drag a box first.", parent=child)
+                    return
+                x0, y0 = selection["start"]
+                x1, y1 = selection["end"]
+                left, right = sorted((x0, x1))
+                top, bottom = sorted((y0, y1))
+                l, r = round(left / sw * width), round(right / sw * width)
+                t, b = round(top / sh * height), round(bottom / sh * height)
+                if r - l < 3 or b - t < 3:
+                    messagebox.showwarning("Selection too small", "Select at least 3×3 pixels.", parent=child)
+                    return
+                if key == "region":
+                    samples[key] = NormalizedRegion(
+                        l / width, t / height, (r-l) / width, (b-t) / height)
+                else:
+                    samples[key] = sample_hsv_range(frame.crop((l, t, r, b)))
+                refresh()
+                child.destroy()
+
+            canvas.bind("<Button-1>", down)
+            canvas.bind("<B1-Motion>", move)
+            ttk.Button(child, text="SAVE SELECTION", command=save).pack(pady=(0, 8))
+            child.transient(window)
+            child.grab_set()
+
+        actions = tk.Frame(body, bg="#0b0a12")
+        actions.pack(fill="x", pady=4)
+        ttk.Button(actions, text="1 · SELECT MINIGAME REGION",
+                   command=lambda: select_sample("minigame region", "region")).pack(fill="x", pady=3)
+        ttk.Button(actions, text="2 · SAMPLE PRIMARY SIGNAL COLOUR",
+                   command=lambda: select_sample("primary signal colour", "primary_color")).pack(fill="x", pady=3)
+        ttk.Button(actions, text="3 · SAMPLE SECONDARY SIGNAL COLOUR",
+                   command=lambda: select_sample("secondary signal colour", "secondary_color")).pack(fill="x", pady=3)
+
+        def save_calibration():
+            name = detector_var.get()
+            required = ["region", "primary_color"]
+            if name in ("Lullaby", "Halibut Harpoon", "Noiseform"):
+                required.append("secondary_color")
+            missing = [key for key in required if samples[key] is None]
+            if missing:
+                messagebox.showwarning(
+                    "Calibration incomplete", "Capture these first: " + ", ".join(missing),
+                    parent=window)
+                return
+            if rod_var.get().strip().casefold() != name.casefold():
+                messagebox.showwarning(
+                    "Rod mismatch", "The rod field must match the selected mechanic.",
+                    parent=window)
+                return
+            try:
+                calibration = RodMechanicCalibration(
+                    rod_name=name, region=samples["region"],
+                    primary_color=samples["primary_color"],
+                    secondary_color=samples["secondary_color"],
+                    hit_line_y=(float(hit_line_var.get()) if name == "Pinion's Aria" else None),
+                    variant_name=(variant_var.get() if name == "Lullaby" else ""),
+                )
+                path = RodMechanicCalibrationStore().save(calibration)
+            except Exception as exc:
+                messagebox.showerror("Rod mechanic calibration", str(exc), parent=window)
+                return
+            window.destroy()
+            messagebox.showinfo(
+                "Rod mechanic calibration saved",
+                f"Saved {name}.\n{path}\nThis is a detector profile only; "
+                "the custom handler remains disabled until replay and live validation.",
+                parent=self.root)
+
+        footer = tk.Frame(body, bg="#0b0a12")
+        footer.pack(fill="x", pady=(8, 0))
+        ttk.Button(footer, text="SAVE MECHANIC CALIBRATION",
+                   command=save_calibration).pack(side="left")
+        ttk.Button(footer, text="CANCEL", command=window.destroy).pack(side="left", padx=8)
+        detector_box.bind("<<ComboboxSelected>>", lambda _event: refresh())
         window.transient(self.root)
         window.grab_set()
 
