@@ -52,5 +52,26 @@ class CaptureDatasetTests(unittest.TestCase):
                 store.save_sample(image, SAMPLE_LABELS[0], {"left": 0, "top": 0, "width": 0, "height": 8})
 
 
+
+    def test_saves_optional_rod_profile_identity(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = CaptureDataset(Path(folder) / "captures")
+            image = Image.new("RGB", (16, 12), (90, 30, 150))
+            _, metadata_path = store.save_sample(
+                image, "bite_indicator",
+                {"left": 0, "top": 0, "width": 16, "height": 12},
+                profile_name="My Rod",
+            )
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            self.assertEqual(metadata["profile_name"], "My Rod")
+
+    def test_rejects_invalid_rod_profile_identity(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = CaptureDataset(Path(folder))
+            image = Image.new("RGB", (8, 8))
+            region = {"left": 0, "top": 0, "width": 8, "height": 8}
+            with self.assertRaises(ValueError):
+                store.save_sample(image, "bite_indicator", region, profile_name=" " * 2)
+
 if __name__ == "__main__":
     unittest.main()
