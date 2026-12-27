@@ -5,6 +5,7 @@ and evaluation, and never sends input or accesses the Roblox process.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,6 +69,11 @@ class CaptureReplay:
                     raise ValueError("image path escapes the capture dataset")
                 if not image_path.is_file():
                     raise ValueError("capture image is missing")
+                digest = metadata.get("sha256")
+                if digest is not None and (
+                        not isinstance(digest, str) or len(digest) != 64
+                        or any(ch not in "0123456789abcdef" for ch in digest.casefold())):
+                    raise ValueError("capture image SHA-256 metadata is malformed")
                 region = metadata.get("region")
                 required = ("left", "top", "width", "height")
                 if not isinstance(region, dict) or any(key not in region for key in required):
@@ -98,6 +104,17 @@ class CaptureReplay:
         for metadata_path, metadata in self._records:
             image_path = (metadata_path.parent / metadata["image"]).resolve()
             try:
+                expected_digest = None
+                try:
+                    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+                    expected_digest = metadata.get("sha256")
+                except (OSError, ValueError, TypeError):
+                    expected_digest = None
+                if expected_digest is not None:
+                    actual_digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
+                    if actual_digest != expected_digest:
+                        self.issues.append(ReplayIssue(metadata_path, "capture image SHA-256 does not match metadata"))
+                        continue
                 with Image.open(image_path) as source:
                     image = source.convert("RGB").copy()
                 expected_size = metadata.get("image_size")
