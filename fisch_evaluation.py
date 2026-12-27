@@ -312,6 +312,26 @@ def evaluate_custom_rod_replay(
         positive_labels = ("dreambreaker_reversal",)
         def predictions(signals):
             return {"dreambreaker_reversal": signals["control_reversed"]}
+    elif rod in {"bellona's war axe", "bellona"}:
+        positive_labels = ("bellona_dual_fish",)
+        def predictions(signals):
+            return {
+                "bellona_dual_fish": (
+                    isinstance(signals.get("control"), dict)
+                    and isinstance(signals.get("markers"), list)
+                    and len(signals["markers"]) == 2
+                )
+            }
+    elif rod == "remembrance":
+        positive_labels = ("remembrance_dual_marker",)
+        def predictions(signals):
+            return {
+                "remembrance_dual_marker": (
+                    isinstance(signals.get("control"), dict)
+                    and isinstance(signals.get("markers"), list)
+                    and len(signals["markers"]) == 2
+                )
+            }
     else:
         raise ValueError(f"no custom detector replay evaluator for {calibration.rod_name!r}")
 
