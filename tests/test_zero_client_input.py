@@ -89,6 +89,40 @@ class SafeInputTests(unittest.TestCase):
         finally:
             controller.close()
 
+    def test_rearm_is_blocked_until_failed_release_is_confirmed(self):
+        class RecoveringBackend(FakeBackend):
+            def __init__(self):
+                super().__init__()
+                self.fail_release = False
+            def release_left(self):
+                if self.fail_release:
+                    raise RuntimeError("release not yet confirmed")
+                self.events.append("release_left")
+
+        backend = RecoveringBackend()
+        controller = SafeInputController(
+            backend, focus_check=lambda: True, max_hold_seconds=.5)
+        try:
+            controller.arm()
+            controller.hold_left()
+            backend.fail_release = True
+            with self.assertRaises(RuntimeError):
+                controller.disarm()
+            self.assertIn("left", controller.held_inputs)
+            with self.assertRaisesRegex(RuntimeError, "remain unreleased"):
+                controller.arm()
+            self.assertFalse(controller.armed)
+            backend.fail_release = False
+            deadline = time.monotonic() + .5
+            while controller.held_inputs and time.monotonic() < deadline:
+                time.sleep(.01)
+            self.assertFalse(controller.held_inputs)
+            controller.arm()
+            self.assertTrue(controller.armed)
+            self.assertEqual(backend.events, ["press_left", "release_left"])
+        finally:
+            controller.close()
+
     def test_independent_watchdog_releases_when_control_loop_stalls(self):
         controller = SafeInputController(
             self.backend, focus_check=lambda: True, max_hold_seconds=.05)
