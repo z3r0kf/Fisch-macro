@@ -228,3 +228,13 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Require at least 20 positive and 20 negative samples per detector before the UI reports minimum sample coverage met; this is a baseline coverage check, not proof of release accuracy.
 - [x] Reject malformed replay region values and frame/region dimension mismatches instead of coercing them.
 - [ ] Gather diverse, representative captures at supported UI scales/resolutions and Fisch versions; evaluate false triggers and misses before adjusting detector thresholds.
+
+
+## Profile isolation and transaction-gate hardening (2026-12-27)
+
+- [x] Tag newly saved local capture samples with the active rod profile.
+- [x] Filter calibrated replay evaluation to the exact active rod profile so captures from different rods cannot contaminate each other's metrics.
+- [x] Keep legacy captures without profile identity out of profile-specific evaluation; recapture them under the intended profile.
+- [x] Require the caller to pass the current automation preference state into the optional transaction gate. The expected value is `AutomationPreferences.is_active(feature)`, so Pause All also blocks transactions.
+- [x] Add regression coverage for profile isolation, metadata identity and explicit automation-toggle enforcement.
+- [ ] Connect each future optional UI adapter to the combined preference + planner + budget gate immediately before its actual game action; no such game adapters are claimed complete.
