@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 import tempfile
 import unittest
 from pathlib import Path
@@ -41,6 +42,25 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
             self.assertEqual(store.load("MiguRod"), profile)
             self.assertTrue(store.delete("MiguRod"))
             self.assertFalse(store.delete("MiguRod"))
+
+    def test_custom_calibration_store_separates_variant_and_mastery(self):
+        with tempfile.TemporaryDirectory() as temp:
+            store = CustomRodVisualCalibrationStore(Path(temp))
+            base = self.calibration("MiguRod")
+            night = replace(base, variant_name="Night Form", mastery_unlocked=True)
+            store.save(base)
+            store.save(night)
+            self.assertEqual(store.load("MiguRod"), base)
+            self.assertEqual(store.load("MiguRod", "Night Form", True), night)
+            with self.assertRaises(FileNotFoundError):
+                store.load("MiguRod", "Night Form", False)
+
+    def test_custom_calibration_rejects_invalid_variant_and_mastery(self):
+        base = self.calibration("MiguRod")
+        with self.assertRaises(ValueError):
+            replace(base, variant_name="x" * 65)
+        with self.assertRaises(ValueError):
+            replace(base, mastery_unlocked=1)
 
     def test_custom_calibration_store_rejects_unsupported_schema(self):
         with tempfile.TemporaryDirectory() as temp:
