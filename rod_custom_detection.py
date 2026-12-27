@@ -283,9 +283,9 @@ class CustomRodVisualCalibrationStore:
             special_key=payload.get("special_key", "right"),
         )
 
-    def delete(self, rod_name: str) -> bool:
+    def delete(self, rod_name: str, variant_name: str = "", mastery_unlocked: bool = False) -> bool:
         try:
-            self._path(rod_name).unlink()
+            self._path(rod_name, variant_name, mastery_unlocked).unlink()
             return True
         except FileNotFoundError:
             return False
