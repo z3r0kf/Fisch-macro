@@ -313,21 +313,18 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertIn("without a confirmed catch", result.reason)
         self.assertFalse(self.inputs.armed)
 
-    def test_cast_is_not_verified_when_cast_ui_never_appears(self):
+    def test_cast_meter_is_positive_evidence_before_release_and_clears_afterward(self):
         sequence = [
-            empty_signals(),
+            empty_signals(),  # begin cast charge
             with_signals(cast=BarDetection(BarReading(.3, .2, .4, .99), .99, "cast")),
-            empty_signals(),
-            empty_signals(),
+            empty_signals(), empty_signals(),  # cast meter disappeared after release
         ]
         engine = self.make_engine(sequence)
         engine.start()
-        engine.process_frame(self.frame)  # begin cast charge
+        engine.process_frame(self.frame)
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.CAST_VERIFY)
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.CAST_VERIFY)
-        self.assertEqual(engine.process_frame(self.frame).state, FishingState.CAST_VERIFY)
-        self.clock.advance(3.1)
-        self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.SHAKING)
         self.assertFalse(self.inputs.held_inputs)
 
     def test_perfect_cast_setting_updates_live_cast_controller(self):
