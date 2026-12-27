@@ -46,7 +46,7 @@ class FischFrameAnalyzer:
         """Analyze only requested signals; None runs the full calibration test."""
         allowed = {
             "cast", "cast_ui", "shake", "bite", "minigame",
-            "reel", "progress", "progress_ui", "catch",
+            "reel", "progress", "progress_ui", "catch", "failure",
         }
         if stages is None:
             requested = allowed
@@ -74,6 +74,7 @@ class FischFrameAnalyzer:
                 progress=ProgressDetection(None, 0.0, reason),
                 progress_ui=missing_template(),
                 catch=missing_template(),
+                failure=missing_template(),
             )
 
         def missing_template(stage: str) -> TemplateDetection:
@@ -145,8 +146,10 @@ class FischFrameAnalyzer:
                 "empty progress track confidently detected")
         catch = (self.templates.detect(frame, "catch").detection
                  if "catch" in requested else missing_template("catch"))
+        failure = (self.templates.detect(frame, "failure").detection
+                   if "failure" in requested else missing_template("failure"))
         return FischFrameSignals(
             cast=cast, cast_ui=cast_ui, shake=shake, bite=bite,
             minigame=minigame, reel=reel, progress=progress,
-            progress_ui=progress_ui, catch=catch,
+            progress_ui=progress_ui, catch=catch, failure=failure,
         )
