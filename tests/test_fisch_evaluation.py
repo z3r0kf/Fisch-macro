@@ -100,7 +100,7 @@ class ReplayEvaluationTests(unittest.TestCase):
             detector = lambda frame: frame.metadata_path.stem == "positive"
             report = evaluate_detector_suite(
                 CaptureReplay(root), {"bite_indicator": detector},
-                min_positive_samples=2, min_negative_samples=2,
+                min_positive_samples=3, min_negative_samples=2,
             )["bite_indicator"]
             self.assertEqual((report.positive_samples, report.negative_samples), (2, 2))
             self.assertFalse(report.sufficient_samples)
