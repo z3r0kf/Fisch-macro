@@ -20,6 +20,7 @@ class CustomRodVisualCalibration:
     region: NormalizedRegion
     primary_color: HSVRange
     secondary_color: HSVRange | None = None
+    tertiary_color: HSVRange | None = None
     hit_line_y: float | None = None
     minimum_component_area: int = 4
     minimum_confidence: float = 0.97
@@ -37,6 +38,8 @@ class CustomRodVisualCalibration:
             raise TypeError("primary_color must be a calibrated HSVRange")
         if self.secondary_color is not None and not isinstance(self.secondary_color, HSVRange):
             raise TypeError("secondary_color must be an HSVRange or None")
+        if self.tertiary_color is not None and not isinstance(self.tertiary_color, HSVRange):
+            raise TypeError("tertiary_color must be an HSVRange or None")
         if (isinstance(self.minimum_confidence, bool)
                 or not isinstance(self.minimum_confidence, (int, float))
                 or not math.isfinite(self.minimum_confidence)
@@ -85,6 +88,14 @@ def detect_custom_rod_signals(frame: Image.Image, calibration: CustomRodVisualCa
     if name == "tranquility":
         if calibration.hit_line_y is None:
             raise ValueError("Tranquility requires a calibrated hit_line_y")
+        if calibration.tertiary_color is None:
+            raise ValueError("Tranquility requires a separately calibrated fake-progress/decoy colour")
+        decoys = find_color_components(
+            crop, calibration.tertiary_color,
+            min_area=calibration.minimum_component_area, max_components=20,
+        )
+        if any(item.confidence < calibration.minimum_confidence for item in decoys):
+            raise ValueError("Tranquility fake-progress/decoy detection is ambiguous")
         notes = []
         for item in primary:
             lane = min(3, int(item.centroid_x / crop.width * 4))
@@ -96,7 +107,7 @@ def detect_custom_rod_signals(frame: Image.Image, calibration: CustomRodVisualCa
         confidence = min((item["confidence"] for item in notes), default=1.0)
         return {**_meta(sequence, captured_at, now, confidence),
                 "hit_line_y": calibration.hit_line_y, "hit_window": 0.02,
-                "notes": notes, "locked_lanes": [], "fake_progress": False}
+                "notes": notes, "locked_lanes": [], "fake_progress": bool(decoys)}
     if name == "migurod":
         if calibration.secondary_color is None:
             raise ValueError("MiguRod requires a separately calibrated control-bar colour")
