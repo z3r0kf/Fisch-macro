@@ -44,3 +44,6 @@ These wrappers use the shared visible transaction executor and are covered by de
 The bridge refuses to act when a pre-action checkpoint is missing, when a stale success/result template is already visible, when the semantic reader does not return a current dictionary, when confirmation/feature enablement is absent, or when the post-action result is not visibly confirmed. It never interprets pixels as currency, inventory count, item identity, fish identity or appraisal values by itself.
 
 The five workflows remain locked in the UI because feature-specific semantic readers (inventory/weather/time/potion duration/fish attributes/multipliers), live input mappings and real-game result templates are still required. A callback interface is not a substitute for those implementations or live tests.
+
+
+The desktop shell exposes a bridge configurator that supplies the current captured frame, checks Roblox foreground focus and Pause All, and uses `AutomationPreferences.is_active(feature)` for the final feature-enabled gate. It intentionally requires an explicit semantic reader and per-feature input callbacks; the app does not provide placeholder callbacks or unlock any optional action without them.
