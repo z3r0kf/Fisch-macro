@@ -804,9 +804,7 @@ class CalibrationToolsMixin:
             window.destroy()
             messagebox.showinfo("Custom calibration saved",
                 f"Saved {name} · {variant_var.get().strip() or 'Base'} · "
-                f"Mastery {'on' if mastery_var.get() else 'off'}.
-{path}
-"
+                f"Mastery {'on' if mastery_var.get() else 'off'}." + chr(10) + str(path) + chr(10) +
                 "This calibration is stored separately and does not activate an unverified handler.",
                 parent=self.root)
 
