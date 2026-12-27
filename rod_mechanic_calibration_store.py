@@ -6,6 +6,7 @@ from PIL import Image
 
 from fisch_detection import NormalizedRegion
 from fisch_vision import HSVRange
+from rod_mechanic_detection import RodMechanicCalibration
 
 
 class RodMechanicCalibrationStore:
