@@ -1,0 +1,252 @@
+# Zero Client — Implementation and Test Checklist
+
+**Branch:** `rebuild/zero-client-desktop`  
+**Rule:** A checkbox is checked only after the corresponding implementation has been exercised by an automated test or a documented manual test. “Implemented” without test evidence remains unchecked. Real Fisch gameplay items are explicitly marked **test in Roblox**.
+
+## Release gates
+- [ ] Python compile check passes on Windows.
+- [ ] Core unit-test workflow passes.
+- [ ] Rod mechanics regression workflow passes.
+- [ ] Windows executable builds and exists.
+- [ ] Windows installer builds and exists.
+- [ ] Installer install/uninstall smoke test passes.
+- [ ] Release artifact is uploaded and downloadable.
+- [ ] Final Windows build is tested on user's PC.
+- [ ] Final fishing cycle is **test in Roblox**.
+
+## Specification files and project safety
+- [ ] Full user specification saved as SPEC.md.
+- [ ] PROGRESS.md maintained with evidence for completed checks.
+- [ ] Changes committed incrementally on `rebuild/zero-client-desktop`.
+- [ ] No force-push, branch deletion, or merge to main.
+- [ ] No fake data, dead controls, or untested “working” claims.
+- [ ] No injection or process-memory reading.
+- [ ] Existing capture/fishing backend preserved until replacements are verified.
+
+## Window shell and global controls
+- [ ] pywebview is the visible desktop UI.
+- [ ] Tk host fully removed after all services are ported and tested.
+- [ ] Frameless rounded window.
+- [ ] 1672×941 design canvas and proportional scaling.
+- [ ] Custom title bar.
+- [ ] Title bar drag.
+- [ ] Minimise button.
+- [ ] Maximise/restore button.
+- [ ] Close button stops automation and releases held inputs before closing.
+- [ ] Always-on-top setting works.
+- [ ] F6 starts fishing.
+- [ ] F7 stops fishing and releases mouse button.
+- [ ] Roblox focus loss pauses automation safely.
+
+## Visual assets and design
+- [ ] PNG logo in /assets.
+- [ ] PNG monkey mascot in /assets (purple sunglasses with digital symbols).
+- [ ] PNG fishing scene in /assets (sunset, water, hills, rod silhouette).
+- [ ] PNG mountain silhouette in /assets.
+- [ ] Figtree font loaded/fallback handled.
+- [ ] Palette, card borders, radius, button gradient and glow match specification.
+- [ ] Sidebar width, border, spacing and active/inactive states match.
+- [ ] Filled purple icon set used consistently.
+- [ ] Hover glow only on interactive elements.
+- [ ] Responsive proportional scaling checked at multiple window sizes.
+
+## Sidebar and navigation
+- [ ] Dashboard navigation.
+- [ ] Auto Fishing navigation.
+- [ ] Automations navigation.
+- [ ] Automations enabled-count badge updates live.
+- [ ] Settings navigation.
+- [ ] Statistics navigation.
+- [ ] Logs navigation.
+- [ ] Rod Profiles navigation.
+- [ ] Support navigation.
+- [ ] Bottom version card opens update check.
+- [ ] “Latest Version” appears only after successful version comparison.
+- [ ] Bottom mountain artwork visible.
+
+## Header and app connection
+- [ ] Welcome header and username styling.
+- [ ] Greeting subtitle and divider.
+- [ ] Connected pill shows actual Roblox detection.
+- [ ] Not Found state shown when Roblox is absent.
+- [ ] Connection pill click rescans Roblox.
+- [ ] Fisch button brings Roblox window to foreground.
+- [ ] Header remains correctly laid out when scaled.
+
+## Dashboard statistics
+- [ ] Catches Today uses real catch events.
+- [ ] Catches Today resets at local midnight without losing lifetime total.
+- [ ] Yesterday comparison and trend use persisted real values.
+- [ ] Session Time counts only while fishing.
+- [ ] Session timer pauses/stops correctly and persists total time.
+- [ ] Success Rate uses caught ÷ (caught + lost), with zero-denominator handled.
+- [ ] Lifetime catches persist.
+- [ ] Rank is Level 1 + one level per 100 lifetime catches.
+- [ ] Catches card opens Statistics.
+- [ ] Success Rate card opens Statistics.
+- [ ] Rank card opens Statistics.
+- [ ] No fabricated sample statistics are displayed.
+
+## Dashboard Auto Fishing panel
+- [ ] Panel heading and explanatory text.
+- [ ] Live status states: Ready to Fish, Casting, Shaking, Reeling, Paused, Error.
+- [ ] Start Fishing focuses Roblox and starts only after readiness checks.
+- [ ] Missing Roblox produces clear error.
+- [ ] Missing/incomplete calibration produces clear error.
+- [ ] Stop Fishing works and releases owned inputs.
+- [ ] Stop button disabled while idle and enabled while running.
+- [ ] Rod Selection dropdown lists saved Rod Profiles.
+- [ ] All Rods selection works if supported by engine.
+- [ ] Auto Reel switch works and syncs with Automations page.
+- [ ] Auto Cast switch works and syncs with Automations page.
+- [ ] Auto Shake switch works and syncs with Automations page.
+- [ ] Auto Catch switch works and syncs with Automations page.
+- [ ] Fishing artwork is loaded from PNG asset.
+
+## Detector Status panel
+- [ ] Cast Detection status reflects real detector result.
+- [ ] Bite Detection status reflects real detector result.
+- [ ] Reel Detection status reflects real detector result.
+- [ ] Catch Detection status reflects real detector result.
+- [ ] Screen Capture status reflects actual capture health.
+- [ ] Pass/fail/untested states use correct colours and symbols.
+- [ ] All Good appears only when all five checks pass.
+- [ ] Check Setup appears when one or more checks are not passing.
+- [ ] Live reel-bar preview displays actual captured region.
+- [ ] Preview updates without fabricated detector output.
+- [ ] Detectors Active reflects active runtime.
+- [ ] Detectors Idle reflects stopped runtime.
+
+## Quick Actions and activity
+- [ ] Calibrate Screen opens calibration overlay/workflow.
+- [ ] Calibration overlay supports drag selection for cast bar.
+- [ ] Calibration overlay supports drag selection for shake area.
+- [ ] Calibration overlay supports drag selection for reel bar.
+- [ ] Calibration can save and reload regions.
+- [ ] Test Detectors runs actual available detector checks.
+- [ ] Off-screen/unobservable detectors remain untested.
+- [ ] Open Settings opens Settings page.
+- [ ] View Logs opens Logs page.
+- [ ] Recent Activity records real events.
+- [ ] Recent Activity shows newest three events in correct order.
+- [ ] Relative activity timestamps update correctly.
+- [ ] View All opens Logs.
+- [ ] Promo card uses monkey PNG and crown decoration.
+- [ ] Discord button opens configured DISCORD_URL.
+- [ ] Discord invite supplied by user before enabling the real link.
+
+## Footer
+- [ ] Footer status reflects actual app/runtime state or error.
+- [ ] Capture performance reflects measured capture lag.
+- [ ] Running smoothly / Running slow threshold is tested.
+- [ ] Creator credit is visible and non-clickable.
+
+## Auto Fishing page
+- [ ] Auto Fishing page layout and navigation.
+- [ ] Start control.
+- [ ] Stop control.
+- [ ] Cast hold-time slider updates engine setting.
+- [ ] Shake delay slider updates engine setting.
+- [ ] Reel sensitivity slider updates engine setting.
+- [ ] Delay-between-casts slider updates engine setting.
+- [ ] Values validate, persist, and reload.
+- [ ] Controls remain synchronized with Dashboard.
+
+## Automations page
+- [ ] Auto Reel toggle, explanation, persistence and execution.
+- [ ] Auto Cast toggle, explanation, persistence and execution.
+- [ ] Auto Shake toggle, explanation, persistence and execution.
+- [ ] Auto Catch toggle, explanation, persistence and execution.
+- [ ] Auto Equip Rod toggle, explanation and persistence.
+- [ ] Auto Equip Rod presses configured rod hotbar key on start.
+- [ ] Dashboard switches sync with Automations page.
+- [ ] Sidebar badge counts enabled automations accurately.
+- [ ] All input automation releases held inputs on stop/error/focus loss.
+
+## Settings page
+- [ ] Settings page layout.
+- [ ] Username field saves and reloads.
+- [ ] Start/stop hotkey settings work.
+- [ ] Always-on-top toggle works.
+- [ ] Reset to defaults requires safe confirmation and works.
+- [ ] Settings persist after restart.
+
+## Statistics page
+- [ ] Statistics page layout.
+- [ ] Catches-per-day chart uses persisted real data.
+- [ ] Caught total is accurate.
+- [ ] Lost total is accurate.
+- [ ] Success rate is accurate.
+- [ ] Total fishing time is accurate.
+- [ ] Stats survive restart.
+- [ ] No fabricated values.
+
+## Logs page
+- [ ] Logs page layout.
+- [ ] Timestamped history records real app/fishing events.
+- [ ] Filter searches/filters entries.
+- [ ] Clear logs works with confirmation.
+- [ ] Export logs writes a usable file.
+- [ ] View All routes to Logs.
+- [ ] Logs can be copied for support.
+
+## Rod Profiles page
+- [ ] Rod Profiles page layout.
+- [ ] Add profile works and persists.
+- [ ] Edit profile works and persists.
+- [ ] Duplicate profile works and persists.
+- [ ] Delete profile works with confirmation.
+- [ ] Store bar colours.
+- [ ] Store colour tolerance.
+- [ ] Store reel timing.
+- [ ] Profile selector updates Dashboard and fishing engine.
+- [ ] Profile data survives restart.
+- [ ] Rod-specific mechanics are **test in Roblox**.
+
+## Support page
+- [ ] Support page layout.
+- [ ] Setup guide is accessible and actionable.
+- [ ] Discord button opens configured invite.
+- [ ] Copy logs for bug report works.
+- [ ] Missing Discord invite is clearly identified as user-dependent.
+
+## Catch/loss tracking and persistence
+- [ ] Catch event is detected from visible-screen evidence.
+- [ ] Loss/failure event is detected from visible-screen evidence.
+- [ ] Event classification avoids double-counting.
+- [ ] Event timestamp and day bucket persist.
+- [ ] Daily catch counts persist and reset at local midnight.
+- [ ] Lifetime catches/losses persist.
+- [ ] Success-rate calculation tested for normal and zero-event cases.
+- [ ] Fishing session duration persists.
+- [ ] Restart/recovery tests cover stats and logs.
+
+## Fishing automation logic
+- [ ] Auto Cast sends ordinary OS input only.
+- [ ] Auto Cast waits for valid state and respects configured timing.
+- [ ] Auto Catch classifies caught/lost outcomes from screen signals.
+- [ ] Auto Catch logs event and updates statistics exactly once.
+- [ ] Auto Equip Rod presses configured hotbar key on start.
+- [ ] Manual override and emergency stop work.
+- [ ] Focus-loss pause and stop cleanup work.
+- [ ] Standard fishing end-to-end is **test in Roblox**.
+- [ ] Cast, bite, reel and catch/loss detector accuracy is **test in Roblox**.
+- [ ] Repeated catch cycles and recovery are **test in Roblox**.
+
+## Old Tk host removal gate
+- [ ] Inventory every service currently supplied by main.py/Tk.
+- [ ] Port screen capture lifecycle to non-Tk service.
+- [ ] Port fishing engine lifecycle to non-Tk service.
+- [ ] Port calibration and profile management to non-Tk service.
+- [ ] Port settings, stats, logs and update check to non-Tk services.
+- [ ] Port shutdown and input-release handling.
+- [ ] Add automated tests for the replacement services.
+- [ ] Verify all pywebview bridge methods use the replacement services.
+- [ ] Remove Tk imports and hidden Tk root only after all above pass.
+- [ ] Verify packaged app launches and shuts down on Windows.
+
+## Final user handoff
+- [ ] Final successful Windows installer download link supplied.
+- [ ] Final successful portable executable/download supplied if available.
+- [ ] Exact items requiring user action listed together.
+- [ ] User receives a concise real-world test list, including **test in Roblox** items.
