@@ -147,6 +147,30 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
         self.assertTrue(result["projectile"]["glowing"])
         self.assertGreater(result["projectile"]["landing_x"], 0.5)
 
+    def test_verdant_oath_detects_fish_and_split_green_safe_zone(self):
+        image = frame_with_blocks([
+            ((70, 40, 79, 49), (0, 255, 255)),
+            ((55, 55, 104, 64), (85, 255, 255)),
+        ])
+        result = detect_custom_rod_signals(
+            image, self.calibration("Verdant Oath", GREEN),
+            sequence=8, captured_at=4.0, now=4.01)
+        self.assertLess(result["control"]["left"], result["control"]["right"])
+        self.assertAlmostEqual(result["fish"]["x"], 0.46875)
+
+    def test_dreambreaker_requires_three_signals_and_detects_reversal(self):
+        image = frame_with_blocks([
+            ((0, 80, 39, 89), (0, 255, 255)),
+            ((90, 40, 99, 49), (85, 255, 255)),
+            ((60, 55, 89, 64), (160, 255, 255)),
+        ])
+        calibration = replace(self.calibration("Dreambreaker", GREEN, tertiary=BLUE),
+                              progress_threshold=0.2)
+        result = detect_custom_rod_signals(image, calibration,
+                                            sequence=9, captured_at=5.0, now=5.01)
+        self.assertTrue(result["control_reversed"])
+        self.assertAlmostEqual(result["progress"], 0.25)
+
     def test_stale_and_future_frames_are_rejected(self):
         image = frame_with_blocks([((10, 10, 19, 19), (0, 255, 255))])
         calibration = self.calibration("Tranquility", hit_line=0.5, tertiary=GREEN)
