@@ -208,7 +208,7 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(engine.metrics.catches_confirmed, 1)
         self.assertEqual(states[-3], FishingState.CAST_VERIFY)
         self.assertEqual(states[-2], FishingState.CAST_VERIFY)
-        self.assertEqual(states[-1], FishingState.CAST_VERIFY)
+        self.assertEqual(states[-1], FishingState.SHAKING)
         self.assertEqual(engine.metrics.casts_started, 2)
         self.assertEqual(engine.metrics.casts_verified, 1)
         self.assertEqual(engine.metrics.bites_detected, 1)
