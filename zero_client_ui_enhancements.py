@@ -13,6 +13,7 @@ from zero_client_ai import AIKeyStore, OpenAIAssistant, AIConfigurationError, AI
 from zero_client_core import THEMES
 from zero_client_features import AutomationPreferences, FeatureSettingsStore, Keybinds
 from rod_profiles import RodProfile, RodProfileStore
+from rod_catalog import DEFAULT_ROD_CATALOGUE
 from zero_client_calibration_ui import CalibrationToolsMixin
 from fisch_automation_engine import FischAutomationEngine
 from fisch_runtime import FischAutomationRuntime
@@ -842,7 +843,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                      font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(5, 3))
             widget.pack(fill="x")
 
-        field("ROD / PROFILE NAME", ttk.Entry(right, textvariable=name_var))
+        field("ROD / PROFILE NAME", ttk.Combobox(right, textvariable=name_var, state="normal", values=tuple(spec.name for spec in DEFAULT_ROD_CATALOGUE.all())))
         field("SHAKE STEP", ttk.Combobox(right, textvariable=shake_var,
               values=("Required", "Skip"), state="readonly"))
         field("EFFECTIVE LURE SPEED (%)", ttk.Entry(right, textvariable=lure_speed_var))
