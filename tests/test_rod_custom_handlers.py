@@ -34,7 +34,7 @@ class CustomRodHandlerTests(unittest.TestCase):
         first = handler.update(None, state)
         second = handler.update(None, signals(2, control={"left":0.4,"right":0.6}, slashes=state["slashes"]))
         self.assertEqual(len(first.actions), 1)
-        self.assertIn(first.actions[0].target_x, (0.27, 0.73))
+        self.assertIn(first.actions[0].target_x, (0.37, 0.63))
         self.assertEqual(second.actions, ())
 
     def test_requiem_requires_explicit_safe_window_and_deduplicates(self):
@@ -52,6 +52,15 @@ class CustomRodHandlerTests(unittest.TestCase):
             projectile={"id":"p1","landing_x":0.5,"glowing":True,"confidence":0.99},
             control={"left":0.4,"right":0.6}))
         self.assertEqual([(a.kind, a.key) for a in aligned.actions], [("special_tap", "right")])
+        handler.start()
+        unaligned = handler.update(None, signals(1,
+            projectile={"id":"p3","landing_x":0.8,"glowing":True,"confidence":0.99},
+            control={"left":0.4,"right":0.6}))
+        self.assertEqual(unaligned.actions[0].kind, "align_control")
+        aligned_after_move = handler.update(None, signals(2,
+            projectile={"id":"p3","landing_x":0.8,"glowing":True,"confidence":0.99},
+            control={"left":0.7,"right":0.9}))
+        self.assertEqual(aligned_after_move.actions[0].kind, "special_tap")
         handler.start()
         not_glowing = handler.update(None, signals(1,
             projectile={"id":"p2","landing_x":0.5,"glowing":False,"confidence":0.99},
