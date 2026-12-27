@@ -273,6 +273,11 @@ def evaluate_custom_rod_replay(
         raise ValueError("custom rod replay must be filtered to the calibrated rod profile")
     if replay.profile_name.casefold() != calibration.rod_name.casefold():
         raise ValueError("capture replay profile does not match custom rod calibration")
+    if replay.profile_variant is None or replay.mastery_unlocked is None:
+        raise ValueError("custom rod replay must be filtered to an exact variant and mastery state")
+    if (replay.profile_variant.casefold() != (calibration.variant_name or "").casefold()
+            or replay.mastery_unlocked is not calibration.mastery_unlocked):
+        raise ValueError("capture replay variant/mastery does not match custom rod calibration")
 
     rod = calibration.rod_name.casefold()
     if rod == "tranquility":
@@ -386,6 +391,11 @@ def evaluate_rod_mechanic_replay(
         raise ValueError("rod mechanic replay must be filtered to the calibrated rod profile")
     if replay.profile_name.casefold() != calibration.rod_name.casefold():
         raise ValueError("capture replay profile does not match rod mechanic calibration")
+    if replay.profile_variant is None or replay.mastery_unlocked is None:
+        raise ValueError("rod mechanic replay must be filtered to an exact variant and mastery state")
+    if (replay.profile_variant.casefold() != (calibration.variant_name or "").casefold()
+            or replay.mastery_unlocked is not calibration.mastery_unlocked):
+        raise ValueError("capture replay variant/mastery does not match rod mechanic calibration")
 
     rod = calibration.rod_name.casefold().replace("'", "")
     definitions = {
