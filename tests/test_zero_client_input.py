@@ -12,6 +12,8 @@ class FakeBackend:
     def press_space(self): self.events.append("press_space")
     def release_space(self): self.events.append("release_space")
     def click_at(self, x, y): self.events.append(("click_at", x, y))
+    def press_key(self, key): self.events.append("press_key:" + key)
+    def release_key(self, key): self.events.append("release_key:" + key)
 
 
 class FakeManualMonitor:
@@ -389,6 +391,28 @@ class SafeInputTests(unittest.TestCase):
         self.assertFalse(is_roblox_player_process("RobloxPlayerLauncher.exe"))
         self.assertFalse(is_roblox_player_process("not-roblox.exe"))
         self.assertFalse(is_roblox_player_process(""))
+
+
+    def test_tap_key_is_guarded_and_releases_immediately(self):
+        self.controller.arm()
+        self.controller.tap_key("a")
+        self.assertEqual(self.backend.events, ["press_key:a", "release_key:a"])
+        self.assertFalse(self.controller.held_inputs)
+
+    def test_tap_key_rejects_unlisted_keys_before_backend(self):
+        self.controller.arm()
+        with self.assertRaises(ValueError):
+            self.controller.tap_key("delete")
+        self.assertEqual(self.backend.events, [])
+
+    def test_tap_key_requires_armed_focused_roblox(self):
+        with self.assertRaises(RuntimeError):
+            self.controller.tap_key("shift")
+        self.controller.arm()
+        self.focus[0] = False
+        with self.assertRaises(RuntimeError):
+            self.controller.tap_key("shift")
+        self.assertFalse(self.controller.armed)
 
     def test_close_always_disarms(self):
         self.controller.arm()
