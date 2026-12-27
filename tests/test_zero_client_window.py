@@ -1,5 +1,10 @@
 import unittest
-import ctypes\nfrom types import SimpleNamespace\nfrom unittest.mock import patch\n\nfrom main import enable_windows_dpi_awareness\nfrom zero_client_window import WindowTarget, _is_roblox_candidate, region_intersects_window
+import ctypes
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from main import enable_windows_dpi_awareness
+from zero_client_window import WindowTarget, _is_roblox_candidate, region_intersects_window
 
 
 class RobloxWindowDetectionTests(unittest.TestCase):
