@@ -193,3 +193,16 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [ ] Confirm the hook install/uninstall path and all manual-takeover cases on an interactive Windows desktop.
 - [x] Add regression coverage proving a one-frame shake detector dropout cannot cause a duplicate click, while confirmed disappearance permits the next prompt.
 - [x] Reject booleans, NaN/infinity and out-of-range values in cast/reel detector readings, control thresholds and controller configuration so malformed data cannot silently influence game input.
+
+
+## Release work update (2026-12-27 — current branch)
+
+- [x] Re-verify latest branch-head CI after the documentation-only update: Zero Client tests, rod mechanics regressions and Windows installer validation all completed successfully on `baf9c023c20fbeb60c949e5aa22a67e56bf237ac`.
+- [x] Confirm the `ZeroClient-Windows` artifact exists and is not expired; latest verified workflow run: [Windows validation](https://github.com/z3r0kf/Fisch-macro/actions/runs/52111132083).
+- [x] Expand local capture/replay labels to cover cast charge, cast UI, shake, bite indicator, reel minigame, empty progress, filled progress, catch result, failure result and unknown state.
+- [x] Add regression coverage that saves every supported standard-fishing capture label.
+- [ ] Collect representative positive and negative live-game samples for each detector and calculate precision, recall, false-positive rate and false-negative rate.
+- [ ] Validate physical Windows hook takeover, keybind suppression, input release and shutdown retry on an interactive Windows desktop.
+- [ ] Complete the live standard-rod sequence and recovery matrix using a freshly calibrated profile.
+- [ ] Complete final audit of all feature pages, rod profiles/custom handlers, optional automation budgets, privacy, installer lifecycle and release documentation.
+- [ ] Do not promote standard Auto Fishing from experimental until the live Windows and Fisch gates above have reproducible evidence.
