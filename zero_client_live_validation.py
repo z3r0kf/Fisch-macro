@@ -54,7 +54,7 @@ class LiveValidationSession:
         "minigames_started": 0, "catches_confirmed": 0,
         "recoveries": 0, "errors": 0,
         "false_detections": None, "missed_detections": None,
-        "manual_interventions": 0, "focus_losses": 0,
+        "manual_interventions": None, "focus_losses": 0,
     })
     _last_metrics: dict = field(default_factory=dict, repr=False)
     _last_state: str | None = field(default=None, repr=False)
@@ -119,7 +119,7 @@ class LiveValidationSession:
     def record_detector_review(
         self, *, false_detections: int | None = None,
         missed_detections: int | None = None,
-        manual_interventions: int = 0,
+        manual_interventions: int | None = None,
     ) -> None:
         for name, value in (
             ("false_detections", false_detections),
