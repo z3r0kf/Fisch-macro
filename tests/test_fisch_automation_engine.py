@@ -254,6 +254,65 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertFalse(self.inputs.held_inputs)
         self.assertIn("not confidently detected", result.reason)
 
+    def test_shake_prompt_disappearance_alone_never_counts_as_a_bite(self):
+        engine = self.make_engine([empty_signals()])
+        engine.start()
+        engine.machine.state = FishingState.SHAKING
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.SHAKING)
+        self.assertEqual(engine.metrics.bites_detected, 0)
+
+    def test_zero_progress_is_treated_as_line_snap_and_waits_for_ui_clear(self):
+        minigame = td(True, (10, 10, 90, 70))
+        zero = ProgressDetection(0.0, .99, "empty progress")
+        engine = self.make_engine([
+            with_signals(minigame=minigame, progress=zero),
+            with_signals(minigame=minigame),
+            empty_signals(), empty_signals(),
+        ])
+        engine.start()
+        engine.machine.state = FishingState.REELING
+        engine.state_started_at = self.clock()
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.RECOVERY)
+        self.assertIn("line snap", result.reason)
+        # The still-visible minigame prevents any new cast.
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.RECOVERY)
+        self.clock.advance(FishingTimeouts().recovery_delay)
+        engine.process_frame(self.frame)
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.CHECK_READY)
+
+    def test_full_progress_without_explicit_catch_never_recasts(self):
+        minigame = td(True, (10, 10, 90, 70))
+        full = ProgressDetection(.999, .99, "full progress")
+        engine = self.make_engine([
+            with_signals(minigame=minigame, progress=full),
+            with_signals(minigame=minigame, progress=full),
+        ])
+        engine.start()
+        engine.machine.state = FishingState.REELING
+        engine.state_started_at = self.clock()
+        engine.process_frame(self.frame)
+        self.clock.advance(FishingTimeouts().catch_result_timeout + .01)
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.ERROR)
+        self.assertIn("no explicit catch result", result.reason)
+        self.assertFalse(self.inputs.armed)
+        self.assertFalse(self.inputs.held_inputs)
+
+    def test_disappearing_reel_ui_without_catch_or_line_snap_fails_closed(self):
+        engine = self.make_engine([empty_signals(), empty_signals(), empty_signals()])
+        engine.start()
+        engine.machine.state = FishingState.REELING
+        engine.state_started_at = self.clock()
+        for _ in range(3):
+            result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.ERROR)
+        self.assertIn("without a confirmed catch", result.reason)
+        self.assertFalse(self.inputs.armed)
+
     def test_cast_is_not_verified_when_cast_ui_never_appears(self):
         sequence = [
             empty_signals(),
