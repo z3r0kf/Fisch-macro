@@ -22,7 +22,7 @@ class RodCatalogueTests(unittest.TestCase):
                       DEFAULT_ROD_CATALOGUE.get("STANDARD ROD"))
 
     def test_public_custom_rod_catalogue_is_covered_without_false_support(self):
-        expected = ["Pinion's Aria","Lullaby","Noise Form","Stellarwave Melody","Bellona's War Axe","Halibut Harpoon","Dreambreaker","Splitbranch Twig","Darkheart","Verdant Oath","Castbound","Remembrance","Tryhard Rod","Apollo Sunshot","Black Fairy","Xorcist","Record Breaker","D.R.E.D."]
+        expected = ["Pinion's Aria","Lullaby","Noise Form","Stellarwave Melody","Bellona's War Axe","Halibut Harpoon","Dreambreaker","Splitbranch Twig","Darkheart","Verdant Oath","Remembrance","Tryhard Rod","Apollo Sunshot","Black Fairy","Xorcist","Record Breaker","D.R.E.D."]
         report = {item["rod"]: item for item in capability_report()}
         for name in expected:
             with self.subTest(rod=name):
@@ -38,7 +38,7 @@ class RodCatalogueTests(unittest.TestCase):
             "Pinion's Aria", "Requiem", "Lullaby", "Noise Form",
             "Stellarwave Melody", "Tranquility", "Bellona's War Axe",
             "Halibut Harpoon", "Dreambreaker", "Splitbranch Twig", "MiguRod",
-            "Darkheart", "Verdant Oath", "Castbound", "Remembrance", "Tryhard Rod",
+            "Darkheart", "Verdant Oath", "Remembrance", "Tryhard Rod",
         ]
         memory_only = [
             "Oppressor", "Apollo Sunshot", "Black Fairy", "Xorcist",
@@ -51,6 +51,14 @@ class RodCatalogueTests(unittest.TestCase):
                 self.assertIsNotNone(spec)
                 self.assertNotEqual(spec.handler, HandlerKind.STANDARD)
                 self.assertFalse(report[name]["available"])
+
+    def test_castbound_uses_standard_input_because_its_slash_is_game_driven(self):
+        spec = DEFAULT_ROD_CATALOGUE.get("Castbound")
+        self.assertEqual(spec.handler, HandlerKind.STANDARD)
+        self.assertIn("game-driven", spec.notes)
+        report = {item["rod"]: item for item in capability_report()}
+        self.assertTrue(report["Castbound"]["available"])
+        self.assertEqual(report["Castbound"]["status"], "experimental")
 
     def test_unknown_rod_is_not_guessed(self):
         self.assertIsNone(DEFAULT_ROD_CATALOGUE.get("Future Mystery Rod"))
