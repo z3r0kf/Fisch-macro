@@ -14,8 +14,22 @@ SAMPLE_LABELS = (
     "cast_charge", "cast_ui", "shake_prompt", "bite_indicator",
     "reel_minigame", "progress_empty", "progress_filled",
     "catch_result", "failure_result",
-    "tranquility_notes", "tranquility_decoy",
-    "migu_slash", "migu_mastery", "requiem_safe_window", "oppressor_projectile",
+    # Custom-rod labels are deliberately mechanic-specific. Mastery is a
+    # separate class so replay evaluation cannot silently mix base/mastery UI.
+    "tranquility_notes", "tranquility_decoy", "tranquility_mastery",
+    "migu_slash", "migu_mastery", "requiem_safe_window", "requiem_mastery",
+    "oppressor_projectile",
+    "pinions_aria_notes", "pinions_aria_mastery",
+    "lullaby_rhythm", "lullaby_mastery",
+    "stellarwave_zodiac", "stellarwave_mastery",
+    "bellona_dual_fish", "bellona_mastery",
+    "halibut_harpoon", "halibut_mastery",
+    "dreambreaker_reversal", "dreambreaker_mastery",
+    "splitbranch_choice", "splitbranch_mastery",
+    "verdant_split_bar", "verdant_mastery",
+    "castbound_slash", "castbound_mastery",
+    "remembrance_dual_marker", "remembrance_mastery",
+    "tryhard_geometry", "tryhard_mastery",
     "unknown_state",
 )
 
