@@ -62,6 +62,24 @@ class ControlTests(unittest.TestCase):
         self.assertFalse(shake.update(weak))
         self.assertEqual(self.backend.events, [])
 
+    def test_shake_prompt_does_not_double_click_after_one_frame_detector_flicker(self):
+        shake = ShakePromptController(self.inputs, stable_frames=2, disappearance_frames=2)
+        prompt = ShakePromptDetection(True, (10, 20, 30, 40), .99, "match")
+        absent = ShakePromptDetection(False, None, .0, "missing")
+        self.assertFalse(shake.update(prompt))
+        self.assertTrue(shake.update(prompt))
+        self.assertFalse(shake.update(absent))
+        self.assertFalse(shake.update(prompt))
+        self.assertFalse(shake.update(prompt))  # still the same prompt, no second click
+        self.assertEqual(self.backend.events, [("click_at", 20, 30)])
+        self.assertFalse(shake.update(absent))
+        self.assertFalse(shake.update(absent))
+        self.assertFalse(shake.update(prompt))
+        self.assertTrue(shake.update(prompt))
+        self.assertEqual(self.backend.events, [
+            ("click_at", 20, 30), ("click_at", 20, 30)
+        ])
+
     def test_shake_prompt_rearms_after_prompt_disappears(self):
         shake = ShakePromptController(self.inputs, stable_frames=2)
         first = ShakePromptDetection(True, (10, 20, 30, 40), .99, "match")
@@ -72,6 +90,7 @@ class ControlTests(unittest.TestCase):
         self.assertFalse(shake.update(second))
         self.assertTrue(shake.update(second))
         self.assertFalse(shake.update(absent))
+        self.assertFalse(shake.update(absent))  # require confirmed disappearance
         self.assertFalse(shake.update(first))
         self.assertTrue(shake.update(first))
         self.assertEqual(self.backend.events, [
