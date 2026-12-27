@@ -99,22 +99,7 @@ class ZeroClientBridge:
         return result
 
     def start_fishing(self):
-        def start():
-            runtime = getattr(self.backend, "automation_runtime", None)
-            if runtime is None and getattr(getattr(self.backend, "automation_prefs", None), "auto_equip_rod", False):
-                from zero_client_input import roblox_is_foreground
-                if not roblox_is_foreground():
-                    raise RuntimeError("Focus the Roblox Player window before Auto Equip Rod can send its hotbar key.")
-                try:
-                    import keyboard
-                    key = str(getattr(self.backend.settings, "rod_hotbar_key", "1")).strip()
-                    if not key or len(key) > 8:
-                        raise ValueError("Set a valid rod hotbar key in Settings.")
-                    keyboard.press_and_release(key)
-                except Exception as exc:
-                    raise RuntimeError(f"Auto Equip Rod could not press its configured key: {exc}") from exc
-            return self.backend._toggle_automation_master()
-        return self._on_tk(start)
+        return self._on_tk(self.backend._toggle_automation_master)
 
     def stop_fishing(self):
         return self._on_tk(self.backend._stop)

@@ -310,3 +310,5 @@
 - Fixed catch/loss delta baselines when a new engine instance is prepared, preventing a previous engine's loss count from suppressing early outcomes in the next session.
 - Moved Auto Equip Rod's ordinary OS keypress into the post-calibration, foreground-confirmed arm step. It no longer presses a hotbar key before calibration/start confirmation.
 - These changes are awaiting the newest CI run.
+
+- Auto Equip Rod hotbar input now occurs only once, inside the existing post-confirmation Roblox-foreground arm gate (not in the pywebview start bridge).
