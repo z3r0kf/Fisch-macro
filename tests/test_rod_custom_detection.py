@@ -1,0 +1,109 @@
+import unittest
+from PIL import Image, ImageDraw
+
+from fisch_detection import NormalizedRegion
+from fisch_vision import HSVRange
+from rod_custom_detection import CustomRodVisualCalibration, detect_custom_rod_signals
+
+
+def frame_with_blocks(blocks, size=(160, 100)):
+    image = Image.new("HSV", size, (0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    for box, hsv in blocks:
+        draw.rectangle(box, fill=hsv)
+    return image.convert("RGB")
+
+
+RED = HSVRange(0, 255, saturation_min=180, value_min=180)
+GREEN = HSVRange(70, 100, saturation_min=180, value_min=180)
+REGION = NormalizedRegion(0, 0, 1, 1)
+
+
+class CustomRodVisualDetectorTests(unittest.TestCase):
+    def calibration(self, name, secondary=None, hit_line=None):
+        return CustomRodVisualCalibration(
+            name, REGION, RED, secondary_color=secondary, hit_line_y=hit_line,
+            minimum_component_area=4, minimum_confidence=0.97,
+        )
+
+    def test_tranquility_returns_lane_notes_and_frame_metadata(self):
+        image = frame_with_blocks([
+            ((10, 10, 19, 19), (0, 255, 255)),
+            ((50, 40, 59, 49), (0, 255, 255)),
+            ((110, 70, 119, 79), (0, 255, 255)),
+        ])
+        result = detect_custom_rod_signals(
+            image, self.calibration("Tranquility", hit_line=0.5),
+            sequence=3, captured_at=10.0, now=10.05,
+        )
+        self.assertEqual(result["sequence"], 3)
+        self.assertEqual([n["lane"] for n in result["notes"]], [0, 1, 2])
+        self.assertEqual(result["hit_line_y"], 0.5)
+        self.assertLessEqual(result["age_seconds"], 0.25)
+
+    def test_migu_requires_distinct_slash_and_control_calibration(self):
+        image = frame_with_blocks([
+            ((20, 20, 29, 29), (0, 255, 255)),
+            ((110, 20, 119, 29), (0, 255, 255)),
+            ((65, 60, 94, 69), (85, 255, 255)),
+        ])
+        result = detect_custom_rod_signals(
+            image, self.calibration("MiguRod", GREEN),
+            sequence=1, captured_at=1.0, now=1.01,
+        )
+        self.assertEqual(len(result["slashes"]), 2)
+        self.assertLess(result["control"]["left"], result["control"]["right"])
+
+    def test_requiem_requires_one_visible_fish_and_safe_window(self):
+        image = frame_with_blocks([
+            ((70, 40, 79, 49), (0, 255, 255)),
+            ((45, 35, 105, 54), (85, 255, 255)),
+        ])
+        result = detect_custom_rod_signals(
+            image, self.calibration("Requiem", GREEN),
+            sequence=4, captured_at=2.0, now=2.02,
+        )
+        self.assertTrue(result["safe_input_window"])
+        self.assertTrue(result["fish_inside_control"])
+
+    def test_oppressor_returns_glowing_projectile_and_bar(self):
+        image = frame_with_blocks([
+            ((90, 20, 99, 29), (0, 255, 255)),
+            ((50, 60, 89, 69), (85, 255, 255)),
+        ])
+        result = detect_custom_rod_signals(
+            image, self.calibration("Oppressor", GREEN),
+            sequence=5, captured_at=3.0, now=3.01,
+        )
+        self.assertTrue(result["projectile"]["glowing"])
+        self.assertGreater(result["projectile"]["landing_x"], 0.5)
+
+    def test_stale_and_future_frames_are_rejected(self):
+        image = frame_with_blocks([((10, 10, 19, 19), (0, 255, 255))])
+        calibration = self.calibration("Tranquility", hit_line=0.5)
+        with self.assertRaisesRegex(ValueError, "stale"):
+            detect_custom_rod_signals(image, calibration, sequence=1,
+                                      captured_at=1.0, now=1.3)
+        with self.assertRaisesRegex(ValueError, "future"):
+            detect_custom_rod_signals(image, calibration, sequence=1,
+                                      captured_at=2.0, now=1.0)
+
+    def test_custom_rod_without_detector_is_not_guessed(self):
+        image = Image.new("RGB", (160, 100))
+        with self.assertRaisesRegex(ValueError, "no dedicated visual detector"):
+            detect_custom_rod_signals(
+                image, self.calibration("Unknown Rod"),
+                sequence=1, captured_at=1.0, now=1.01,
+            )
+
+    def test_migu_requires_second_calibrated_colour(self):
+        image = Image.new("RGB", (160, 100))
+        with self.assertRaisesRegex(ValueError, "control-bar colour"):
+            detect_custom_rod_signals(
+                image, self.calibration("MiguRod"),
+                sequence=1, captured_at=1.0, now=1.01,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
