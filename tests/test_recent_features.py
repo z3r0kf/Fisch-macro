@@ -41,6 +41,24 @@ class FeaturePreferenceTests(unittest.TestCase):
             self.assertTrue(loaded.aquarium_reminder)
             self.assertFalse(loaded.auto_reconnect)
 
+    def test_same_store_instance_loads_its_latest_save(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = FeatureSettingsStore(Path(folder) / "features.json")
+            prefs = AutomationPreferences()
+            prefs.set_enabled("auto_fishing", True)
+            store.save(prefs, Keybinds())
+            loaded, _ = store.load()
+            self.assertTrue(loaded.auto_fishing)
+
+    def test_automation_setters_reject_truthy_non_boolean_values(self):
+        prefs = AutomationPreferences()
+        with self.assertRaisesRegex(ValueError, "explicit boolean"):
+            prefs.set_enabled("auto_fishing", "true")
+        with self.assertRaisesRegex(ValueError, "explicit boolean"):
+            prefs.set_pause_all(1)
+        self.assertFalse(prefs.auto_fishing)
+        self.assertFalse(prefs.pause_all)
+
     def test_keybinds_defaults_and_conflicts(self):
         keys = Keybinds()
         self.assertEqual(keys.start_stop, "F6")
