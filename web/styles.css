@@ -62,26 +62,26 @@ button:focus-visible{outline:2px solid #c18bff;outline-offset:2px}
 .welcome{position:absolute;left:32px;top:22px;width:1323px;height:70px;min-height:0}
 .welcome-rule{position:absolute;left:32px;top:117px;width:1323px}
 #dashboard-page{position:absolute;inset:0}
-.stats-grid{position:absolute;left:32px;top:148px;width:1323px;height:111px;display:grid;grid-template-columns:305px 305px 305px 325px;gap:11px}
+.stats-grid{position:absolute;left:32px;top:148px;width:1323px;height:111px;display:grid;grid-template-columns:305px 305px 305px 325px;gap:28px}
 .stat-card{height:111px;width:auto}
 .dashboard-row{position:absolute;left:32px;top:286px;width:1327px;height:325px;min-height:325px;grid-template-columns:917px 388px;gap:22px}
 .fishing-panel,.detector-panel{height:325px}
-.fishing-body{display:block;height:247px}
-.fishing-art{position:absolute;left:3px;top:92px;width:255px;height:229px;background:none;mask-image:none;overflow:visible}
+.fishing-panel{position:relative}.fishing-body{display:block;height:247px;position:static}
+.fishing-art{position:absolute;left:2px;top:91px;width:255px;height:229px;background:none;mask-image:none;overflow:visible}
 .fishing-art img{display:block;width:255px;height:229px;object-fit:fill;position:absolute;left:0;top:0}
 .fishing-art span{display:none}
-.fishing-controls{position:absolute;left:259px;top:132px;width:255px;gap:21px}
+.fishing-controls{position:absolute;left:258px;top:131px;width:255px;gap:21px}
 .start-button{width:255px;height:71px;flex:none}
 .stop-button{width:255px;height:61px;flex:none}
 .rod-select{position:absolute;right:0;top:18px;width:190px;height:220px}
-.bottom-grid{position:absolute;left:32px;top:631px;width:1328px;height:188px;min-height:188px;grid-template-columns:427px 440px 418px;gap:21px}
-.quick-panel,.activity-panel{height:181px}
+.bottom-grid{position:absolute;left:32px;top:631px;width:1328px;height:188px;min-height:188px;grid-template-columns:427px 440px 418px;gap:20px}
+.quick-panel,.activity-panel{height:181px;transform:translateY(1px)}
 .promo-panel{height:188px}
-.promo-mascot{position:absolute;left:3px;top:9px;width:192px;height:177px;object-fit:fill}
+.promo-mascot{position:absolute;left:2px;top:8px;width:192px;height:177px;object-fit:fill}
 .promo-copy{position:relative;margin-left:190px;padding-left:8px}
 .promo-crown{font-size:0;width:22px;height:22px}
 .promo-crown:before{content:"";display:block;width:22px;height:22px;background:url("../assets/tabler-filled.svg#crown") center/contain no-repeat}
-.footer{position:absolute;left:0;top:887px;width:1672px;height:54px;flex:none}
+.footer{position:absolute;left:-285px;top:887px;width:1672px;height:54px;flex:none}
 .heading-icon svg,.stat-symbol svg,.promo-copy button svg{width:22px;height:22px;fill:currentColor;display:block}
 .heading-icon svg{width:21px;height:21px}
 .stat-symbol svg{width:27px;height:27px}
