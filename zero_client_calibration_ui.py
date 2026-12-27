@@ -938,6 +938,10 @@ class CalibrationToolsMixin:
             option_row, textvariable=option_var, state="readonly",
             values=tuple(str(i) for i in range(1, 13)), width=30)
         option_box.pack(side="left")
+        mastery_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            body, text="MASTERY UNLOCKED (save a separate calibration profile)",
+            variable=mastery_var).pack(anchor="w", pady=(4, 0))
 
         state = {
             "split_regions": [None, None], "split_templates": [None, None],
@@ -1068,6 +1072,7 @@ class CalibrationToolsMixin:
                         primary_color=None,
                         option_regions=tuple(state["split_regions"]),
                         option_templates=tuple(state["split_templates"]),
+                        mastery_unlocked=bool(mastery_var.get()),
                     )
                 else:
                     if len(state["zodiac_templates"]) != 12:
@@ -1081,6 +1086,7 @@ class CalibrationToolsMixin:
                         primary_color=None, target_region=state["target_region"],
                         zodiac_templates=dict(state["zodiac_templates"]),
                         zodiac_option_regions=tuple(state["zodiac_regions"]),
+                        mastery_unlocked=bool(mastery_var.get()),
                     )
                 path = RodMechanicCalibrationStore().save(calibration)
             except Exception as exc:
@@ -1171,6 +1177,10 @@ class CalibrationToolsMixin:
             detector_row, textvariable=detector_var, state="readonly",
             values=("Pinion's Aria", "Lullaby", "Halibut Harpoon", "Noise Form"), width=31)
         detector_box.pack(side="left")
+        mastery_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            form, text="MASTERY UNLOCKED (separate calibration/replay set)",
+            variable=mastery_var).pack(anchor="w", pady=(4, 0))
 
         samples = {"region": None, "primary_color": None, "secondary_color": None}
         status = tk.Label(body, text="Region: missing · Primary: missing · Secondary: missing",
@@ -1274,6 +1284,7 @@ class CalibrationToolsMixin:
                     secondary_color=samples["secondary_color"],
                     hit_line_y=(float(hit_line_var.get()) if name == "Pinion's Aria" else None),
                     variant_name=(variant_var.get() if name == "Lullaby" else ""),
+                    mastery_unlocked=bool(mastery_var.get()),
                 )
                 path = RodMechanicCalibrationStore().save(calibration)
             except Exception as exc:
