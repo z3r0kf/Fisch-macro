@@ -5,8 +5,12 @@ These detectors return observations only; guarded input is handled separately.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+import hashlib
+import json
 import math
+import re
+from pathlib import Path
 
 from PIL import Image
 
@@ -162,3 +166,88 @@ def detect_custom_rod_signals(frame: Image.Image, calibration: CustomRodVisualCa
                 },
                 "control": {"left": bar.left / crop.width, "right": bar.right / crop.width}}
     raise ValueError(f"no dedicated visual detector exists for {calibration.rod_name!r}")
+
+
+class CustomRodVisualCalibrationStore:
+    """Versioned local-only persistence for custom-rod detector calibration."""
+    SCHEMA_VERSION = 1
+
+    def __init__(self, root: Path | None = None):
+        self.root = Path(root) if root is not None else Path.home() / ".zero-client" / "custom-calibrations"
+
+    def _path(self, rod_name: str) -> Path:
+        if not isinstance(rod_name, str) or not re.fullmatch(
+                r"[A-Za-z0-9][A-Za-z0-9 _'()+.-]{0,63}", rod_name.strip()):
+            raise ValueError("invalid custom rod calibration name")
+        normalized = rod_name.strip().casefold()
+        slug = re.sub(r"[^a-z0-9]+", "-", normalized).strip("-") or "rod"
+        suffix = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:10]
+        return self.root / f"{slug}-{suffix}.json"
+
+    @staticmethod
+    def _colour(value):
+        return asdict(value) if value is not None else None
+
+    def save(self, calibration: CustomRodVisualCalibration) -> Path:
+        if not isinstance(calibration, CustomRodVisualCalibration):
+            raise TypeError("calibration must be CustomRodVisualCalibration")
+        payload = {
+            "schema_version": self.SCHEMA_VERSION,
+            "rod_name": calibration.rod_name,
+            "region": asdict(calibration.region),
+            "primary_color": self._colour(calibration.primary_color),
+            "secondary_color": self._colour(calibration.secondary_color),
+            "tertiary_color": self._colour(calibration.tertiary_color),
+            "hit_line_y": calibration.hit_line_y,
+            "minimum_component_area": calibration.minimum_component_area,
+            "minimum_confidence": calibration.minimum_confidence,
+            "lane_keys": list(calibration.lane_keys),
+            "control_left_key": calibration.control_left_key,
+            "control_right_key": calibration.control_right_key,
+            "special_key": calibration.special_key,
+        }
+        path = self._path(calibration.rod_name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        temporary.replace(path)
+        return path
+
+    def load(self, rod_name: str) -> CustomRodVisualCalibration:
+        path = self._path(rod_name)
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or payload.get("schema_version") != self.SCHEMA_VERSION:
+            raise ValueError("invalid or unsupported custom rod calibration file")
+        if not isinstance(payload.get("rod_name"), str) or payload["rod_name"].casefold() != rod_name.strip().casefold():
+            raise ValueError("custom rod calibration identity mismatch")
+        def colour(name):
+            raw = payload.get(name)
+            if raw is None:
+                return None
+            if not isinstance(raw, dict):
+                raise ValueError(f"{name} must be an HSV object or null")
+            return HSVRange(**raw)
+        region = payload.get("region")
+        if not isinstance(region, dict):
+            raise ValueError("custom rod calibration region is missing")
+        return CustomRodVisualCalibration(
+            rod_name=payload["rod_name"],
+            region=NormalizedRegion(**region),
+            primary_color=colour("primary_color"),
+            secondary_color=colour("secondary_color"),
+            tertiary_color=colour("tertiary_color"),
+            hit_line_y=payload.get("hit_line_y"),
+            minimum_component_area=payload.get("minimum_component_area", 4),
+            minimum_confidence=payload.get("minimum_confidence", 0.97),
+            lane_keys=tuple(payload.get("lane_keys", ("a", "s", "k", "l"))),
+            control_left_key=payload.get("control_left_key", "left"),
+            control_right_key=payload.get("control_right_key", "right"),
+            special_key=payload.get("special_key", "right"),
+        )
+
+    def delete(self, rod_name: str) -> bool:
+        try:
+            self._path(rod_name).unlink()
+            return True
+        except FileNotFoundError:
+            return False
