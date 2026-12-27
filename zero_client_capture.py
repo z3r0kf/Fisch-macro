@@ -10,8 +10,9 @@ from typing import Mapping
 from PIL import Image as PILImage
 
 SAMPLE_LABELS = (
-    "cast_charge", "shake_prompt", "reel_minigame",
-    "catch_result", "unknown_state",
+    "cast_charge", "cast_ui", "shake_prompt", "bite_indicator",
+    "reel_minigame", "progress_empty", "progress_filled",
+    "catch_result", "failure_result", "unknown_state",
 )
 
 
