@@ -10,6 +10,8 @@ import ctypes
 import json
 import queue
 import threading
+import time
+import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk, simpledialog
@@ -17,6 +19,7 @@ from zero_client_core import SettingsStore, SessionStats, GameRegistry, Extensio
 from zero_client_ui_enhancements import ZeroClientEnhancements
 from zero_client_features import Keybinds
 from zero_client_capture import CaptureDataset, SAMPLE_LABELS
+from zero_client_window import discover_roblox_window, region_intersects_window
 
 try:
     import keyboard
@@ -67,6 +70,7 @@ class ZeroClient(ZeroClientEnhancements):
         self.last_frame = None
         self.photo = None
         self.region: dict[str, int] | None = None
+        self.window_target = None
         root.title("Zero Client — Fisch")
         root.geometry("790x660")
         root.minsize(680, 570)
@@ -627,10 +631,18 @@ class ZeroClient(ZeroClientEnhancements):
                 region["left"] + region["width"] > bounds["left"] + bounds["width"] or
                 region["top"] + region["height"] > bounds["top"] + bounds["height"]):
                 raise ValueError("The selected region must fit inside the chosen monitor.")
+            target = None
+            if sys.platform == "win32":
+                target = discover_roblox_window()
+                if target is None:
+                    raise ValueError("Roblox Player was not found. Open Fisch in Roblox Player, keep its window visible, then try again.")
+                if not region_intersects_window(region, target):
+                    raise ValueError("The capture region does not overlap the Roblox Player window. Move or resize the region so it covers the game.")
         except Exception as exc:
             messagebox.showerror("Invalid capture region", str(exc))
             return
         self.region = region
+        self.window_target = target
         self._save_config()
         self.stop_event.clear()
         self.running = True
@@ -648,10 +660,23 @@ class ZeroClient(ZeroClientEnhancements):
 
     def _capture_loop(self) -> None:
         previous = None
+        last_window_check = 0.0
         try:
             with mss.mss() as capture:
                 while not self.stop_event.is_set():
+                    now = time.monotonic()
+                    if sys.platform == "win32" and now - last_window_check >= 1.0:
+                        current = discover_roblox_window()
+                        expected = self.window_target
+                        if current is None:
+                            raise RuntimeError("Roblox Player window disappeared or was minimized; capture stopped safely.")
+                        if expected is None or current.process_id != expected.process_id or current.hwnd != expected.hwnd:
+                            raise RuntimeError("Roblox Player window changed; stop and restart monitoring to rebind safely.")
+                        if not region_intersects_window(self.region, current):
+                            raise RuntimeError("Roblox Player moved outside the selected capture region; capture stopped safely.")
+                        last_window_check = now
                     raw = capture.grab(self.region)
+                    captured_at = time.monotonic()
                     frame = Image.frombytes("RGB", raw.size, raw.rgb)
                     small = frame.resize((160, 90)).convert("L")
                     change = 0.0
@@ -660,7 +685,7 @@ class ZeroClient(ZeroClientEnhancements):
                         change = ImageStat.Stat(diff).mean[0]
                     previous = small
                     self.stats.add_frame()
-                    item = (frame, change)
+                    item = (frame, change, captured_at)
                     try:
                         self.frames.put_nowait(item)
                     except queue.Full:
@@ -686,7 +711,17 @@ class ZeroClient(ZeroClientEnhancements):
         except queue.Empty:
             pass
         if latest is not None and self.running:
-            frame, change = latest
+            frame, change, captured_at = latest
+            frame_age = time.monotonic() - captured_at
+            if frame_age < 0 or frame_age > 0.75:
+                self.logger.warning("Discarded stale preview frame (%.3fs old)", max(0.0, frame_age))
+                if hasattr(self, "_stop_fisch_automation"):
+                    self._stop_fisch_automation(persist=True)
+                if hasattr(self, "status"):
+                    self.status.configure(text="Stale capture frame discarded · automation safely stopped")
+                if not self.closing:
+                    self.root.after(80, self._poll_frames)
+                return
             self.last_frame = frame
             if hasattr(self, "_process_fisch_automation_frame"):
                 self._process_fisch_automation_frame(frame)
