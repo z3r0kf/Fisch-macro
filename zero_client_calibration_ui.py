@@ -731,6 +731,7 @@ class CalibrationToolsMixin:
         rod_var = field("Rod", self.active_rod_profile_name)
         variant_var = field("Variant / form", "")
         hit_line_var = field("Hit line Y (0–1)", "0.5")
+        reversal_threshold_var = field("Reversal threshold (0–1)", "0.2")
         mastery_var = tk.BooleanVar(value=False)
         mastery_row = tk.Frame(form, bg="#0b0a12")
         mastery_row.pack(fill="x", pady=4)
@@ -738,7 +739,7 @@ class CalibrationToolsMixin:
                  bg="#0b0a12", fg="#c7c1d5").pack(side="left")
         ttk.Checkbutton(mastery_row, variable=mastery_var).pack(side="left")
 
-        supported = ("Tranquility", "MiguRod", "Requiem", "Oppressor")
+        supported = ("Tranquility", "MiguRod", "Requiem", "Oppressor", "Verdant Oath", "Dreambreaker")
         tk.Label(body, text="Supported detector", bg="#0b0a12",
                  fg="#c7c1d5").pack(anchor="w", pady=(10, 3))
         detector_var = tk.StringVar(value=next(
@@ -830,8 +831,10 @@ class CalibrationToolsMixin:
             required = ["region", "primary_color"]
             if name in ("MiguRod",):
                 required += ["secondary_color", "tertiary_color"]
-            elif name in ("Requiem", "Oppressor"):
+            elif name in ("Requiem", "Oppressor", "Verdant Oath"):
                 required += ["secondary_color"]
+            elif name == "Dreambreaker":
+                required += ["secondary_color", "tertiary_color"]
             elif name == "Tranquility":
                 required += ["tertiary_color"]
             missing = [key for key in required if samples[key] is None]
@@ -850,7 +853,8 @@ class CalibrationToolsMixin:
                     region=samples["region"], primary_color=samples["primary_color"],
                     secondary_color=samples["secondary_color"],
                     tertiary_color=samples["tertiary_color"],
-                    hit_line_y=(float(hit_line_var.get()) if name == "Tranquility" else None))
+                    hit_line_y=(float(hit_line_var.get()) if name == "Tranquility" else None),
+                    progress_threshold=(float(reversal_threshold_var.get()) if name == "Dreambreaker" else None))
                 path = CustomRodVisualCalibrationStore().save(calibration)
             except Exception as exc:
                 messagebox.showerror("Custom calibration", str(exc), parent=window)
