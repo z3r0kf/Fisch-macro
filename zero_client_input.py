@@ -125,7 +125,7 @@ class WindowsManualInputMonitor:
     LLMHF_INJECTED = 0x01
 
     def __init__(self, on_manual_input: Callable[[str], None], *,
-                 ignored_virtual_keys: tuple[int, ...] = (0x75, 0x76, 0x77)):
+                 ignored_virtual_keys: tuple[int, ...] = (0x75, 0x76, 0x77, 0x78, 0x79, 0x7A)):
         self.on_manual_input = on_manual_input
         self.ignored_virtual_keys = frozenset(ignored_virtual_keys)
         self._thread: threading.Thread | None = None
