@@ -256,6 +256,19 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertFalse(self.inputs.held_inputs)
         self.assertIn("not confidently detected", result.reason)
 
+    def test_recovery_waits_for_shake_prompt_to_clear_before_recasting(self):
+        shake = ShakePromptDetection(True, (10, 20, 30, 40), .99, "shake")
+        engine = self.make_engine([
+            with_signals(shake=shake), empty_signals(), empty_signals(),
+        ])
+        engine.start()
+        engine.machine.state = FishingState.RECOVERY
+        engine.state_started_at = self.clock()
+        self.clock.advance(FishingTimeouts().recovery_delay)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.CHECK_READY)
+
     def test_shake_prompt_disappearance_alone_never_counts_as_a_bite(self):
         engine = self.make_engine([empty_signals()])
         engine.start()
