@@ -10,8 +10,8 @@ from fisch_calibration import FischCalibration
 from fisch_detection import TemplateDetection, detect_visual_template
 from fisch_templates import FischTemplateStore
 
-SignalStage = Literal["cast", "shake", "bite", "reel", "progress", "catch"]
-_STAGES = {"cast", "shake", "bite", "reel", "progress", "catch"}
+SignalStage = Literal["cast", "shake", "bite", "reel", "progress", "catch", "failure"]
+_STAGES = {"cast", "shake", "bite", "reel", "progress", "catch", "failure"}
 
 
 @dataclass(frozen=True)
@@ -51,7 +51,8 @@ class FischTemplateAnalyzer:
             except FileNotFoundError:
                 return FischSignal(stage, TemplateDetection(
                     False, None, 0.0, f"{stage} template has not been captured"))
-        threshold = getattr(self.calibration.thresholds, f"{stage}_confidence")
+        threshold_name = "catch_confidence" if stage == "failure" else f"{stage}_confidence"
+        threshold = getattr(self.calibration.thresholds, threshold_name)
         result = detect_visual_template(
             frame, region, template,
             minimum_confidence=threshold, stride=self.stride,
