@@ -1,0 +1,169 @@
+"""pywebview desktop shell for Zero Client.
+
+The existing, tested screen-capture and fishing services remain the backend.
+The web UI communicates with them through a narrow Python bridge; no game
+memory access, injection, or hidden process interaction is used.
+"""
+from __future__ import annotations
+
+import threading
+import time
+from pathlib import Path
+
+import webview
+
+from zero_client_dpi import enable_windows_dpi_awareness
+from zero_client_window import discover_roblox_window
+
+ROOT = Path(__file__).resolve().parent
+
+
+class ZeroClientBridge:
+    def __init__(self, backend, window=None):
+        self.backend = backend
+        self.window = window
+
+    def _on_tk(self, callback, timeout=12):
+        result = {}
+        done = threading.Event()
+
+        def run():
+            try:
+                result["value"] = callback()
+            except Exception as exc:
+                result["error"] = str(exc) or type(exc).__name__
+            finally:
+                done.set()
+
+        self.backend.root.after(0, run)
+        if not done.wait(timeout):
+            return {"ok": False, "error": "The desktop service did not respond in time."}
+        if "error" in result:
+            return {"ok": False, "error": result["error"]}
+        return {"ok": True, "value": result.get("value")}
+
+    def get_state(self):
+        def read():
+            engine = getattr(self.backend, "automation_engine", None)
+            catches = int(getattr(self.backend.stats, "data", {}).get("fish_catches", 0))
+            session = int(getattr(self.backend.stats, "session_catches", 0))
+            state = getattr(engine, "state", None)
+            return {
+                "monitoring": bool(self.backend.running),
+                "fishing": engine is not None and getattr(self.backend, "automation_runtime", None) is not None,
+                "status": str(getattr(state, "value", "Monitoring" if self.backend.running else "Idle")),
+                "catches": catches,
+                "sessionCatches": session,
+                "sessionSeconds": int(getattr(self.backend.stats, "data", {}).get("monitor_seconds", 0)),
+                "rod": str(getattr(self.backend, "active_rod_profile_name", "Default")),
+                "captureReady": bool(getattr(self.backend, "last_frame", None) is not None),
+                "detectors": ["untested"] * 5,
+                "username": "Z3R0F",
+            }
+        result = self._on_tk(read)
+        if not result["ok"]:
+            return result
+        try:
+            target = discover_roblox_window()
+            result["value"]["robloxFound"] = bool(target and target.usable)
+        except Exception:
+            result["value"]["robloxFound"] = False
+        return result
+
+    def start_fishing(self):
+        # Reuse the existing F6 orchestration so capture, calibration gates,
+        # foreground checks, confirmation and input cleanup remain authoritative.
+        return self._on_tk(self.backend._toggle_automation_master)
+
+    def stop_fishing(self):
+        return self._on_tk(self.backend._stop)
+
+    def rescan_roblox(self):
+        try:
+            target = discover_roblox_window()
+            return {"ok": True, "found": bool(target and target.usable),
+                    "title": target.title if target and target.usable else ""}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def open_statistics(self):
+        return self._on_tk(self.backend._show_stats)
+
+    def open_logs(self):
+        return self._on_tk(self.backend._open_log)
+
+    def open_rod_profiles(self):
+        return self._on_tk(self.backend._open_rod_profiles_manager)
+
+    def open_calibration(self):
+        return self._on_tk(self.backend._open_rod_profiles_manager)
+
+    def check_updates(self):
+        return self._on_tk(self.backend._check_updates, timeout=20)
+
+    def minimize(self):
+        if self.window:
+            self.window.minimize()
+        return {"ok": True}
+
+    def toggle_maximize(self):
+        if self.window:
+            if self.window.maximized:
+                self.window.restore()
+            else:
+                self.window.maximize()
+        return {"ok": True}
+
+    def close(self):
+        def shutdown():
+            self.backend.close()
+        result = self._on_tk(shutdown, timeout=15)
+        if result.get("ok") and self.window:
+            self.window.destroy()
+        return result
+
+
+def _start_backend():
+    ready = threading.Event()
+    holder = {}
+
+    def run():
+        import tkinter as tk
+        from main import ZeroClient
+        root = tk.Tk()
+        app = ZeroClient(root)
+        root.withdraw()
+        holder["root"] = root
+        holder["app"] = app
+        ready.set()
+        root.mainloop()
+
+    thread = threading.Thread(target=run, name="ZeroClient-Tk-Services", daemon=True)
+    thread.start()
+    if not ready.wait(20):
+        raise RuntimeError("Zero Client's screen-capture services did not initialise.")
+    return holder["app"]
+
+
+def main():
+    enable_windows_dpi_awareness()
+    backend = _start_backend()
+    bridge = ZeroClientBridge(backend)
+    window = webview.create_window(
+        "Zero Client",
+        (ROOT / "web" / "index.html").as_uri(),
+        js_api=bridge,
+        width=1672,
+        height=941,
+        min_size=(1180, 720),
+        frameless=True,
+        easy_drag=False,
+        background_color="#0D0619",
+        text_select=False,
+    )
+    bridge.window = window
+    webview.start(debug=False, private_mode=True)
+
+
+if __name__ == "__main__":
+    main()
