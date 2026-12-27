@@ -210,6 +210,46 @@ class ReplayEvaluationTests(unittest.TestCase):
                 (dreambreaker["dreambreaker_reversal"].result.true_positive,
                  dreambreaker["dreambreaker_reversal"].result.false_positive), (1, 0))
 
+    def test_custom_rod_replay_routes_bellona_and_remembrance_dual_markers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for rod, label, prefix in (
+                ("Bellona's War Axe", "bellona_dual_fish", "bellona"),
+                ("Remembrance", "remembrance_dual_marker", "remembrance"),
+            ):
+                for sample_label, name, colour in (
+                    (label, prefix + "-positive", "#ff0000"),
+                    ("cast_charge", prefix + "-negative", "#000000"),
+                ):
+                    folder = root / sample_label
+                    folder.mkdir(parents=True, exist_ok=True)
+                    Image.new("RGB", (8, 8), colour).save(folder / (name + ".png"))
+                    (folder / (name + ".json")).write_text(json.dumps({
+                        "label": sample_label,
+                        "captured_at": "2026-12-27T12:00:00+00:00",
+                        "image": name + ".png", "image_size": [8, 8],
+                        "region": {"left": 0, "top": 0, "width": 8, "height": 8},
+                        "profile_name": rod,
+                    }), encoding="utf-8")
+
+            def fake_detector(image, calibration, **kwargs):
+                if image.getpixel((0, 0))[0] > 0:
+                    return {"control": {"left": 0.2, "right": 0.8},
+                            "markers": [{"id": "a", "x": 0.3, "confidence": 1.0},
+                                        {"id": "b", "x": 0.7, "confidence": 1.0}]}
+                return {"control": None, "markers": []}
+
+            with patch("rod_custom_detection.detect_custom_rod_signals", side_effect=fake_detector):
+                for rod, label in (
+                    ("Bellona's War Axe", "bellona_dual_fish"),
+                    ("Remembrance", "remembrance_dual_marker"),
+                ):
+                    reports = evaluate_custom_rod_replay(
+                        CaptureReplay(root, profile_name=rod),
+                        SimpleNamespace(rod_name=rod))
+                    result = reports[label].result
+                    self.assertEqual((result.true_positive, result.false_positive), (1, 0))
+
     def test_custom_rod_replay_requires_profile_isolation(self):
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaisesRegex(ValueError, "must be filtered"):
