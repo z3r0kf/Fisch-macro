@@ -376,6 +376,7 @@ def evaluate_custom_rod_replay(
         )
     return evaluate_detector_suite(
         replay, detector_map,
+        ignored_labels=frozenset(ignored_labels),
         min_positive_samples=min_positive_samples,
         min_negative_samples=min_negative_samples,
     )
