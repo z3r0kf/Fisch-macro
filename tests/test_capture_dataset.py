@@ -48,6 +48,7 @@ class CaptureDatasetTests(unittest.TestCase):
                 "castbound_slash", "castbound_mastery",
                 "remembrance_dual_marker", "remembrance_mastery",
                 "tryhard_geometry", "tryhard_mastery",
+                "noiseform_zones", "noiseform_mastery",
                 "unknown_state",
             }
             self.assertEqual(set(SAMPLE_LABELS), expected)
