@@ -142,6 +142,8 @@ class ZeroClientBridge:
                     (runtime or engine).set_auto_reel_enabled(bool(enabled))
                 elif key == "auto_shake":
                     (runtime or engine).set_auto_shake_enabled(bool(enabled))
+                elif key == "perfect_cast":
+                    (runtime or engine).set_perfect_cast_enabled(bool(enabled))
             return bool(getattr(prefs, key))
         return self._on_tk(update)
 
@@ -242,6 +244,28 @@ class ZeroClientBridge:
         if not result.get("ok"):
             return result
         return {"ok": True, "value": result["value"].get("logs", "")}
+
+    def export_logs(self):
+        def export():
+            from tkinter import filedialog
+            from zero_client_core import LOG_FILE
+            try:
+                content = LOG_FILE.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                content = ""
+            path = filedialog.asksaveasfilename(
+                parent=self.backend.root,
+                title="Export Zero Client logs",
+                defaultextension=".log",
+                filetypes=[("Log files", "*.log"), ("Text files", "*.txt"), ("All files", "*.*")],
+                initialfile="zero-client.log",
+            )
+            if not path:
+                return None
+            from pathlib import Path
+            Path(path).write_text(content, encoding="utf-8")
+            return path
+        return self._on_tk(export, timeout=60)
 
     def clear_logs(self):
         def clear():

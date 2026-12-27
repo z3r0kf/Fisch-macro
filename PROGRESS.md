@@ -154,7 +154,7 @@
 
 ## Automations page
 - [ ] Auto Reel toggle, explanation, persistence and execution.
-- [ ] Auto Cast toggle, explanation, persistence and execution.
+- [x] Auto Cast / Perfect Cast toggle, explanation, persistence and live runtime execution.
 - [ ] Auto Shake toggle, explanation, persistence and execution.
 - [ ] Auto Catch toggle, explanation, persistence and execution.
 - [x] Auto Equip Rod toggle, explanation and persistence (feature preference schema + round-trip regression test).
@@ -186,7 +186,7 @@
 - [ ] Timestamped history records real app/fishing events.
 - [ ] Filter searches/filters entries.
 - [ ] Clear logs works with confirmation.
-- [ ] Export logs writes a usable file.
+- [x] Export logs opens a Save As dialog and writes the current log to a selected file.
 - [ ] View All routes to Logs.
 - [ ] Logs can be copied for support.
 
@@ -332,3 +332,5 @@
 - Selecting a profile updates the persistent active profile and the fishing engine's next start; profile changes are rejected while the engine is running.
 - Dashboard dropdown options stay in sync with the Rod Profiles page and active profile after refresh.
 - Awaiting current-commit CI verification.
+
+- Auto Cast now updates the live runtime controller immediately when toggled; log export now uses a native Save As dialog rather than relying on browser download behaviour.

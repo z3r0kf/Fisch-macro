@@ -121,7 +121,7 @@ function wirePage(page){
  }else if(page==="logs"){
   const output=$("log-output"),filter=$("log-filter");filter.oninput=()=>{const all=workspace.logs||"",term=filter.value.toLowerCase();const lines=all.split("\n").filter(line=>line.toLowerCase().includes(term));output.textContent=lines.join("\n")||"No matching log entries."; $("log-count").textContent=lines.length+" lines";};
   $("refresh-logs").onclick=async()=>{const r=await callApi("get_logs");if(r?.ok){workspace.logs=r.value;output.textContent=r.value||"No log entries yet.";filter.dispatchEvent(new Event("input"));}};
-  $("export-logs").onclick=()=>{const blob=new Blob([workspace.logs||""],{type:"text/plain"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="zero-client.log";a.click();URL.revokeObjectURL(url);};
+  $("export-logs").onclick=async()=>{const r=await callApi("export_logs");if(r?.ok&&r.value)toast("Logs exported to "+r.value);};
   $("clear-logs").onclick=async()=>{if(!confirm("Permanently clear the current application log?"))return;const r=await callApi("clear_logs");if(r?.ok){workspace.logs="";output.textContent="Log cleared.";toast("Logs cleared.");}};
  }else if(page==="rods"){
   $("add-profile").onclick=()=>editProfile(null);
