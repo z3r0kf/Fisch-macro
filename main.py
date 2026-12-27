@@ -739,7 +739,14 @@ class ZeroClient(ZeroClientEnhancements):
         self.activity.configure(text="STOPPED", fg=RED)
         self.monitor_metric.configure(text="IDLE")
         self.sidebar_state.configure(text="●  IDLE", fg=YELLOW)
-        self.status.configure(text="Stopped · manual control is yours")
+        shutdown_status = getattr(self, "_last_input_shutdown_status", None)
+        if shutdown_status and (
+                "INPUT RELEASE UNCONFIRMED" in shutdown_status
+                or "shutdown warning:" in shutdown_status):
+            # Do not overwrite a safety warning with the generic stopped message.
+            self.status.configure(text=shutdown_status)
+        else:
+            self.status.configure(text="Stopped · manual control is yours")
 
     def close(self) -> None:
         if self.closing:
