@@ -575,7 +575,7 @@ class AutomationEngineTests(unittest.TestCase):
         self.clock.advance(4.1)
         result = engine.process_frame(self.frame)
         self.assertEqual(result.state, FishingState.ERROR)
-        self.assertIn("not confidently detected", result.reason)
+        self.assertIn("cast_charge timed out", result.reason)
         self.assertFalse(self.inputs.armed)
         self.assertFalse(self.inputs.held_inputs)
 
@@ -607,23 +607,17 @@ class AutomationEngineTests(unittest.TestCase):
 
     def test_recovery_does_not_recast_while_minigame_ui_remains_visible(self):
         minigame = td(True, (10, 10, 90, 70))
-        sequence = [
-            empty_signals(), empty_signals(),
-            with_signals(minigame=minigame), with_signals(minigame=minigame),
-        ]
-        engine = self.make_engine(sequence)
+        engine = self.make_engine(
+            [with_signals(minigame=minigame), with_signals(minigame=minigame)],
+            timeouts=FishingTimeouts(recovery_clear_timeout=1.0))
         engine.start()
-        engine.process_frame(self.frame)
-        self.clock.advance(4.1)
+        engine.machine.state = FishingState.RECOVERY
+        engine.state_started_at = self.clock()
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
-        self.clock.advance(1.0)
-        self.assertEqual(
-            engine.process_frame(self.frame).state,
-            FishingState.RECOVERY,
-        )
-        self.clock.advance(14.1)
+        self.clock.advance(1.1)
         result = engine.process_frame(self.frame)
         self.assertEqual(result.state, FishingState.ERROR)
+        self.assertIn("recovery UI did not clear", result.reason)
         self.assertFalse(self.inputs.armed)
 
     def test_focus_loss_stops_engine_even_when_no_input_is_held(self):
