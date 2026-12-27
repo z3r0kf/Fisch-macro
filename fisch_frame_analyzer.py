@@ -5,7 +5,7 @@ It reports measurements only; it never sends game input.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from PIL import Image
 
@@ -30,6 +30,8 @@ class FischFrameSignals:
     progress: ProgressDetection
     progress_ui: TemplateDetection
     catch: TemplateDetection
+    failure: TemplateDetection = field(default_factory=lambda: TemplateDetection(
+        False, None, 0.0, "failure not requested"))
 
 
 class FischFrameAnalyzer:
