@@ -3,7 +3,7 @@ import ctypes
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from zero_client_dpi import enable_windows_dpi_awareness
+from zero_client_dpi import (enable_windows_dpi_awareness, get_window_dpi, dpi_scale_percent)
 from zero_client_window import WindowTarget, _is_roblox_candidate, region_intersects_window
 
 
@@ -40,24 +40,55 @@ class RobloxWindowDetectionTests(unittest.TestCase):
         self.assertTrue(region_intersects_window(
             {"left": 1099, "top": 80, "width": 100, "height": 100}, self.window))
 
-    def test_dpi_awareness_prefers_per_monitor_v2_and_falls_back(self):
+    def test_dpi_awareness_prefers_per_monitor_v2(self):
         calls = []
         fake = SimpleNamespace(
+            user32=SimpleNamespace(
+                SetProcessDpiAwarenessContext=lambda value: (
+                    calls.append(("v2", value.value)), True)[1],
+                SetProcessDPIAware=lambda: calls.append(("system",)),
+            ),
             shcore=SimpleNamespace(SetProcessDpiAwareness=lambda value: calls.append(("shcore", value))),
-            user32=SimpleNamespace(SetProcessDPIAware=lambda: calls.append(("user32",))),
         )
         with patch.object(ctypes, "windll", fake, create=True):
-            enable_windows_dpi_awareness()
+            mode = enable_windows_dpi_awareness()
+        self.assertEqual(mode, "per_monitor_v2")
+        self.assertEqual(calls, [("v2", ctypes.c_void_p(-4).value)])
+
+    def test_dpi_awareness_falls_back_to_per_monitor_then_system(self):
+        calls = []
+        fake = SimpleNamespace(
+            user32=SimpleNamespace(
+                SetProcessDpiAwarenessContext=lambda _value: False,
+                SetProcessDPIAware=lambda: calls.append(("system",)),
+            ),
+            shcore=SimpleNamespace(
+                SetProcessDpiAwareness=lambda value: calls.append(("shcore", value))),
+        )
+        with patch.object(ctypes, "windll", fake, create=True):
+            self.assertEqual(enable_windows_dpi_awareness(), "per_monitor")
         self.assertEqual(calls, [("shcore", 2)])
 
-        calls.clear()
         def unavailable(_value):
-            calls.append(("shcore", _value))
             raise OSError("API unavailable")
         fake.shcore.SetProcessDpiAwareness = unavailable
         with patch.object(ctypes, "windll", fake, create=True):
-            enable_windows_dpi_awareness()
-        self.assertEqual(calls, [("shcore", 2), ("user32",)])
+            self.assertEqual(enable_windows_dpi_awareness(), "system")
+        self.assertEqual(calls[-1], ("system",))
+
+    def test_window_dpi_scale_diagnostics(self):
+        fake = SimpleNamespace(user32=SimpleNamespace(GetDpiForWindow=lambda _hwnd: 120))
+        with patch.object(ctypes, "windll", fake, create=True):
+            self.assertEqual(get_window_dpi(10), 120)
+        self.assertEqual(dpi_scale_percent(96), 100)
+        self.assertEqual(dpi_scale_percent(120), 125)
+        self.assertEqual(dpi_scale_percent(144), 150)
+        self.assertEqual(dpi_scale_percent(192), 200)
+        self.assertEqual(self.window.scale_percent, None)
+        scaled = WindowTarget(
+            10, 20, "Roblox", self.window.executable, 100, 80, 1100, 680,
+            dpi=144)
+        self.assertEqual(scaled.scale_percent, 150)
 
     def test_rejects_invalid_or_minimized_windows_and_regions(self):
         minimized = WindowTarget(
