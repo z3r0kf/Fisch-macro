@@ -134,7 +134,7 @@ class CalibrationToolsMixin:
                     (profile for profile in self.rod_profiles
                      if profile.name == self.active_rod_profile_name), None)
                 stages = ["cast"]
-                if active_profile is None or active_profile.shake_required:
+                if active_profile is None or active_profile.requires_shake:
                     stages.append("shake")
                 stages.extend(("bite", "reel", "progress", "catch"))
                 self.calibration_stage_var.set("cast")
@@ -213,18 +213,18 @@ class CalibrationToolsMixin:
             profile, detectors = self.calibration_store.load(rod.name)
             # Rod profile settings are the source of truth; preserve measured
             # regions and thresholds when a user changes the shake/minigame rule.
-            if (profile.shake_required != rod.shake_required
+            if (profile.shake_required != rod.requires_shake
                     or profile.minigame_type != rod.minigame_type
                     or profile.minigame_name != rod.minigame_name):
                 profile = replace(
-                    profile, shake_required=rod.shake_required,
+                    profile, shake_required=rod.requires_shake,
                     minigame_type=rod.minigame_type,
                     minigame_name=rod.minigame_name)
                 self.calibration_store.save(profile, detectors)
             return profile
         except FileNotFoundError:
             profile = FischCalibration(
-                rod_name=rod.name, shake_required=rod.shake_required,
+                rod_name=rod.name, shake_required=rod.requires_shake,
                 minigame_type=rod.minigame_type, minigame_name=rod.minigame_name)
             self.calibration_store.save(profile)
             return profile
