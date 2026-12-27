@@ -920,7 +920,7 @@ class CalibrationToolsMixin:
                  bg="#0b0a12", fg="#c7c1d5").pack(side="left")
         ttk.Checkbutton(mastery_row, variable=mastery_var).pack(side="left")
 
-        supported = ("Tranquility", "MiguRod", "Requiem", "Oppressor", "Verdant Oath", "Dreambreaker")
+        supported = ("Tranquility", "MiguRod", "Requiem", "Oppressor", "Verdant Oath", "Dreambreaker", "Bellona's War Axe", "Remembrance")
         tk.Label(body, text="Supported detector", bg="#0b0a12",
                  fg="#c7c1d5").pack(anchor="w", pady=(10, 3))
         detector_var = tk.StringVar(value=next(
@@ -1012,7 +1012,7 @@ class CalibrationToolsMixin:
             required = ["region", "primary_color"]
             if name in ("MiguRod",):
                 required += ["secondary_color", "tertiary_color"]
-            elif name in ("Requiem", "Oppressor", "Verdant Oath"):
+            elif name in ("Requiem", "Oppressor", "Verdant Oath", "Bellona's War Axe", "Remembrance"):
                 required += ["secondary_color"]
             elif name == "Dreambreaker":
                 required += ["secondary_color", "tertiary_color"]
