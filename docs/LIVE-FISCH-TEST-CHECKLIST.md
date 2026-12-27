@@ -79,3 +79,13 @@ Keep the first live test low-stakes. If a detector is uncertain, stop and recali
 6. **Final feature audit:** re-read the master checklist, verify rod-profile gating and custom-handler separation, audit optional automation spending protections, privacy and shutdown safety, then rerun all CI on the release commit.
 
 The capture dataset now accepts the complete standard-fishing label set: `cast_charge`, `cast_ui`, `shake_prompt`, `bite_indicator`, `reel_minigame`, `progress_empty`, `progress_filled`, `catch_result`, `failure_result` and `unknown_state`. Automated tests cover acceptance of each label. Live sample collection and detector accuracy measurement remain manual/data-dependent gates.
+
+
+## Local calibrated replay evaluation
+
+1. Start Zero Client monitoring and save labelled frames from the Capture page.
+2. Capture positive examples for the state named by each label and negative examples from other known states. Use `unknown_state` only for genuinely ambiguous frames.
+3. Select the rod profile whose calibration matches the captured frame dimensions and UI scale.
+4. Choose **EVALUATE SAMPLES** on the Capture page. The report runs the production calibrated frame analyser over the local dataset and reports per-detector precision, recall, false positives, misses and detector errors.
+5. The UI requires at least 20 positive and 20 negative frames per detector before showing minimum sample coverage met. This is only a baseline; use varied sessions, UI scales and game states before treating results as representative.
+6. Captures remain local. Do not share screenshots containing account names, chat, private messages or other personal information.
