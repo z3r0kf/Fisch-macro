@@ -537,6 +537,60 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             widget = getattr(widget, "master", None)
         self._hide_drawer()
 
+    def _evaluate_local_captures(self):
+        """Run the production calibrated detector over local labelled captures."""
+        from fisch_evaluation import evaluate_calibrated_replay
+        from fisch_replay import CaptureReplay
+
+        if not getattr(self, "active_rod_profile_name", ""):
+            messagebox.showinfo("Capture evaluation",
+                                "Select or create a rod profile before evaluating captures.",
+                                parent=self.root)
+            return
+        replay = CaptureReplay(self.capture_dataset.root)
+        if len(replay) == 0:
+            detail = "No valid labelled captures were found. Save examples from the Capture page first."
+            if replay.issues:
+                detail += f"\n\nInvalid samples skipped: {len(replay.issues)}"
+            messagebox.showinfo("Capture evaluation", detail, parent=self.root)
+            return
+        try:
+            calibration, detector_bundle = self.calibration_store.load(
+                self.active_rod_profile_name)
+            reports = evaluate_calibrated_replay(
+                replay, calibration, detector_bundle, self.template_store,
+                min_positive_samples=20, min_negative_samples=20,
+            )
+        except (OSError, ValueError, TypeError) as exc:
+            messagebox.showerror(
+                "Capture evaluation",
+                f"Could not load the active rod calibration or evaluate captures:\n{exc}",
+                parent=self.root,
+            )
+            return
+
+        def percent(value):
+            return "N/A" if value is None else f"{value * 100:.1f}%"
+
+        lines = [
+            f"Rod profile: {self.active_rod_profile_name}",
+            f"Valid frames: {len(replay)} · Invalid samples skipped: {len(replay.issues)}",
+            "Minimum coverage: 20 positive and 20 negative frames per detector.",
+            "These are local replay measurements, not proof of live-game accuracy.",
+            "",
+        ]
+        for label, report in sorted(reports.items()):
+            result = report.result
+            status = "SAMPLE COVERAGE MET" if report.sufficient_samples else "MORE SAMPLES NEEDED"
+            lines.extend((
+                f"{label}: {status}",
+                f"  Positive / negative: {report.positive_samples} / {report.negative_samples}",
+                f"  Precision {percent(result.precision)} · Recall {percent(result.recall)}",
+                f"  False positives {result.false_positive} · Misses {result.false_negative}",
+                f"  Detector errors {result.errors}",
+            ))
+        messagebox.showinfo("Calibrated detector replay", "\n".join(lines), parent=self.root)
+
     def _open_cost_protection(self):
         """Edit per-feature transaction caps; this does not enable unfinished game actions."""
         existing = getattr(self, "_cost_protection_window", None)
