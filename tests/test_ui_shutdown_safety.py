@@ -23,6 +23,8 @@ class FakeRuntime:
     def __init__(self, error=None):
         self.error = error
         self.stop_called = False
+        self.running = bool(error)
+        self._thread = None
     def stop(self):
         self.stop_called = True
         if self.error:
@@ -106,6 +108,35 @@ class ShutdownStatusTests(unittest.TestCase):
         self.assertFalse(app.closing)
         self.assertFalse(app.root.destroyed)
         self.assertTrue(inputs.close_called)
+        warning.assert_called_once()
+
+    def test_window_close_waits_for_fishing_worker_to_exit(self):
+        app = object.__new__(main.ZeroClient)
+        class StuckThread:
+            def __init__(self):
+                self.join_called = False
+            def is_alive(self):
+                return True
+            def join(self, timeout=None):
+                self.join_called = True
+        thread = StuckThread()
+        runtime = FakeRuntime("worker did not stop")
+        runtime._thread = thread
+        app.closing = False
+        app._stop = lambda: None
+        app._unreleased_input_controller = None
+        app._unreleased_automation_runtime = runtime
+        app.worker = None
+        app.root = type("Root", (), {"destroy": lambda self: setattr(self, "destroyed", True)})()
+        app.root.destroyed = False
+
+        from unittest.mock import patch
+        with patch.object(main.messagebox, "showwarning") as warning:
+            app.close()
+
+        self.assertTrue(thread.join_called)
+        self.assertFalse(app.closing)
+        self.assertFalse(app.root.destroyed)
         warning.assert_called_once()
 
     def test_window_close_waits_for_capture_worker_to_exit(self):
