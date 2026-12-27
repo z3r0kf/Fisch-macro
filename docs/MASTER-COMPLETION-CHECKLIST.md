@@ -63,7 +63,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [ ] Confirm hotkeys do not leak into Fisch or other foreground applications.
 - [ ] Prove release of every held input on stop, pause, focus loss, exception, window close, shutdown and watchdog trip.
 - [x] If input release fails, remain disarmed and show a persistent actionable warning; the shutdown UI distinguishes unconfirmed held inputs from a worker-only shutdown warning.
-- [x] Add Windows low-level keyboard/mouse takeover hooks; ignore SendInput-injected events and the default F6–F11 Zero Client control hotkeys, then immediately disarm and release owned inputs on physical keyboard or mouse activity.
+- [x] Add Windows low-level keyboard/mouse-button takeover hooks; ignore SendInput-injected events and the default F6–F11 Zero Client control hotkeys, then immediately disarm and release owned inputs on physical keyboard activity or mouse button/wheel input (cursor movement alone is ignored to avoid false stops from automated cursor positioning).
 - [ ] Validate physical takeover detection on real Windows hardware, including mouse movement, clicks, keyboard input, hook startup failure and interaction with customized hotkeys.
 - [ ] Stress-test rapid start/stop, repeated stop, pause/resume and close during every state.
 - [ ] Verify no duplicate worker threads, timers, hooks or background processes remain after close.
