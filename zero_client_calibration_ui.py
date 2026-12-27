@@ -5,7 +5,7 @@ from dataclasses import replace
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from PIL import ImageTk
+from PIL import ImageTk, ImageStat
 
 from fisch_calibration import FischCalibration, FischCalibrationStore, NormalizedRegion
 from fisch_templates import FischTemplateStore
@@ -60,6 +60,8 @@ class CalibrationToolsMixin:
                    command=self._open_optional_automation_visual_calibration).pack(anchor="w", pady=(8, 0))
         ttk.Button(section, text="ADDITIONAL ROD MECHANIC CALIBRATION",
                    command=self._open_additional_rod_mechanic_calibration).pack(anchor="w", pady=(6, 0))
+        ttk.Button(section, text="ROD TEMPLATE CALIBRATION (ZODIAC / FISH CHOICE)",
+                   command=self._open_rod_template_calibration).pack(anchor="w", pady=(6, 0))
         color_row = tk.Frame(section, bg="#171321")
         color_row.pack(fill="x", pady=(8, 0))
         tk.Label(color_row, text="HSV COLOUR:", bg="#171321", fg="#9ba8b8",
@@ -867,6 +869,236 @@ class CalibrationToolsMixin:
         ttk.Button(actions, text="CLOSE",
                    command=window.destroy).pack(side="right")
         feature_box.bind("<<ComboboxSelected>>", lambda _event: refresh())
+        refresh()
+        window.transient(self.root)
+        window.grab_set()
+
+    def _open_rod_template_calibration(self):
+        """Capture stable templates for Stellarwave's zodiac UI or Splitbranch's two cards."""
+        if self._calibration_edit_locked():
+            return
+        if self.last_frame is None:
+            messagebox.showinfo(
+                "Live frame required",
+                "Start screen monitoring and show the rod's choice/zodiac UI first.",
+                parent=self.root)
+            return
+        from rod_mechanic_detection import RodMechanicCalibration, ZODIAC_ORDER
+        from rod_mechanic_calibration_store import RodMechanicCalibrationStore
+        from fisch_detection import NormalizedRegion
+
+        frame = self.last_frame.copy().convert("RGB")
+        width, height = frame.size
+        window = tk.Toplevel(self.root)
+        window.title("Zero Client · Rod template calibration")
+        window.configure(bg="#0b0a12")
+        window.geometry("650x680")
+        window.minsize(600, 600)
+        body = tk.Frame(window, bg="#0b0a12", padx=16, pady=14)
+        body.pack(fill="both", expand=True)
+        tk.Label(body, text="ROD TEMPLATE CALIBRATION",
+                 bg="#0b0a12", fg="#edf2f7",
+                 font=("Segoe UI", 12, "bold")).pack(anchor="w")
+        tk.Label(
+            body,
+            text=("Use a current capture from your own game. Select only stable glyphs "
+                  "or card borders, not changing text or animated effects. Stellarwave "
+                  "requires all 12 zodiac glyphs, the target glyph region and all 12 "
+                  "candidate positions. Splitbranch requires both fish-choice card regions. "
+                  "This creates a detector profile only; no choice is made automatically."),
+            bg="#0b0a12", fg="#9ba8b8", wraplength=590, justify="left"
+        ).pack(anchor="w", pady=(6, 12))
+
+        rod_var = tk.StringVar(value="Stellarwave Melody")
+        rod_row = tk.Frame(body, bg="#0b0a12")
+        rod_row.pack(fill="x", pady=4)
+        tk.Label(rod_row, text="Rod", width=16, anchor="w",
+                 bg="#0b0a12", fg="#c7c1d5").pack(side="left")
+        rod_box = ttk.Combobox(
+            rod_row, textvariable=rod_var, state="readonly",
+            values=("Stellarwave Melody", "Splitbranch Twig"), width=30)
+        rod_box.pack(side="left")
+
+        sign_var = tk.StringVar(value=ZODIAC_ORDER[0])
+        sign_row = tk.Frame(body, bg="#0b0a12")
+        sign_row.pack(fill="x", pady=4)
+        tk.Label(sign_row, text="Zodiac sign", width=16, anchor="w",
+                 bg="#0b0a12", fg="#c7c1d5").pack(side="left")
+        sign_box = ttk.Combobox(
+            sign_row, textvariable=sign_var, state="readonly",
+            values=ZODIAC_ORDER, width=30)
+        sign_box.pack(side="left")
+
+        option_var = tk.StringVar(value="1")
+        option_row = tk.Frame(body, bg="#0b0a12")
+        option_row.pack(fill="x", pady=4)
+        tk.Label(option_row, text="Option position", width=16, anchor="w",
+                 bg="#0b0a12", fg="#c7c1d5").pack(side="left")
+        option_box = ttk.Combobox(
+            option_row, textvariable=option_var, state="readonly",
+            values=tuple(str(i) for i in range(1, 13)), width=30)
+        option_box.pack(side="left")
+
+        state = {
+            "split_regions": [None, None], "split_templates": [None, None],
+            "target_region": None, "zodiac_templates": {},
+            "zodiac_regions": [None] * 12,
+        }
+        status = tk.Label(body, text="", bg="#171321", fg="#f2c66d",
+                          padx=10, pady=10, justify="left", wraplength=590)
+        status.pack(fill="x", pady=(10, 8))
+
+        def refresh():
+            if rod_var.get() == "Splitbranch Twig":
+                done = sum(value is not None for value in state["split_regions"])
+                status.configure(text=f"Splitbranch choice cards captured: {done}/2")
+            else:
+                template_count = len(state["zodiac_templates"])
+                option_count = sum(value is not None for value in state["zodiac_regions"])
+                status.configure(
+                    text=f"Zodiac templates: {template_count}/12 · "
+                         f"Target region: {'captured' if state['target_region'] else 'missing'} · "
+                         f"Candidate regions: {option_count}/12"
+                )
+
+        def select_box(title, callback):
+            scale = min(1.0, 900 / width, 560 / height)
+            sw, sh = max(1, int(width * scale)), max(1, int(height * scale))
+            child = tk.Toplevel(window)
+            child.title("Select " + title)
+            canvas = tk.Canvas(child, width=sw, height=sh, highlightthickness=1)
+            canvas.pack(padx=8, pady=8)
+            photo = ImageTk.PhotoImage(frame.resize((sw, sh)))
+            canvas.create_image(0, 0, image=photo, anchor="nw")
+            canvas.image = photo
+            selection = {"start": None, "end": None, "rect": None}
+
+            def down(event):
+                x, y = max(0, min(sw, event.x)), max(0, min(sh, event.y))
+                selection["start"] = (x, y)
+                selection["end"] = (x, y)
+                if selection["rect"] is not None:
+                    canvas.delete(selection["rect"])
+                selection["rect"] = canvas.create_rectangle(
+                    x, y, x + 1, y + 1, outline="#50d890", width=2)
+
+            def move(event):
+                if selection["start"] is None:
+                    return
+                x, y = max(0, min(sw, event.x)), max(0, min(sh, event.y))
+                selection["end"] = (x, y)
+                canvas.coords(selection["rect"], *selection["start"], x, y)
+
+            def save():
+                if selection["start"] is None or selection["end"] is None:
+                    messagebox.showwarning("Selection required", "Drag a box first.", parent=child)
+                    return
+                x0, y0 = selection["start"]
+                x1, y1 = selection["end"]
+                left, right = sorted((x0, x1))
+                top, bottom = sorted((y0, y1))
+                l, r = round(left / sw * width), round(right / sw * width)
+                t, b = round(top / sh * height), round(bottom / sh * height)
+                if r - l < 6 or b - t < 6:
+                    messagebox.showwarning(
+                        "Selection too small", "Select at least 6×6 pixels.", parent=child)
+                    return
+                crop = frame.crop((l, t, r, b))
+                if ImageStat.Stat(crop.convert("L")).stddev[0] < 2.0:
+                    messagebox.showwarning(
+                        "Template lacks detail",
+                        "Choose a region with visible detail, not a flat background.",
+                        parent=child)
+                    return
+                region = NormalizedRegion(l / width, t / height,
+                                          (r-l) / width, (b-t) / height)
+                callback(region, crop)
+                child.destroy()
+                refresh()
+
+            canvas.bind("<Button-1>", down)
+            canvas.bind("<B1-Motion>", move)
+            ttk.Button(child, text="SAVE TEMPLATE / REGION", command=save).pack(pady=(0, 8))
+            child.transient(window)
+            child.grab_set()
+
+        def capture_split(index):
+            title = "left fish-choice card" if index == 0 else "right fish-choice card"
+            select_box(title, lambda region, crop: (
+                state["split_regions"].__setitem__(index, region),
+                state["split_templates"].__setitem__(index, crop)))
+
+        def capture_zodiac_template():
+            sign = sign_var.get().casefold()
+            select_box(
+                f"{sign} glyph template",
+                lambda _region, crop: state["zodiac_templates"].__setitem__(sign, crop))
+
+        def capture_target():
+            select_box("Stellarwave target-sign region",
+                       lambda region, _crop: state.__setitem__("target_region", region))
+
+        def capture_option():
+            index = int(option_var.get()) - 1
+            select_box(
+                f"Stellarwave candidate position {index + 1}",
+                lambda region, _crop: state["zodiac_regions"].__setitem__(index, region))
+
+        actions = tk.Frame(body, bg="#0b0a12")
+        actions.pack(fill="both", expand=True, pady=4)
+        ttk.Button(actions, text="SPLITBRANCH · CAPTURE LEFT CARD",
+                   command=lambda: capture_split(0)).pack(fill="x", pady=3)
+        ttk.Button(actions, text="SPLITBRANCH · CAPTURE RIGHT CARD",
+                   command=lambda: capture_split(1)).pack(fill="x", pady=3)
+        ttk.Button(actions, text="STELLARWAVE · CAPTURE SELECTED ZODIAC TEMPLATE",
+                   command=capture_zodiac_template).pack(fill="x", pady=3)
+        ttk.Button(actions, text="STELLARWAVE · CAPTURE TARGET SIGN REGION",
+                   command=capture_target).pack(fill="x", pady=3)
+        ttk.Button(actions, text="STELLARWAVE · CAPTURE SELECTED CANDIDATE REGION",
+                   command=capture_option).pack(fill="x", pady=3)
+
+        def save_calibration():
+            name = rod_var.get()
+            try:
+                if name == "Splitbranch Twig":
+                    if any(x is None for x in state["split_regions"] + state["split_templates"]):
+                        raise ValueError("Capture both Splitbranch choice-card regions and templates.")
+                    calibration = RodMechanicCalibration(
+                        rod_name=name, region=NormalizedRegion(0, 0, 1, 1),
+                        primary_color=None,
+                        option_regions=tuple(state["split_regions"]),
+                        option_templates=tuple(state["split_templates"]),
+                    )
+                else:
+                    if len(state["zodiac_templates"]) != 12:
+                        raise ValueError("Capture a distinct template for all 12 zodiac signs.")
+                    if state["target_region"] is None:
+                        raise ValueError("Capture the target-sign region.")
+                    if any(x is None for x in state["zodiac_regions"]):
+                        raise ValueError("Capture all 12 candidate option regions.")
+                    calibration = RodMechanicCalibration(
+                        rod_name=name, region=NormalizedRegion(0, 0, 1, 1),
+                        primary_color=None, target_region=state["target_region"],
+                        zodiac_templates=dict(state["zodiac_templates"]),
+                        zodiac_option_regions=tuple(state["zodiac_regions"]),
+                    )
+                path = RodMechanicCalibrationStore().save(calibration)
+            except Exception as exc:
+                messagebox.showwarning("Template calibration incomplete", str(exc), parent=window)
+                return
+            window.destroy()
+            messagebox.showinfo(
+                "Template calibration saved",
+                f"Saved {name}.\n{path}\nThe detector remains unverified and cannot "
+                "select or click a fish until its replay accuracy is validated.",
+                parent=self.root)
+
+        footer = tk.Frame(body, bg="#0b0a12")
+        footer.pack(fill="x", pady=(8, 0))
+        ttk.Button(footer, text="SAVE TEMPLATE CALIBRATION",
+                   command=save_calibration).pack(side="left")
+        ttk.Button(footer, text="CANCEL", command=window.destroy).pack(side="left", padx=8)
+        rod_box.bind("<<ComboboxSelected>>", lambda _event: refresh())
         refresh()
         window.transient(self.root)
         window.grab_set()
