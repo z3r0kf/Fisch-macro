@@ -391,7 +391,8 @@ class FischAutomationEngine:
                 FishingState.CATCH_CONFIRMATION: {
                     "catch", "failure", "minigame", "cast_ui", "progress_ui"},
                 FishingState.RECOVERY: {
-                    "cast", "cast_ui", "minigame", "catch", "failure", "progress_ui"},
+                    "cast", "cast_ui", "shake", "minigame", "catch",
+                    "failure", "progress_ui"},
             }.get(self.state, set())
             signals = self.analyzer.detect(frame, stages=analysis_stages)
             if self.state == FishingState.REELING:
@@ -552,6 +553,7 @@ class FischAutomationEngine:
                 ui_still_visible = (
                     signals.cast.reading is not None
                     or signals.cast_ui.detected
+                    or signals.shake.detected
                     or signals.minigame.detected
                     or signals.catch.detected
                     or signals.failure.detected
