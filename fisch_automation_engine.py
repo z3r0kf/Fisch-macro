@@ -405,8 +405,12 @@ class FischAutomationEngine:
                 return EngineUpdate(self.state, self.last_reason, signals)
             if timeout is not None and elapsed > timeout:
                 reason = f"{self.state.value.lower()} timed out after {elapsed:.1f}s"
-                if self.state == FishingState.CATCH_CONFIRMATION:
-                    self._enter_error(reason + "; stopping rather than risking a recast over the result UI")
+                if self.state in {
+                        FishingState.CATCH_CONFIRMATION,
+                        FishingState.WAITING_FOR_MINIGAME,
+                        FishingState.REELING}:
+                    self._enter_error(
+                        reason + "; stopping rather than risking a recast without a confirmed result")
                 else:
                     self._recover(reason)
                 return EngineUpdate(self.state, self.last_reason, signals)
@@ -424,9 +428,10 @@ class FischAutomationEngine:
                     missing_for = (self.clock() - cast_started
                                    if cast_started is not None else self.timeouts.cast_detection_grace)
                     if missing_for > self.timeouts.cast_detection_grace:
-                        self._recover(
+                        self._enter_error(
                             "cast meter was not confidently detected after the initial press; "
-                            "released input instead of continuing a blind hold")
+                            "input released and automation disarmed rather than guessing whether "
+                            "a cast occurred")
                     else:
                         self.inputs.hold_left()  # short render grace only; never wait indefinitely
                 else:
