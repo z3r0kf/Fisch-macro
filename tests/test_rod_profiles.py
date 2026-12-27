@@ -151,6 +151,31 @@ class RodProfileTests(unittest.TestCase):
             identify_rod_profile(Image.new("RGB", (10, 10)), [], None, None,
                                  minimum_confidence=float("nan"))
 
+    def test_variant_and_mastery_metadata_is_validated(self):
+        for kwargs in (
+            {"variant_name": 42},
+            {"variant_name": "x" * 65},
+            {"variant_name": "Night\\nForm"},
+            {"mastery_unlocked": "yes"},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    RodProfile("Invalid", **kwargs)
+
+    def test_legacy_profile_files_load_with_default_variant_and_mastery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profiles.json"
+            path.write_text(json.dumps([{
+                "name": "Legacy Rod",
+                "shake_required": True,
+                "minigame_type": "standard",
+                "minigame_name": "",
+                "lure_speed_percent": None,
+            }]), encoding="utf-8")
+            loaded = RodProfileStore(path).load()
+            self.assertEqual(loaded[0].variant_name, "")
+            self.assertFalse(loaded[0].mastery_unlocked)
+
     def test_corrupt_storage_uses_safe_default(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "rod-profiles.json"
