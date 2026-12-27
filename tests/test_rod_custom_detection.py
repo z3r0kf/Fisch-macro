@@ -56,8 +56,8 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
 
     def test_requiem_requires_one_visible_fish_and_safe_window(self):
         image = frame_with_blocks([
-            ((45, 35, 105, 54), (85, 255, 255)),
-            ((70, 40, 79, 49), (0, 255, 255)),
+            ((45, 30, 105, 39), (85, 255, 255)),
+            ((70, 45, 79, 54), (0, 255, 255)),
         ])
         result = detect_custom_rod_signals(
             image, self.calibration("Requiem", GREEN),
