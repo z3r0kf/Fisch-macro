@@ -191,8 +191,8 @@ class RequiemRhythmHandler(_SignalHandler):
         if not safe_window or not fish_inside or key in self.handled:
             return HandlerUpdate(True, "No new verified Requiem input window.")
         self.handled.add(key)
-        return HandlerUpdate(True, "One bounded Requiem rhythm tap authorised.",
-                             (HandlerAction("single_tap", key, key="space"),))
+        return HandlerUpdate(True, "One bounded Requiem press/release cycle authorised.",
+                             (HandlerAction("press_release", key, key="space"),))
 
 
 class OppressorParryHandler(_SignalHandler):
