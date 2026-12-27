@@ -250,14 +250,23 @@ class WindowsManualInputMonitor:
                     if self.keyboard_event_is_manual(
                             int(message), int(event.flags), int(event.vkCode),
                             self.ignored_virtual_keys):
-                        self.on_manual_input("physical keyboard input")
+                        try:
+                            self.on_manual_input("physical keyboard input")
+                        except Exception:
+                            # Never let a Python callback exception escape a
+                            # Windows hook procedure; the controller watchdog
+                            # continues retrying any unconfirmed release.
+                            pass
                 return user32.CallNextHookEx(self._keyboard_hook, code, message, data)
 
             def mouse_callback(code, message, data):
                 if code >= 0:
                     event = ctypes.cast(data, ctypes.POINTER(MSLLHOOKSTRUCT)).contents
                     if self.mouse_event_is_manual(int(message), int(event.flags)):
-                        self.on_manual_input("physical mouse input")
+                        try:
+                            self.on_manual_input("physical mouse input")
+                        except Exception:
+                            pass
                 return user32.CallNextHookEx(self._mouse_hook, code, message, data)
 
             self._keyboard_proc = callback_type(keyboard_callback)
