@@ -43,7 +43,23 @@ class ReplayEvaluationTests(unittest.TestCase):
             self.assertAlmostEqual(result.precision, .5)
             self.assertAlmostEqual(result.recall, .5)
             self.assertAlmostEqual(result.specificity, .5)
+            self.assertAlmostEqual(result.false_positive_rate, .5)
+            self.assertAlmostEqual(result.false_negative_rate, .5)
             self.assertAlmostEqual(result.accuracy, .5)
+            report = result.as_dict()
+            self.assertEqual(report["false_positive_rate"], .5)
+            self.assertEqual(report["false_negative_rate"], .5)
+            self.assertEqual(report["evaluated"], 4)
+
+    def test_rates_are_none_when_their_denominators_are_empty(self):
+        result = evaluate_replay(
+            CaptureReplay(Path("/definitely/missing/capture-dataset")),
+            lambda frame: False,
+            positive_labels={"shake_prompt"},
+        )
+        self.assertIsNone(result.false_positive_rate)
+        self.assertIsNone(result.false_negative_rate)
+        self.assertIsNone(result.accuracy)
 
     def test_detector_errors_are_not_counted_as_negative(self):
         with tempfile.TemporaryDirectory() as temp:
