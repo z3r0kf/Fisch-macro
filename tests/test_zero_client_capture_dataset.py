@@ -15,7 +15,7 @@ class CaptureDatasetTests(unittest.TestCase):
             image_path, metadata_path = dataset.save_sample(
                 Image.new("RGB", (100, 80), "purple"),
                 "cast_charge",
-                {"left": 10, "top": 12, "width": 30, "height": 20},
+                {"left": 10, "top": 12, "width": 100, "height": 80},
             )
             self.assertTrue(image_path.is_file())
             self.assertTrue(metadata_path.is_file())
@@ -25,10 +25,27 @@ class CaptureDatasetTests(unittest.TestCase):
             self.assertEqual(metadata["image_size"], [100, 80])
             self.assertEqual(metadata["storage"], "local_only")
             self.assertEqual(metadata["region"], {
-                "left": 10, "top": 12, "width": 30, "height": 20,
+                "left": 10, "top": 12, "width": 100, "height": 80,
             })
             with Image.open(image_path) as saved:
                 self.assertEqual(saved.size, (100, 80))
+
+
+    def test_rejects_region_dimensions_that_do_not_match_saved_frame(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "match the saved frame"):
+                CaptureDataset(Path(directory)).save_sample(
+                    Image.new("RGB", (100, 80)), "cast_charge",
+                    {"left": 0, "top": 0, "width": 30, "height": 20})
+
+    def test_saved_sample_includes_sha256_integrity_digest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            _, metadata_path = CaptureDataset(Path(directory)).save_sample(
+                Image.new("RGB", (12, 8), "purple"), "cast_charge",
+                {"left": 0, "top": 0, "width": 12, "height": 8})
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            self.assertEqual(len(metadata["sha256"]), 64)
+            self.assertEqual(metadata["capture_id"], metadata_path.stem)
 
     def test_rejects_unknown_label(self):
         with tempfile.TemporaryDirectory() as directory:
