@@ -1116,6 +1116,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 variable.set(False)
             self.automation_prefs.set_enabled("auto_fishing", False)
             self.feature_store.save(self.automation_prefs, self.keybinds)
+        self._last_input_shutdown_status = status_text
         if self.automation_status_label is not None:
             self.automation_status_label.configure(text=status_text, fg=status_color)
         if hasattr(self, "status") and self.status is not None:
