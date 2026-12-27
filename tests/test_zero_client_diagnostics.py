@@ -28,13 +28,14 @@ class DiagnosticLogTests(unittest.TestCase):
 
     def test_filters_by_severity_and_case_insensitive_text(self):
         lines = [
-            "2026-12-27 INFO Auto Fishing started",
-            "2026-12-27 WARNING Capture confidence low",
-            "2026-12-27 ERROR Input release failed",
+            "2026-12-27 17:00:00,000 INFO Auto Fishing started",
+            "2026-12-27 17:00:01,000 WARNING Capture confidence low",
+            "2026-12-27 17:00:02,000 ERROR Input release failed",
         ]
         self.assertEqual(filter_log_lines(lines, query="capture", level="warning"), [lines[1]])
         self.assertEqual(filter_log_lines(lines, query="fishing"), [lines[0]])
         self.assertEqual(filter_log_lines(lines, level="ERROR"), [lines[2]])
+        self.assertEqual(filter_log_lines(["2026-12-27 17:00:03,000 INFO message mentions ERROR"], level="ERROR"), [])
         self.assertEqual(filter_log_lines(lines, query="not present"), [])
 
     def test_unknown_level_is_rejected(self):
