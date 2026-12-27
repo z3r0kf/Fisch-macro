@@ -188,6 +188,7 @@ class ReplayEvaluationTests(unittest.TestCase):
                     "image": name + ".png", "image_size": [8, 8],
                     "region": {"left": 0, "top": 0, "width": 8, "height": 8},
                     "profile_name": ("Verdant Oath" if name.startswith("verdant") else "Dreambreaker"),
+                    "profile_variant": "", "mastery_unlocked": False,
                 }), encoding="utf-8")
 
             def fake_detector(image, calibration, **kwargs):
@@ -199,9 +200,9 @@ class ReplayEvaluationTests(unittest.TestCase):
 
             with patch("rod_custom_detection.detect_custom_rod_signals", side_effect=fake_detector):
                 verdant = evaluate_custom_rod_replay(
-                    CaptureReplay(root, profile_name="Verdant Oath"), SimpleNamespace(rod_name="Verdant Oath"))
+                    CaptureReplay(root, profile_name="Verdant Oath", profile_variant="", mastery_unlocked=False), SimpleNamespace(rod_name="Verdant Oath"))
                 dreambreaker = evaluate_custom_rod_replay(
-                    CaptureReplay(root, profile_name="Dreambreaker"), SimpleNamespace(rod_name="Dreambreaker"))
+                    CaptureReplay(root, profile_name="Dreambreaker", profile_variant="", mastery_unlocked=False), SimpleNamespace(rod_name="Dreambreaker"))
 
             self.assertEqual(
                 (verdant["verdant_split_bar"].result.true_positive,
@@ -229,7 +230,7 @@ class ReplayEvaluationTests(unittest.TestCase):
                         "captured_at": "2026-12-27T12:00:00+00:00",
                         "image": name + ".png", "image_size": [8, 8],
                         "region": {"left": 0, "top": 0, "width": 8, "height": 8},
-                        "profile_name": rod,
+                        "profile_name": rod, "profile_variant": "", "mastery_unlocked": False,
                     }), encoding="utf-8")
 
             def fake_detector(image, calibration, **kwargs):
@@ -245,7 +246,7 @@ class ReplayEvaluationTests(unittest.TestCase):
                     ("Remembrance", "remembrance_dual_marker"),
                 ):
                     reports = evaluate_custom_rod_replay(
-                        CaptureReplay(root, profile_name=rod),
+                        CaptureReplay(root, profile_name=rod, profile_variant="", mastery_unlocked=False),
                         SimpleNamespace(rod_name=rod))
                     result = reports[label].result
                     self.assertEqual((result.true_positive, result.false_positive), (1, 0))
@@ -265,7 +266,7 @@ class ReplayEvaluationTests(unittest.TestCase):
                     "label": label, "captured_at": "2026-12-27T12:00:00+00:00",
                     "image": name + ".png", "image_size": [8, 8],
                     "region": {"left": 0, "top": 0, "width": 8, "height": 8},
-                    "profile_name": "Pinion's Aria",
+                    "profile_name": "Pinion's Aria", "profile_variant": "", "mastery_unlocked": False,
                 }), encoding="utf-8")
 
             def fake_detector(image, calibration, **kwargs):
@@ -274,7 +275,7 @@ class ReplayEvaluationTests(unittest.TestCase):
             with patch("rod_mechanic_detection.detect_rod_mechanic_signals",
                        side_effect=fake_detector):
                 report = evaluate_rod_mechanic_replay(
-                    CaptureReplay(root, profile_name="Pinion's Aria"),
+                    CaptureReplay(root, profile_name="Pinion's Aria", profile_variant="", mastery_unlocked=False),
                     SimpleNamespace(rod_name="Pinion's Aria"),
                 )["pinions_aria_notes"]
             self.assertEqual((report.positive_samples, report.negative_samples), (1, 1))
@@ -288,6 +289,20 @@ class ReplayEvaluationTests(unittest.TestCase):
                 evaluate_rod_mechanic_replay(
                     CaptureReplay(Path(temp)),
                     SimpleNamespace(rod_name="Lullaby"),
+                )
+
+    def test_custom_rod_replay_rejects_mixed_variant_or_mastery_samples(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(ValueError, "exact variant"):
+                evaluate_custom_rod_replay(
+                    CaptureReplay(Path(temp), profile_name="Verdant Oath"),
+                    SimpleNamespace(rod_name="Verdant Oath", variant_name="", mastery_unlocked=False),
+                )
+            with self.assertRaisesRegex(ValueError, "variant/mastery"):
+                evaluate_custom_rod_replay(
+                    CaptureReplay(Path(temp), profile_name="Verdant Oath",
+                                  profile_variant="Night Form", mastery_unlocked=True),
+                    SimpleNamespace(rod_name="Verdant Oath", variant_name="", mastery_unlocked=False),
                 )
 
     def test_custom_rod_replay_requires_profile_isolation(self):
