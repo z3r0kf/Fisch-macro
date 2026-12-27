@@ -661,7 +661,7 @@ class AutomationEngineTests(unittest.TestCase):
         calibration = FischCalibration(
             "Miku's Melody", shake_required=True, regions=self.calibration.regions,
             thresholds=DetectorThresholds(), capture_size=(100, 80))
-        for stage in ("cast", "shake", "bite", "reel", "progress", "catch"):
+        for stage in ("cast", "shake", "bite", "reel", "progress", "catch", "failure"):
             template = Image.new("RGB", (8, 8), "#e0e0e0")
             ImageDraw.Draw(template).rectangle((1, 1, 3, 6), fill="#252525")
             self.store.save("Miku's Melody", stage, template)
