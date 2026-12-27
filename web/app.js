@@ -11,7 +11,7 @@ document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",(
 $("start-fishing").addEventListener("click",async()=>{const r=await callApi("start_fishing");if(r?.ok)toast("Start request sent. Complete the calibration and focus prompts if shown.");});
 $("stop-fishing").addEventListener("click",async()=>{const r=await callApi("stop_fishing");if(r?.ok)toast("Fishing stopped; owned inputs have been released.");});
 $("connection").addEventListener("click",async()=>{const r=await callApi("rescan_roblox");if(r?.found){$("connection").innerHTML='<span class="dot green"></span><span>Connected</span><b>⌄</b>';toast("Roblox window detected.");}else{$("connection").innerHTML='<span class="dot red"></span><span>Not Found</span><b>⌄</b>';toast("Roblox Player window was not found.");}});
-$("fisch-button").addEventListener("click",()=>toast("Roblox window activation is scheduled for the Windows integration pass."));
+$("fisch-button").addEventListener("click",()=>callApi("focus_roblox"));
 $("updates-button").addEventListener("click",async()=>{const r=await callApi("check_updates");if(r?.ok)$("version-status").textContent="Update check complete";});
 $("minimise").addEventListener("click",()=>callApi("minimize"));
 $("maximise").addEventListener("click",()=>callApi("toggle_maximize"));
@@ -19,7 +19,7 @@ $("close").addEventListener("click",()=>callApi("close"));
 document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.action;if(a==="settings")setPage("settings");else if(a==="logs")setPage("logs");else if(a==="calibrate")callApi("open_calibration");else toast("Detector checks will only pass when the corresponding live screen signals are verified.");}));
 $("test-detectors").addEventListener("click",()=>toast("Detector checks are not connected yet. No detector is being reported as passed."));
 $("rod-select-button").addEventListener("click",()=>setPage("rods"));
-$("discord-button").addEventListener("click",()=>toast("Discord invite URL has not been configured in this repository yet."));
+$("discord-button").addEventListener("click",()=>callApi("open_discord"));
 document.querySelectorAll(".switch-list input").forEach(input=>{
  input.addEventListener("change",async()=>{const key=input.id==="auto-reel"?"auto_reel":input.id==="auto-shake"?"auto_shake":null;if(!key){input.checked=false;toast("This automation is not connected yet.");return;}const r=await callApi("set_automation",key,input.checked);if(!r?.ok)input.checked=!input.checked;});
 });
@@ -28,3 +28,7 @@ function applyState(payload){if(!payload?.ok||!payload.value)return;const s=payl
 async function refresh(){if(!window.pywebview?.api)return;const result=await callApi("get_state");applyState(result);}
 window.addEventListener("pywebviewready",()=>{refresh();setInterval(refresh,1200);});
 document.addEventListener("keydown",e=>{if(e.key==="F6"){e.preventDefault();callApi("start_fishing");}if(e.key==="F7"){e.preventDefault();callApi("stop_fishing");}});
+let dragOrigin=null;
+$("titlebar").addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;dragOrigin={x:e.screenX,y:e.screenY,wx:window.screenX,wy:window.screenY};$("titlebar").setPointerCapture?.(e.pointerId);});
+$("titlebar").addEventListener("pointermove",e=>{if(!dragOrigin||!(e.buttons&1))return;callApi("move_window",dragOrigin.wx+(e.screenX-dragOrigin.x),dragOrigin.wy+(e.screenY-dragOrigin.y));});
+$("titlebar").addEventListener("pointerup",()=>{dragOrigin=null;});
