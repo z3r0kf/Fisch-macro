@@ -308,6 +308,7 @@ class AutomationEngineTests(unittest.TestCase):
             empty_signals(), empty_signals(),
             with_signals(shake=shake), with_signals(shake=shake),
             with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
+            with_signals(bite=bite),  # fresh confirmation after shake-stage gate reset
         ]
         engine = self.make_engine(sequence, auto_shake_enabled=False)
         engine.start()
@@ -329,6 +330,7 @@ class AutomationEngineTests(unittest.TestCase):
             empty_signals(), empty_signals(),
             with_signals(shake=shake), with_signals(shake=shake),
             with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
+            with_signals(bite=bite),  # fresh confirmation after shake-stage gate reset
             with_signals(minigame=minigame), with_signals(minigame=minigame),
             with_signals(reel=reel, progress=ProgressDetection(.1, .99, "progress")),
         ]
@@ -431,6 +433,7 @@ class AutomationEngineTests(unittest.TestCase):
             with_signals(shake=shake), with_signals(shake=shake),
             with_signals(bite=bite), with_signals(bite=bite),
             with_signals(bite=bite),
+            with_signals(bite=bite),  # fresh confirmation after shake-stage gate reset
             with_signals(minigame=minigame), with_signals(minigame=minigame),
             with_signals(reel=reel, progress=progress),
         ]
@@ -500,6 +503,7 @@ class AutomationEngineTests(unittest.TestCase):
             empty_signals(), empty_signals(),
             with_signals(shake=shake), with_signals(shake=shake),
             with_signals(bite=bite), with_signals(bite=bite), with_signals(bite=bite),
+            with_signals(bite=bite),  # fresh confirmation after shake-stage gate reset
             with_signals(minigame=minigame), with_signals(minigame=minigame),
             with_signals(reel=reel, progress=progress),
         ]
