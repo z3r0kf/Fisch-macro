@@ -69,8 +69,18 @@ class CastChargeController:
             self.inputs.release_left()
             self.started_at = None
             return CastUpdate("timeout", "cast timing timed out; input released")
+        # Fisch's cast indicator travels vertically toward the green zone
+        # at the top. Require observed upward movement into the zone; a single
+        # in-zone frame while moving the wrong way is not a calibrated crossing.
+        moving_toward_target = (
+            self._last_indicator is not None
+            and reading.indicator < self._last_indicator
+        )
         if self.perfect_cast_enabled:
-            should_release = choose_cast_release(reading, self.minimum_confidence)
+            should_release = (
+                moving_toward_target
+                and choose_cast_release(reading, self.minimum_confidence)
+            )
         else:
             # The green target is at the top of the cast meter. Release slightly
             # before it only while the indicator is moving toward that target;
@@ -101,7 +111,12 @@ class CastChargeController:
 
 
 class ReelController:
-    """Follow the moving fish marker using bounded hold/release heartbeats."""
+    """Follow Fisch's horizontal fish marker using measured X alignment.
+
+    Fisch's PC controls move the white bar right while held and left while
+    released; hold_direction=1 maps that documented behaviour to screen X.
+    The screen ROI is calibrated and the controller re-evaluates every frame.
+    """
     def __init__(self, inputs: SafeInputController, *,
                  control: Literal["left", "space"] = "left",
                  hold_direction: int = 1,
@@ -261,14 +276,21 @@ class ShakePromptController:
             if self._absent_frames >= self.disappearance_frames:
                 self._last_clicked_bounds = None
             return False
-        if detection.bounds != self._candidate_bounds:
+        def near_same_prompt(a, b, tolerance=6):
+            return (a is not None and b is not None
+                    and all(abs(left - right) <= tolerance
+                            for left, right in zip(a, b)))
+
+        # A few pixels of template-box jitter are still the same prompt.
+        # Treating every jittered box as a new prompt causes duplicate clicks.
+        if not near_same_prompt(detection.bounds, self._candidate_bounds):
             self._candidate_bounds = detection.bounds
             self._candidate_frames = 1
         else:
             self._candidate_frames += 1
         if self._candidate_frames < self.stable_frames:
             return False
-        if detection.bounds == self._last_clicked_bounds:
+        if near_same_prompt(detection.bounds, self._last_clicked_bounds):
             return False
         left, top, right, bottom = detection.bounds
         if right <= left or bottom <= top:
