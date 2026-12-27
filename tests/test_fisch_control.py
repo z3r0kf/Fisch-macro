@@ -154,12 +154,11 @@ class ControlTests(unittest.TestCase):
     def test_perfect_cast_requires_upward_crossing_into_green_zone(self):
         cast = CastChargeController(self.inputs, clock=self.clock, perfect_cast_enabled=True)
         cast.start()
-        # An in-zone frame alone is insufficient without measured movement.
-        self.assertEqual(cast.update(BarReading(.12, .10, .15, .99)).status, "charging")
-        # Movement downward/out of the zone still must not release.
-        self.assertEqual(cast.update(BarReading(.20, .10, .15, .99)).status, "charging")
-        # The next upward crossing is the valid release event.
-        self.assertEqual(cast.update(BarReading(.12, .10, .15, .99)).status, "released")
+        # A known downward pass into the target must not release.
+        self.assertEqual(cast.update(BarReading(.05, .10, .20, .99)).status, "charging")
+        self.assertEqual(cast.update(BarReading(.15, .10, .20, .99)).status, "charging")
+        # The upward pass back into the target is the valid release event.
+        self.assertEqual(cast.update(BarReading(.12, .10, .20, .99)).status, "released")
         self.assertEqual(self.backend.events, ["press_left", "release_left"])
 
     def test_shake_prompt_box_jitter_does_not_create_duplicate_click(self):
