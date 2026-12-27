@@ -57,6 +57,18 @@ class CaptureDatasetTests(unittest.TestCase):
                 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
                 self.assertEqual(metadata["label"], label)
 
+    def test_accepts_negative_screen_origin_for_left_or_upper_monitors(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = CaptureDataset(Path(folder))
+            image = Image.new("RGB", (8, 8))
+            image_path, metadata_path = store.save_sample(
+                image, "reel_minigame",
+                {"left": -1920, "top": -120, "width": 8, "height": 8})
+            self.assertTrue(image_path.is_file())
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            self.assertEqual(metadata["region"]["left"], -1920)
+            self.assertEqual(metadata["region"]["top"], -120)
+
     def test_rejects_unknown_label_and_invalid_region(self):
         with tempfile.TemporaryDirectory() as folder:
             store = CaptureDataset(Path(folder))
