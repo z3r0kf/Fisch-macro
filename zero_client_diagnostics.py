@@ -47,8 +47,9 @@ def filter_log_lines(
     for line in lines:
         if not isinstance(line, str):
             continue
-        upper = line.upper()
-        if normalized_level != "ALL" and normalized_level not in upper:
+        parts = line.split(maxsplit=2)
+        observed_level = parts[1].upper() if len(parts) >= 2 else ""
+        if normalized_level != "ALL" and observed_level != normalized_level:
             continue
         if needle and needle not in line.casefold():
             continue
