@@ -10,7 +10,8 @@ from zero_client_capture import CaptureDataset
 
 
 class CaptureReplayTests(unittest.TestCase):
-    def _save(self, root: Path, name: str, label: str, captured_at: str, profile_name=None):
+    def _save(self, root: Path, name: str, label: str, captured_at: str, profile_name=None,
+              profile_variant=None, mastery_unlocked=None):
         folder = root / label
         folder.mkdir(parents=True, exist_ok=True)
         image_name = name + ".png"
@@ -23,6 +24,8 @@ class CaptureReplayTests(unittest.TestCase):
             "region": {"left": 10, "top": 20, "width": 12, "height": 8},
             "storage": "local_only",
             "profile_name": profile_name,
+            "profile_variant": profile_variant,
+            "mastery_unlocked": mastery_unlocked,
         }
         (folder / (name + ".json")).write_text(json.dumps(metadata), encoding="utf-8")
 
@@ -138,6 +141,28 @@ class CaptureReplayTests(unittest.TestCase):
             frames = list(replay.frames())
             self.assertEqual(len(frames), 1)
             self.assertEqual(frames[0].metadata_path.stem, "rod-a")
+
+    def test_replay_isolates_rod_variant_and_mastery_state(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self._save(root, "base", "lullaby_rhythm", "2026-12-27T12:00:00Z",
+                       "Lullaby", "", False)
+            self._save(root, "variant", "lullaby_rhythm", "2026-12-27T12:01:00Z",
+                       "Lullaby", "Serene Hymn", False)
+            self._save(root, "mastery", "lullaby_mastery", "2026-12-27T12:02:00Z",
+                       "Lullaby", "", True)
+            replay = CaptureReplay(
+                root, profile_name="Lullaby", profile_variant="", mastery_unlocked=False)
+            frames = list(replay.frames())
+            self.assertEqual([frame.metadata_path.stem for frame in frames], ["base"])
+            self.assertEqual(frames[0].profile_variant, "")
+            self.assertFalse(frames[0].mastery_unlocked)
+
+    def test_variant_and_mastery_filters_require_a_rod_profile(self):
+        with self.assertRaisesRegex(ValueError, "require profile_name"):
+            CaptureReplay(Path("/missing"), profile_variant="Mastery")
+        with self.assertRaisesRegex(ValueError, "must be a boolean"):
+            CaptureReplay(Path("/missing"), profile_name="Lullaby", mastery_unlocked=1)
 
     def test_replay_profile_filter_rejects_blank_profile_name(self):
         with self.assertRaises(ValueError):
