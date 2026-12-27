@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 from fisch_detection import NormalizedRegion
 from fisch_optional_visuals import (
     OPTIONAL_WORKFLOW_STATES, OptionalAutomationVisualProfile,
-    VisibleStateCalibration,
+    VisibleStateCalibration, OptionalAutomationVisualStore,
 )
 
 
@@ -55,6 +55,39 @@ class OptionalAutomationVisualProfileTests(unittest.TestCase):
                 {**{name: self.calibration for name in OPTIONAL_WORKFLOW_STATES["auto_aquarium"]},
                  "invented_state": self.calibration},
             )
+
+    def test_visual_store_round_trips_all_states_and_loads_profile(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp:
+            store = OptionalAutomationVisualStore(Path(temp))
+            states = OPTIONAL_WORKFLOW_STATES["auto_treasure_appraiser"]
+            for name in states:
+                store.save_state("auto_treasure_appraiser", name, self.calibration)
+            profile = store.load_profile("auto_treasure_appraiser")
+            self.assertEqual(set(profile.calibrations), set(states))
+            self.assertEqual(
+                store.load_state("auto_treasure_appraiser", "panel").template.size,
+                self.frame.size,
+            )
+
+    def test_visual_store_rejects_unknown_states_and_tampered_metadata(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp:
+            store = OptionalAutomationVisualStore(Path(temp))
+            with self.assertRaisesRegex(ValueError, "unsupported state"):
+                store.save_state("auto_aquarium", "random", self.calibration)
+            store.save_state("auto_aquarium", "panel", self.calibration)
+            metadata = Path(temp) / "auto_aquarium" / "panel.json"
+            payload = json.loads(metadata.read_text(encoding="utf-8"))
+            payload["feature"] = "auto_potions"
+            metadata.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid or unsupported"):
+                store.load_state("auto_aquarium", "panel")
 
     def test_memory_only_or_unknown_feature_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "unsupported"):
