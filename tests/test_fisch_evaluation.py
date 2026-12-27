@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from fisch_evaluation import evaluate_replay
+from fisch_evaluation import detector_suite_report, evaluate_detector_suite, evaluate_replay
 from fisch_replay import CaptureReplay
 
 
@@ -85,6 +85,49 @@ class ReplayEvaluationTests(unittest.TestCase):
             self.assertEqual(result.errors, 1)
             self.assertEqual(result.true_negative, 0)
 
+
+    def test_detector_suite_reports_metrics_and_insufficient_coverage(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for label, name in [
+                ("bite_indicator", "positive"),
+                ("bite_indicator", "missed"),
+                ("cast_charge", "negative-one"),
+                ("reel_minigame", "negative-two"),
+                ("unknown_state", "unknown"),
+            ]:
+                self._sample(root, label, name)
+            detector = lambda frame: frame.metadata_path.stem == "positive"
+            report = evaluate_detector_suite(
+                CaptureReplay(root), {"bite_indicator": detector},
+                min_positive_samples=2, min_negative_samples=2,
+            )["bite_indicator"]
+            self.assertEqual((report.positive_samples, report.negative_samples), (2, 2))
+            self.assertFalse(report.sufficient_samples)
+            self.assertEqual((report.result.true_positive, report.result.false_negative,
+                              report.result.false_positive, report.result.true_negative),
+                             (1, 1, 0, 2))
+            payload = detector_suite_report({"bite_indicator": report})
+            self.assertFalse(payload["all_sufficient"])
+            self.assertEqual(payload["detectors"]["bite_indicator"]["status"], "insufficient_samples")
+
+    def test_detector_suite_rejects_unknown_names_and_invalid_minimums(self):
+        replay = CaptureReplay(Path("/missing/captures"))
+        with self.assertRaises(ValueError):
+            evaluate_detector_suite(replay, {"not_a_real_state": lambda frame: False})
+        with self.assertRaises(ValueError):
+            evaluate_detector_suite(replay, {"bite_indicator": lambda frame: False}, min_positive_samples=0)
+
+    def test_detector_suite_skips_unknown_only_datasets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self._sample(root, "unknown_state", "unknown")
+            report = evaluate_detector_suite(
+                CaptureReplay(root), {"bite_indicator": lambda frame: False}
+            )["bite_indicator"]
+            self.assertEqual((report.positive_samples, report.negative_samples), (0, 0))
+            self.assertFalse(report.sufficient_samples)
+            self.assertEqual(report.result.skipped, 1)
 
 if __name__ == "__main__":
     unittest.main()
