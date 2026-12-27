@@ -1,6 +1,7 @@
 """Local, user-labelled Fisch capture samples for calibration and replay."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from datetime import datetime, timezone
@@ -67,6 +68,8 @@ class CaptureDataset:
             "image_size": [image_width, image_height],
             "region": {key: values[key] for key in sorted(required)},
             "storage": "local_only",
+            "capture_id": stamp,
+            "sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(),
             "profile_name": profile_name.strip() if profile_name is not None else None,
         }
         try:
