@@ -63,13 +63,16 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [ ] Confirm hotkeys do not leak into Fisch or other foreground applications.
 - [ ] Prove release of every held input on stop, pause, focus loss, exception, window close, shutdown and watchdog trip.
 - [x] If input release fails, remain disarmed and show a persistent actionable warning; the shutdown UI distinguishes unconfirmed held inputs from a worker-only shutdown warning.
-- [ ] Add manual takeover detection and ensure automation yields immediately (F7 emergency stop / Pause All are available, but passive physical-input takeover detection remains outstanding).
+- [x] Add Windows low-level keyboard/mouse takeover hooks; ignore SendInput-injected events and the default F6–F11 Zero Client control hotkeys, then immediately disarm and release owned inputs on physical keyboard or mouse activity.
+- [ ] Validate physical takeover detection on real Windows hardware, including mouse movement, clicks, keyboard input, hook startup failure and interaction with customized hotkeys.
 - [ ] Stress-test rapid start/stop, repeated stop, pause/resume and close during every state.
 - [ ] Verify no duplicate worker threads, timers, hooks or background processes remain after close.
 - [ ] Confirm emergency stop always outranks all other actions and cannot be disabled by a profile.
 
 ## E. Standard-rod Auto Fishing — release blocker
 - [~] Guarded fishing state machine, profile-aware optional shake stage and standard reel controller.
+- [x] Reset bite temporal evidence between the post-shake bite gate and the dedicated bite-detection stage; require fresh consecutive frames in both stages.
+- [x] Make error cleanup attempt cast cancellation, reel shutdown and input disarm independently, even if one cleanup action raises.
 - [~] Cast timing, shake, bite, minigame, reel, progress and catch-result concepts represented in engine/tests.
 - [x] Effective lure-speed profile metadata is validated and persisted.
 - [x] At 100% or higher effective lure speed, derived workflow skips shake; unknown values preserve the conservative explicit setting.
@@ -157,5 +160,15 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Make shutdown status truthful: an unconfirmed held input produces a persistent warning, and emergency stop no longer overwrites it with a generic success message.
 - [x] Standard-rod capability reporting now labels the integrated engine `experimental` until repeated live-game validation is complete.
 - [x] Cross-check all 16 Image/Color-mode and 6 Memory-only custom rod names from ExoPanda's public guide; keep every custom handler unavailable until an independent tested handler is registered.
+- [x] Prevent generic STANDARD or CUSTOM_UNVERIFIED registry entries from enabling unsupported rods; only dedicated custom handler kinds may be registered.
 - [x] Latest CI evidence on `361c629b56f674d36fe3535a31ce40449e44da4b`: 261 unit tests passed; rod regression suites passed (31 + 23 tests); Windows executable and installer built; silent install and uninstall smoke tests passed; artifact `ZeroClient-Windows` uploaded.
 - [ ] Complete manual live Fisch validation; CI does not prove game-screen detector accuracy.
+
+## Latest working slice (2026-12-27)
+- [x] Add a Windows low-level manual-input monitor that distinguishes physical keyboard/mouse activity from SendInput-injected events; F6–F11 control keys are excluded from takeover detection.
+- [x] Wire physical takeover to immediate input disarm/release and preserve a watchdog retry path if release fails.
+- [x] Add event-filter and controller-level manual-takeover regression tests.
+- [x] Require a fresh stable bite signal after the shake stage instead of reusing the shake-stage temporal gate count.
+- [x] Ensure one failing cleanup operation cannot skip subsequent reel/input cleanup.
+- [x] Reject generic standard/unverified rod handler registration so unsupported custom rods cannot be enabled by a catch-all handler.
+- [ ] Run the new tests and Windows low-level hook implementation in a fresh green CI run; physical hook behaviour still needs real Windows validation.
