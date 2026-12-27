@@ -19,6 +19,28 @@ class CustomRodHandlerTests(unittest.TestCase):
         self.assertEqual([(a.kind, a.key) for a in first.actions], [("key_tap", "k")])
         self.assertEqual(second.actions, ())
 
+    def test_tranquility_respects_lane_lockouts_and_fake_progress(self):
+        handler = TranquilityLaneHandler(); handler.start()
+        note = [{"id": "locked", "lane": 1, "y": 0.5, "confidence": 0.99}]
+        locked = handler.update(None, signals(
+            1, hit_line_y=0.5, hit_window=0.02, notes=note, locked_lanes=[1]))
+        fake = handler.update(None, signals(
+            2, hit_line_y=0.5, hit_window=0.02, notes=[
+                {"id": "fake", "lane": 1, "y": 0.5, "confidence": 0.99}],
+            fake_progress=True))
+        self.assertEqual(locked.actions, ())
+        self.assertEqual(fake.actions, ())
+
+    def test_tranquility_lane_keys_are_configurable_and_validated(self):
+        handler = TranquilityLaneHandler(lane_keys=("q", "w", "o", "p"))
+        handler.start()
+        result = handler.update(None, signals(
+            1, hit_line_y=0.5, hit_window=0.02,
+            notes=[{"id": "n", "lane": 2, "y": 0.5, "confidence": 0.99}]))
+        self.assertEqual(result.actions[0].key, "o")
+        with self.assertRaises(ValueError):
+            TranquilityLaneHandler(lane_keys=("q", "q", "o", "p"))
+
     def test_tranquility_rejects_stale_low_confidence_and_invalid_lane(self):
         handler = TranquilityLaneHandler(); handler.start()
         stale = handler.update(None, signals(1, age_seconds=0.5, hit_line_y=0.5, notes=[]))
@@ -58,6 +80,12 @@ class CustomRodHandlerTests(unittest.TestCase):
         self.assertFalse(result.safe)
         self.assertEqual(result.actions, ())
 
+    def test_requiem_input_key_is_configurable(self):
+        handler = RequiemRhythmHandler(input_key="e"); handler.start()
+        result = handler.update(None, signals(
+            1, safe_input_window_id="w", fish_inside_control=True, safe_input_window=True))
+        self.assertEqual(result.actions[0].key, "e")
+
     def test_requiem_requires_explicit_safe_window_and_deduplicates(self):
         handler = RequiemRhythmHandler(); handler.start()
         no_window = handler.update(None, signals(1, safe_input_window_id="w1", fish_inside_control=True, safe_input_window=False))
@@ -66,6 +94,21 @@ class CustomRodHandlerTests(unittest.TestCase):
         self.assertEqual(no_window.actions, ())
         self.assertEqual([(a.kind, a.key) for a in yes_window.actions], [("press_release", "space")])
         self.assertEqual(duplicate.actions, ())
+
+    def test_oppressor_special_key_is_configurable(self):
+        handler = OppressorParryHandler(special_key="e"); handler.start()
+        result = handler.update(None, signals(
+            1, projectile={"id":"p","landing_x":0.5,"glowing":True,"confidence":0.99},
+            control={"left":0.4,"right":0.6}))
+        self.assertEqual(result.actions[0].key, "e")
+
+    def test_migu_mastery_followup_fails_closed_until_detector_exists(self):
+        handler = MiguSlashHandler(); handler.start()
+        result = handler.update(None, signals(
+            1, mastery_required=True, control={"left":0.4,"right":0.6},
+            slashes=[{"id":"s","x":0.5,"warning":True,"confidence":0.99}]))
+        self.assertFalse(result.safe)
+        self.assertEqual(result.actions, ())
 
     def test_oppressor_parries_only_glowing_projectile_when_aligned(self):
         handler = OppressorParryHandler(); handler.start()
