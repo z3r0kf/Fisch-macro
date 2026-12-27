@@ -15,7 +15,7 @@ import webview
 from zero_client_dpi import enable_windows_dpi_awareness
 from zero_client_window import discover_roblox_window
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent\nDISCORD_URL = ""  # Set the community invite URL here when one is available
 
 
 class ZeroClientBridge:
@@ -157,7 +157,7 @@ def main():
         height=941,
         min_size=(1180, 720),
         frameless=True,
-        easy_drag=True,
+        easy_drag=False,
         background_color="#0D0619",
         text_select=False,
     )
