@@ -28,10 +28,11 @@ class RegionSet:
     reel: NormalizedRegion | None = None
     progress: NormalizedRegion | None = None
     catch: NormalizedRegion | None = None
+    failure: NormalizedRegion | None = None
     rod_identity: NormalizedRegion | None = None
 
     def ready_for_standard_fishing(self, shake_required: bool = True) -> bool:
-        required = [self.cast, self.bite, self.reel, self.progress, self.catch]
+        required = [self.cast, self.bite, self.reel, self.progress, self.catch, self.failure]
         if shake_required:
             required.append(self.shake)
         return all(region is not None for region in required)
@@ -161,7 +162,7 @@ def calibration_to_dict(profile: FischCalibration,
         "minigame_type": profile.minigame_type,
         "minigame_name": profile.minigame_name,
         "regions": {name: _region_to_dict(getattr(profile.regions, name))
-                    for name in ("cast", "shake", "bite", "reel", "progress", "catch", "rod_identity")},
+                    for name in ("cast", "shake", "bite", "reel", "progress", "catch", "failure", "rod_identity")},
         "thresholds": asdict(profile.thresholds),
         "ui_scale_percent": profile.ui_scale_percent,
         "capture_size": list(profile.capture_size) if profile.capture_size else None,
