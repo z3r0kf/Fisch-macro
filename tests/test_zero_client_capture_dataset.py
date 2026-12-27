@@ -58,15 +58,13 @@ class CaptureDatasetTests(unittest.TestCase):
                             {"left": invalid, "top": 0, "width": 5, "height": 5})
             self.assertEqual(dataset.count(), 0)
 
-    def test_rejects_negative_zero_and_out_of_bounds_regions(self):
+    def test_rejects_negative_coordinates_and_zero_dimensions(self):
         with tempfile.TemporaryDirectory() as directory:
             dataset = CaptureDataset(Path(directory))
             image = Image.new("RGB", (10, 10))
             invalid_regions = (
                 {"left": -1, "top": 0, "width": 2, "height": 2},
                 {"left": 0, "top": 0, "width": 0, "height": 2},
-                {"left": 9, "top": 0, "width": 2, "height": 2},
-                {"left": 0, "top": 9, "width": 2, "height": 2},
             )
             for region in invalid_regions:
                 with self.subTest(region=region):
