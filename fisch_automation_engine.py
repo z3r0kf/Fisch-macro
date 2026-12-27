@@ -378,7 +378,7 @@ class FischAutomationEngine:
             analysis_stages = {
                 FishingState.CHECK_READY: set(),
                 FishingState.CAST_CHARGE: {"cast"},
-                FishingState.CAST_VERIFY: {"cast_ui"},
+                FishingState.CAST_VERIFY: {"cast", "cast_ui"},
                 FishingState.SHAKING: ({"shake", "bite"} if self.auto_shake_enabled else {"bite"}),
                 FishingState.DETECTING_BITE: {"bite"},
                 FishingState.WAITING_FOR_MINIGAME: {"minigame"},
@@ -388,7 +388,7 @@ class FischAutomationEngine:
                 FishingState.CATCH_CONFIRMATION: {
                     "catch", "minigame", "cast_ui", "progress_ui"},
                 FishingState.RECOVERY: {
-                    "cast_ui", "minigame", "catch", "progress_ui"},
+                    "cast", "cast_ui", "minigame", "catch", "progress_ui"},
             }.get(self.state, set())
             signals = self.analyzer.detect(frame, stages=analysis_stages)
             if self.state == FishingState.REELING:
@@ -426,13 +426,17 @@ class FischAutomationEngine:
                     else:
                         self.inputs.hold_left()  # short render grace only; never wait indefinitely
                 else:
+                    # The calibrated cast meter is the positive evidence that
+                    # the cast UI appeared. Record it before releasing; the
+                    # meter normally disappears as soon as the cast is sent.
+                    self._cast_ui_seen = True
                     result = self.cast_controller.update(signals.cast.reading)
                     if result.status == "released":
                         self._transition(FishingState.CAST_VERIFY, result.reason)
                     elif result.status == "timeout":
                         self._recover(result.reason)
             elif self.state == FishingState.CAST_VERIFY:
-                if signals.cast_ui.detected:
+                if signals.cast.reading is not None or signals.cast_ui.detected:
                     self._cast_ui_seen = True
                     self._cast_absent_frames = 0
                 elif self._cast_ui_seen:
@@ -537,7 +541,8 @@ class FischAutomationEngine:
                             "catch confirmed and UI cleared; next cast is safe")
             elif self.state == FishingState.RECOVERY:
                 ui_still_visible = (
-                    signals.cast_ui.detected
+                    signals.cast.reading is not None
+                    or signals.cast_ui.detected
                     or signals.minigame.detected
                     or signals.catch.detected
                     or signals.progress_ui.detected
