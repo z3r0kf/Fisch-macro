@@ -259,3 +259,78 @@ class OppressorParryHandler(_SignalHandler):
         target = min(max(landing, (right - left) / 2.0), 1.0 - (right - left) / 2.0)
         return HandlerUpdate(True, "Align control bar with the glowing projectile landing marker.",
                              (HandlerAction("align_control", key, target_x=target),))
+
+
+class OrderedSequenceHandler(_SignalHandler):
+    """Advance one explicitly observed step in an ordered visual sequence.
+
+    A dedicated detector must label the currently active target and its safe
+    input key. The handler never guesses the order or chooses a key itself.
+    """
+    handler_kind = HandlerKind.ORDERED_SEQUENCE
+
+    def update(self, frame, signals):
+        invalid = self._accept(signals)
+        if invalid:
+            return HandlerUpdate(False, invalid)
+        sequence_id = signals.get("sequence_id")
+        step = signals.get("active_step")
+        if not self._identifier(sequence_id) or not isinstance(step, dict):
+            return HandlerUpdate(False, "Ordered sequence identity or active step is missing.")
+        step_id, key = step.get("id"), step.get("key")
+        active, confidence = step.get("active"), step.get("confidence")
+        if (not self._identifier(step_id) or not isinstance(key, str) or not key.strip()
+                or type(active) is not bool or isinstance(confidence, bool)
+                or not isinstance(confidence, (int, float))
+                or not self.minimum_confidence <= confidence <= 1.0):
+            return HandlerUpdate(False, "Ordered sequence target is ambiguous or below confidence threshold.")
+        event_id = f"{sequence_id}:{step_id}"
+        if not active or event_id in self.handled:
+            return HandlerUpdate(True, "No new verified ordered-sequence target.")
+        self.handled.add(event_id)
+        return HandlerUpdate(True, "One explicitly identified sequence step authorised.",
+                             (HandlerAction("key_tap", event_id, key=key.strip().casefold()),))
+
+
+class DualMarkerHandler(_SignalHandler):
+    """Centre a calibrated bar over two visible targets only when both fit."""
+
+    handler_kind = HandlerKind.DUAL_MARKER
+    clearance = 0.02
+
+    def update(self, frame, signals):
+        invalid = self._accept(signals)
+        if invalid:
+            return HandlerUpdate(False, invalid)
+        control, markers = signals.get("control"), signals.get("markers")
+        if not isinstance(control, dict) or not isinstance(markers, list) or len(markers) != 2:
+            return HandlerUpdate(False, "Dual-marker mode requires exactly two visible targets and a control bar.")
+        left, right = control.get("left"), control.get("right")
+        if not self._number(left) or not self._number(right) or left >= right:
+            return HandlerUpdate(False, "Dual-marker control geometry is invalid.")
+        parsed = []
+        for marker in markers:
+            if not isinstance(marker, dict):
+                return HandlerUpdate(False, "Dual-marker observation is malformed.")
+            marker_id, x, confidence = marker.get("id"), marker.get("x"), marker.get("confidence")
+            if (not self._identifier(marker_id) or not self._number(x)
+                    or isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+                    or not self.minimum_confidence <= confidence <= 1.0):
+                return HandlerUpdate(False, "A dual-marker target has ambiguous identity, position or confidence.")
+            parsed.append((str(marker_id), x))
+        if parsed[0][0] == parsed[1][0]:
+            return HandlerUpdate(False, "Dual-marker targets must have distinct identities.")
+        event_id = "|".join(sorted((parsed[0][0], parsed[1][0])))
+        if event_id in self.handled:
+            return HandlerUpdate(True, "This dual-marker pair was already handled.")
+        half_width = (right - left) / 2.0
+        low, high = sorted((parsed[0][1], parsed[1][1]))
+        target = (low + high) / 2.0
+        if high - low > (right - left) - self.clearance:
+            return HandlerUpdate(False, "Both targets cannot fit inside the calibrated control bar.")
+        target = min(max(target, half_width), 1.0 - half_width)
+        if target - half_width > low + self.clearance or target + half_width < high - self.clearance:
+            return HandlerUpdate(False, "Dual-marker alignment would leave one target outside the bar.")
+        self.handled.add(event_id)
+        return HandlerUpdate(True, "One shared control target covers both verified markers.",
+                             (HandlerAction("align_control", event_id, target_x=target),))
