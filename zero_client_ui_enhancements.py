@@ -57,6 +57,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.automation_inputs = None
         self._unreleased_input_controller = None
         self.automation_runtime = None
+        self._unreleased_automation_runtime = None
         self.automation_status_label = None
         self._aquarium_reminder_after_id = None
         self.aquarium_reminder_status = None
@@ -1077,6 +1078,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 cleanup_warnings.append(str(exc) or type(exc).__name__)
                 if getattr(self, "logger", None) is not None:
                     self.logger.error("Fisch worker shutdown warning: %s", exc)
+            self._unreleased_automation_runtime = runtime if runtime.running else None
         elif engine is not None:
             try:
                 engine.stop()
