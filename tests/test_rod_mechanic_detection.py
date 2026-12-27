@@ -173,6 +173,24 @@ class RodMechanicDetectionTests(unittest.TestCase):
             self.assertEqual(loaded.option_regions, calibration.option_regions)
             self.assertEqual(loaded.option_templates[0].size, template.size)
 
+    def test_mechanic_calibration_store_keeps_variant_and_mastery_profiles_separate(self):
+        base = RodMechanicCalibration(
+            "Lullaby", NormalizedRegion(0,0,1,1), RED, secondary_color=BLUE,
+            variant_name="Resistant Composition", mastery_unlocked=False)
+        mastery = RodMechanicCalibration(
+            "Lullaby", NormalizedRegion(0,0,1,1), RED, secondary_color=BLUE,
+            variant_name="Resistant Composition", mastery_unlocked=True)
+        with tempfile.TemporaryDirectory() as temp:
+            store = RodMechanicCalibrationStore(Path(temp))
+            store.save(base)
+            store.save(mastery)
+            self.assertEqual(
+                store.load("Lullaby", "Resistant Composition", False), base)
+            self.assertEqual(
+                store.load("Lullaby", "Resistant Composition", True), mastery)
+            with self.assertRaises(FileNotFoundError):
+                store.load("Lullaby", "Quickening Symphony", False)
+
     def test_stale_frames_are_rejected(self):
         calibration = RodMechanicCalibration(
             "Pinion's Aria", NormalizedRegion(0,0,1,1), RED, hit_line_y=0.5)
