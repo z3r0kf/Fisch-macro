@@ -136,6 +136,47 @@ class SafeInputTests(unittest.TestCase):
         self.controller.click_at(-120, -40)
         self.assertEqual(self.backend.events, [("click_at", -120, -40)])
 
+    def test_click_partial_failure_keeps_left_input_tracked_for_watchdog_retry(self):
+        class PartialClickBackend(FakeBackend):
+            def __init__(self):
+                super().__init__()
+                self.release_attempts = 0
+            def click_at(self, x, y):
+                self.events.append(("click_press", x, y))
+                raise RuntimeError("click backend failed after physical press")
+            def release_left(self):
+                self.release_attempts += 1
+                if self.release_attempts == 1:
+                    raise RuntimeError("temporary click release failure")
+                self.events.append("release_left")
+
+        backend = PartialClickBackend()
+        controller = SafeInputController(
+            backend, focus_check=lambda: True, max_hold_seconds=.5)
+        try:
+            controller.arm()
+            with self.assertRaises(RuntimeError):
+                controller.click_at(50, 60)
+            self.assertIn("left", controller.held_inputs)
+            self.assertFalse(controller.armed)
+            deadline = time.monotonic() + .5
+            while controller.held_inputs and time.monotonic() < deadline:
+                time.sleep(.01)
+            self.assertFalse(controller.held_inputs)
+            self.assertEqual(backend.events, [("click_press", 50, 60), "release_left"])
+            self.assertTrue(controller.watchdog_tripped)
+        finally:
+            controller.close()
+
+    def test_click_is_rejected_while_left_button_is_held(self):
+        self.controller.arm()
+        self.controller.hold_left()
+        with self.assertRaises(RuntimeError):
+            self.controller.click_at(50, 60)
+        self.assertEqual(self.backend.events, ["press_left"])
+        self.controller.disarm()
+        self.assertEqual(self.backend.events, ["press_left", "release_left"])
+
     def test_click_focus_loss_disarms(self):
         self.controller.arm()
         self.focus[0] = False
