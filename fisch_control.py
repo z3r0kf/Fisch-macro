@@ -159,8 +159,11 @@ class ReelController:
         # direction, fail closed rather than silently fighting the controls.
         self._last_center: float | None = None
         self._last_hold: bool | None = None
+        self._hold_start_center: float | None = None
         self._opposite_motion_frames = 0
+        self._no_response_frames = 0
         self._direction_mismatch_frames = 2
+        self._no_response_limit = 6
         self._movement_epsilon = 0.003
         self.controller = RectangleController(
             hold_direction=hold_direction,
@@ -172,7 +175,9 @@ class ReelController:
         self.controller.reset()
         self._last_center = None
         self._last_hold = None
+        self._hold_start_center = None
         self._opposite_motion_frames = 0
+        self._no_response_frames = 0
         self.inputs.release_all()
 
     def update(self, reading: RectangleReading, *,
@@ -214,18 +219,29 @@ class ReelController:
         # Compare the current measured bar centre with the previous frame
         # after a hold command. A repeated, confident movement in the opposite
         # direction means this rod/UI/input mapping is not behaving as expected.
-        if (self._last_center is not None and self._last_hold is True
+        if (self._last_hold is True and self._hold_start_center is not None
                 and reading.confidence >= self.controller.minimum_confidence):
-            movement = reading.rectangle_center - self._last_center
             expected_sign = self.controller.hold_direction
-            if movement * expected_sign < -self._movement_epsilon:
+            total_movement = reading.rectangle_center - self._hold_start_center
+            at_expected_edge = (
+                (expected_sign > 0 and reading.rectangle_bottom >= 0.995)
+                or (expected_sign < 0 and reading.rectangle_top <= 0.005)
+            )
+            if total_movement * expected_sign < -self._movement_epsilon:
                 self._opposite_motion_frames += 1
-            elif movement * expected_sign > self._movement_epsilon:
+                self._no_response_frames = 0
+            elif total_movement * expected_sign > self._movement_epsilon:
                 self._opposite_motion_frames = 0
+                self._no_response_frames = 0
+                self._hold_start_center = reading.rectangle_center
+            elif not at_expected_edge:
+                self._no_response_frames += 1
+
             if self._opposite_motion_frames >= self._direction_mismatch_frames:
                 self.inputs.release_left()
                 self.inputs.release_space()
                 self._last_hold = None
+                self._hold_start_center = None
                 self._last_center = reading.rectangle_center
                 self.inputs.tick()
                 return ControlDecision(
@@ -234,8 +250,22 @@ class ReelController:
                     "the configured hold direction; inputs released and calibration required",
                     reading.overlap_ratio,
                 )
+            if self._no_response_frames >= self._no_response_limit and not at_expected_edge:
+                self.inputs.release_left()
+                self.inputs.release_space()
+                self._last_hold = None
+                self._hold_start_center = None
+                self._last_center = reading.rectangle_center
+                self.inputs.tick()
+                return ControlDecision(
+                    None,
+                    "reel input response not observed: the control bar did not move after "
+                    "a bounded hold; inputs released and automation stopped",
+                    reading.overlap_ratio,
+                )
         else:
             self._opposite_motion_frames = 0
+            self._no_response_frames = 0
 
         decision = self.controller.decide(reading)
         if decision.hold is None:
@@ -252,9 +282,16 @@ class ReelController:
             self.inputs.release_left()
             self.inputs.release_space()
         self._last_center = reading.rectangle_center
-        self._last_hold = decision.hold
-        if decision.hold is not True:
+        if decision.hold is True:
+            if self._last_hold is not True:
+                self._hold_start_center = reading.rectangle_center
+                self._no_response_frames = 0
+                self._opposite_motion_frames = 0
+        else:
+            self._hold_start_center = None
+            self._no_response_frames = 0
             self._opposite_motion_frames = 0
+        self._last_hold = decision.hold
         self.inputs.tick()
         return decision
 
@@ -263,7 +300,9 @@ class ReelController:
         self.controller.reset()
         self._last_center = None
         self._last_hold = None
+        self._hold_start_center = None
         self._opposite_motion_frames = 0
+        self._no_response_frames = 0
         self.inputs.release_left()
         self.inputs.release_space()
 
@@ -272,7 +311,9 @@ class ReelController:
         self.started_at = None
         self._last_center = None
         self._last_hold = None
+        self._hold_start_center = None
         self._opposite_motion_frames = 0
+        self._no_response_frames = 0
         self.inputs.release_all()
 
 
