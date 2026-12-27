@@ -48,7 +48,7 @@ class FishingTimeouts:
     def __post_init__(self):
         for name, value in self.__dict__.items():
             if (isinstance(value, bool) or not isinstance(value, (int, float))
-                    or not math.isfinite(value) or value <= 0 or value > 600):
+                    or not math.isfinite(value) or (value < 0 if name == "post_catch_delay" else value <= 0) or value > 600):
                 raise ValueError(f"{name} must be finite and between 0 and 600 seconds")
 
 
