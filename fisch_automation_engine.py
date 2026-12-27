@@ -106,12 +106,12 @@ class FischAutomationEngine:
                 "custom profiles remain safely disabled until a handler is registered.")
         if profile.name.casefold() != calibration.rod_name.casefold():
             raise ValueError("active rod profile and calibration rod name do not match")
-        if profile.shake_required != calibration.shake_required:
+        if profile.requires_shake != calibration.shake_required:
             raise ValueError("rod profile shake setting and calibration do not match")
         if calibration.capture_size is None:
             raise ValueError("capture dimensions are not calibrated")
         required_regions = ["cast", "bite", "reel", "progress", "catch"]
-        if profile.shake_required:
+        if profile.requires_shake:
             required_regions.append("shake")
         missing_regions = [
             name for name in required_regions
@@ -122,7 +122,7 @@ class FischAutomationEngine:
         if not detectors.configured:
             raise ValueError("all cast/reel/progress HSV colours must be calibrated")
         required_templates = ["cast", "bite", "reel", "catch"]
-        if profile.shake_required:
+        if profile.requires_shake:
             required_templates.append("shake")
         saved_templates = set(templates.list_stages(profile.name))
         missing_templates = [
@@ -171,7 +171,7 @@ class FischAutomationEngine:
         self.timeouts = timeouts or FishingTimeouts()
         self.max_recoveries = max_recoveries
         self.analyzer = analyzer or FischFrameAnalyzer(calibration, detectors, templates)
-        self.machine = FishingStateMachine(shake_required=profile.shake_required)
+        self.machine = FishingStateMachine(shake_required=profile.requires_shake)
         self.cast_controller = CastChargeController(
             inputs, clock=clock, timeout_seconds=self.timeouts.cast_charge,
             perfect_cast_enabled=self.perfect_cast_enabled)
@@ -404,7 +404,7 @@ class FischAutomationEngine:
                 # positive evidence that the cast UI appeared, then cleared.
                 if self._cast_ui_seen and self._cast_absent_frames >= 2:
                     next_state = (
-                        FishingState.SHAKING if self.profile.shake_required
+                        FishingState.SHAKING if self.profile.requires_shake
                         else FishingState.DETECTING_BITE)
                     self._transition(next_state, "cast UI appeared and cleared; cast verified")
             elif self.state == FishingState.SHAKING:
