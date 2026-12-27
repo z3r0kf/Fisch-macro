@@ -86,7 +86,14 @@ class _SignalHandler:
 class TranquilityLaneHandler(_SignalHandler):
     """Four-lane note timing; only tap when a calibrated note enters its hit band."""
     handler_kind = HandlerKind.TRANQUILITY_LANES
-    lane_keys = ("a", "s", "k", "l")
+
+    def __init__(self, lane_keys=("a", "s", "k", "l")):
+        super().__init__()
+        if (not isinstance(lane_keys, (tuple, list)) or len(lane_keys) != 4
+                or any(not isinstance(key, str) or not key.strip() for key in lane_keys)
+                or len({key.casefold() for key in lane_keys}) != 4):
+            raise ValueError("Tranquility requires four distinct configured lane keys")
+        self.lane_keys = tuple(key.casefold() for key in lane_keys)
 
     def update(self, frame, signals):
         invalid = self._accept(signals)
@@ -99,6 +106,14 @@ class TranquilityLaneHandler(_SignalHandler):
                 or not isinstance(window, (int, float)) or not 0.001 <= window <= 0.05
                 or not isinstance(notes, list)):
             return HandlerUpdate(False, "Tranquility lane geometry is incomplete or outside calibrated limits.")
+        locked_lanes = signals.get("locked_lanes", [])
+        if (not isinstance(locked_lanes, list)
+                or any(type(lane) is not int or not 0 <= lane < 4 for lane in locked_lanes)):
+            return HandlerUpdate(False, "Tranquility lane-lockout state is ambiguous.")
+        # A visually detected fake/decoy progress state must never trigger a
+        # lane tap. The detector must explicitly mark it false when recognised.
+        if signals.get("fake_progress") is True:
+            return HandlerUpdate(True, "Fake/decoy progress state detected; lane taps suppressed.")
         actions = []
         for note in notes:
             if not isinstance(note, dict):
@@ -110,7 +125,7 @@ class TranquilityLaneHandler(_SignalHandler):
                     or not isinstance(confidence, (int, float)) or confidence < self.minimum_confidence):
                 continue
             key = str(note_id)
-            if key in self.handled:
+            if key in self.handled or lane in locked_lanes:
                 continue
             if abs(y - hit_line) <= window:
                 actions.append(HandlerAction("key_tap", key, self.lane_keys[lane]))
@@ -177,6 +192,12 @@ class RequiemRhythmHandler(_SignalHandler):
     """Permit one measured input edge per explicit safe rhythm window; never spam."""
     handler_kind = HandlerKind.REQUIEM_RHYTHM
 
+    def __init__(self, input_key="space"):
+        super().__init__()
+        if not isinstance(input_key, str) or not input_key.strip():
+            raise ValueError("Requiem input key must be configured")
+        self.input_key = input_key.casefold()
+
     def update(self, frame, signals):
         invalid = self._accept(signals)
         if invalid:
@@ -192,12 +213,18 @@ class RequiemRhythmHandler(_SignalHandler):
             return HandlerUpdate(True, "No new verified Requiem input window.")
         self.handled.add(key)
         return HandlerUpdate(True, "One bounded Requiem press/release cycle authorised.",
-                             (HandlerAction("press_release", key, key="space"),))
+                             (HandlerAction("press_release", key, key=self.input_key),))
 
 
 class OppressorParryHandler(_SignalHandler):
     """Align to a glowing projectile landing marker; parry only while it glows."""
     handler_kind = HandlerKind.OPPRESSOR_PARRY
+
+    def __init__(self, special_key="right"):
+        super().__init__()
+        if not isinstance(special_key, str) or not special_key.strip():
+            raise ValueError("Oppressor special-action key must be configured")
+        self.special_key = special_key.casefold()
 
     def update(self, frame, signals):
         invalid = self._accept(signals)
@@ -206,6 +233,11 @@ class OppressorParryHandler(_SignalHandler):
         projectile, control = signals.get("projectile"), signals.get("control")
         if not isinstance(projectile, dict) or not isinstance(control, dict):
             return HandlerUpdate(False, "Oppressor projectile/control observations are incomplete.")
+        # The mastery Shift follow-up is a distinct minigame stage. Until a
+        # dedicated calibrated detector exists, refuse the whole event rather
+        # than treating it as an ordinary slash-avoidance sequence.
+        if signals.get("mastery_required") is True:
+            return HandlerUpdate(False, "Migu mastery Shift follow-up requires its own calibrated detector.")
         projectile_id = projectile.get("id")
         landing = projectile.get("landing_x")
         glowing = projectile.get("glowing")
@@ -223,7 +255,7 @@ class OppressorParryHandler(_SignalHandler):
         if left <= landing <= right:
             self.handled.add(key)
             return HandlerUpdate(True, "Projectile is inside the control bar; parry window is visible.",
-                                 (HandlerAction("special_tap", key, key="right"),))
+                                 (HandlerAction("special_tap", key, key=self.special_key),))
         target = min(max(landing, (right - left) / 2.0), 1.0 - (right - left) / 2.0)
         return HandlerUpdate(True, "Align control bar with the glowing projectile landing marker.",
                              (HandlerAction("align_control", key, target_x=target),))
