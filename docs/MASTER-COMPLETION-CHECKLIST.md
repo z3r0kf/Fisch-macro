@@ -28,7 +28,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [ ] Verify keyboard navigation, focus indicators, screen-reader labels and sensible tab order.
 - [ ] Verify all feature toggles show saved preference separately from active/running/paused state.
 - [ ] Ensure every automation is OFF on fresh install and never auto-starts after restart.
-- [x] Add a bounded, read-only searchable log viewer with exact severity filtering and a separate open-file action.
+- [x] Add a bounded, read-only searchable log viewer with exact severity filtering and a separate open-file action; Windows desktop smoke test asserts the viewer is constructed read-only.
 - [ ] Add safe redacted log export and clear retention controls.
 - [ ] Add settings/profile import and export with schema versioning and validation.
 - [ ] Add in-app capability matrix that never labels research-only/experimental features as supported.
@@ -140,6 +140,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Automation preference setters reject truthy non-boolean values rather than silently coercing them.
 - [x] Added a bounded local diagnostics log viewer with text search and exact severity filtering; log reads are capped at 2,000 lines / 1 MB.
 - [x] Added regression tests for same-instance settings round trips, strict boolean setters, bounded log tail reads, filtering and malformed filters.
+- [x] Extended the Windows desktop shell smoke test to check the diagnostics viewer is present and read-only.
 - [x] Found and fixed a profile factory inconsistency: the state-machine factory now uses the derived effective-lure-speed shake rule, not the raw checkbox alone.
 - [x] Added effective lure speed to the Rod Profiles editor; blank is treated as unknown, numeric values accept an optional percent sign, and profile validation remains authoritative.
 - [x] Added regression assertions for state-machine construction at known 100% and unknown lure speed.
