@@ -7,8 +7,10 @@ and disarms inputs before waiting for a worker to finish during shutdown.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+import math
 import queue
 import threading
+import time
 
 from fisch_automation_engine import EngineUpdate, FishingMetrics
 
@@ -25,8 +27,17 @@ class FischRuntimeSnapshot:
 class FischAutomationRuntime:
     """Run one already-started engine away from the GUI thread."""
 
-    def __init__(self, engine):
+    def __init__(self, engine, *, max_frame_age_seconds: float = 0.75, clock=time.monotonic):
+        if (isinstance(max_frame_age_seconds, bool)
+                or not isinstance(max_frame_age_seconds, (int, float))
+                or not math.isfinite(max_frame_age_seconds)
+                or max_frame_age_seconds <= 0):
+            raise ValueError("max_frame_age_seconds must be a finite positive number")
+        if not callable(clock):
+            raise TypeError("clock must be callable")
         self.engine = engine
+        self.max_frame_age_seconds = float(max_frame_age_seconds)
+        self._clock = clock
         self._frames: queue.Queue = queue.Queue(maxsize=1)
         self._updates: queue.Queue = queue.Queue(maxsize=1)
         self._stop_event = threading.Event()
@@ -61,7 +72,7 @@ class FischAutomationRuntime:
         if not self.running or self._stop_event.is_set():
             return False
         try:
-            self._frames.put_nowait(frame)
+            self._frames.put_nowait((frame, self._clock()))
             return True
         except queue.Full:
             try:
@@ -69,7 +80,7 @@ class FischAutomationRuntime:
             except queue.Empty:
                 pass
             try:
-                self._frames.put_nowait(frame)
+                self._frames.put_nowait((frame, self._clock()))
                 return True
             except queue.Full:
                 return False
@@ -105,10 +116,24 @@ class FischAutomationRuntime:
     def _run(self) -> None:
         while not self._stop_event.is_set():
             try:
-                frame = self._frames.get(timeout=0.05)
+                frame, captured_at = self._frames.get(timeout=0.05)
             except queue.Empty:
                 continue
             if self._stop_event.is_set():
+                break
+            age = self._clock() - captured_at
+            if age < 0 or age > self.max_frame_age_seconds:
+                # Never drive game inputs from an old screenshot. Disarm and
+                # stop rather than attempting to catch up on stale UI state.
+                try:
+                    with self._engine_lock:
+                        update = self.engine.stop()
+                        update = EngineUpdate(
+                            update.state,
+                            f"stale screen frame ({max(0.0, age):.2f}s old); automation stopped safely")
+                        self._publish(update)
+                finally:
+                    self._stop_event.set()
                 break
             try:
                 with self._engine_lock:
