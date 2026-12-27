@@ -25,6 +25,18 @@ class CaptureDatasetTests(unittest.TestCase):
             with Image.open(image_path) as saved:
                 self.assertEqual(saved.size, (64, 48))
 
+    def test_saves_exact_rod_variant_and_mastery_metadata(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = CaptureDataset(Path(folder))
+            _, metadata_path = store.save_sample(
+                Image.new("RGB", (8, 8)), "lullaby_rhythm",
+                {"left": 0, "top": 0, "width": 8, "height": 8},
+                profile_name="Lullaby", profile_variant="Serene Hymn",
+                mastery_unlocked=True)
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            self.assertEqual(metadata["profile_variant"], "Serene Hymn")
+            self.assertIs(metadata["mastery_unlocked"], True)
+
     def test_accepts_labels_for_every_standard_fishing_stage(self):
         with tempfile.TemporaryDirectory() as folder:
             store = CaptureDataset(Path(folder))
