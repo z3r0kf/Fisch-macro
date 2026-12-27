@@ -369,3 +369,5 @@
 - Added a separate post-catch delay (0–10,000 ms), applied only after an explicit caught-result confirmation and UI-clear gate. This is separate from failure recovery delay.
 - Added Settings sliders, persistence, bridge validation and engine wiring.
 - These are implementation defaults, not measured optimal Fisch timings; validate against replay captures and Roblox before tuning.
+
+- Added regression tests for hue tolerance expansion and hue wraparound, reel no-response timeout bounds, and post-catch delay validation.

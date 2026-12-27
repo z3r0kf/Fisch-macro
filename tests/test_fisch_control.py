@@ -276,6 +276,13 @@ class ControlTests(unittest.TestCase):
         reel.stop()
         self.assertFalse(self.inputs.held_inputs)
 
+    def test_reel_no_response_timeout_is_configurable_and_bounded(self):
+        reel = ReelController(self.inputs, no_response_timeout=0.8)
+        self.assertEqual(reel._no_response_timeout, 0.8)
+        with self.assertRaises(ValueError):
+            ReelController(self.inputs, no_response_timeout=0.05)
+        with self.assertRaises(ValueError):
+            ReelController(self.inputs, no_response_timeout=2.0)
 
 if __name__ == "__main__":
     unittest.main()

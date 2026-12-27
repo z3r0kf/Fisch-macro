@@ -778,6 +778,12 @@ class AutomationEngineTests(unittest.TestCase):
         engine.stop()
         self.assertEqual(engine.passive_snapshot.progress_multiplier, 1.0)
 
+    def test_post_catch_delay_timeout_is_validated(self):
+        self.assertEqual(FishingTimeouts(post_catch_delay=2.5).post_catch_delay, 2.5)
+        with self.assertRaises(ValueError):
+            FishingTimeouts(post_catch_delay=-0.1)
+        with self.assertRaises(ValueError):
+            FishingTimeouts(post_catch_delay=10_000)
 
 if __name__ == "__main__":
     unittest.main()

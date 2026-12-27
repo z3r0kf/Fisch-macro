@@ -58,6 +58,17 @@ class VisionPrimitiveTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             component.normalized(0, 10)
 
+    def test_hue_tolerance_expands_range_and_wraps_at_red_boundary(self):
+        strict = HSVRange(10, 20, saturation_min=0, value_min=0)
+        tolerant = HSVRange(10, 20, saturation_min=0, value_min=0, hue_tolerance=5)
+        self.assertFalse(strict.matches(6, 200, 200))
+        self.assertTrue(tolerant.matches(6, 200, 200))
+        wrapped = HSVRange(2, 8, saturation_min=0, value_min=0, hue_tolerance=5)
+        self.assertTrue(wrapped.matches(177, 200, 200))
+
+    def test_hue_tolerance_is_bounded(self):
+        with self.assertRaises(ValueError):
+            HSVRange(0, 10, hue_tolerance=91)
 
 if __name__ == "__main__":
     unittest.main()
