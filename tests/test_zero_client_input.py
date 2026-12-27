@@ -230,6 +230,14 @@ class SafeInputTests(unittest.TestCase):
             self.controller.arm()
         self.assertFalse(self.controller.armed)
 
+    def test_held_input_snapshot_is_immutable_after_release(self):
+        self.controller.arm()
+        self.controller.hold_left()
+        snapshot = self.controller.held_inputs
+        self.controller.disarm()
+        self.assertEqual(snapshot, frozenset({"left"}))
+        self.assertEqual(self.controller.held_inputs, frozenset())
+
     def test_press_release_and_stop(self):
         self.controller.arm()
         self.controller.hold_left()
