@@ -240,6 +240,21 @@ class AutomationEngineTests(unittest.TestCase):
         engine.set_perfect_cast_enabled(True)
         self.assertTrue(engine.cast_controller.perfect_cast_enabled)
 
+    def test_runtime_automation_toggles_reject_non_boolean_values(self):
+        engine = self.make_engine([])
+        for setter in (
+                engine.set_auto_shake_enabled,
+                engine.set_auto_reel_enabled,
+                engine.set_perfect_cast_enabled):
+            for invalid in (None, 0, 1, "false", [], {}):
+                with self.subTest(setter=setter.__name__, invalid=invalid):
+                    with self.assertRaises(TypeError):
+                        setter(invalid)
+        self.assertTrue(engine.auto_shake_enabled)
+        self.assertTrue(engine.auto_reel_enabled)
+        self.assertTrue(engine.perfect_cast_enabled)
+        self.assertTrue(engine.cast_controller.perfect_cast_enabled)
+
     def test_auto_shake_off_leaves_prompts_for_manual_player_input(self):
         cast = BarReading(.3, .2, .4, .99)
         shake = ShakePromptDetection(True, (10, 20, 30, 40), .99, "shake")
