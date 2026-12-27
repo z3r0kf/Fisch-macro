@@ -1103,7 +1103,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         # Retain the controller if release is uncertain so the window-close
         # path can retry instead of allowing the process to exit with an
         # owned input that the daemon watchdog can no longer release.
-        self._unreleased_input_controller = inputs if held_inputs else None
+        if inputs is not None:
+            self._unreleased_input_controller = inputs if held_inputs else None
         if held_inputs:
             input_names = ", ".join(sorted(str(name) for name in held_inputs))
             status_text = (
