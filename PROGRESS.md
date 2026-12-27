@@ -145,11 +145,11 @@
 - [ ] Auto Fishing page layout and navigation.
 - [ ] Start control.
 - [ ] Stop control.
-- [ ] Cast hold-time slider updates engine setting.
-- [ ] Shake delay slider updates engine setting.
-- [ ] Reel sensitivity slider updates engine setting.
+- [x] Cast charge timeout slider updates engine setting.
+- [x] Shake prompt confirmation window updates engine setting.
+- [x] Reel sensitivity slider updates engine setting.
 - [ ] Delay-between-casts slider updates engine setting.
-- [ ] Values validate, persist, and reload.
+- [x] Values validate, persist, reload, and apply to the next fishing engine session.
 - [ ] Controls remain synchronized with Dashboard.
 
 ## Automations page
@@ -314,3 +314,12 @@
 - Auto Equip Rod hotbar input now occurs only once, inside the existing post-confirmation Roblox-foreground arm gate (not in the pywebview start bridge).
 
 - CI caught a test-fixture compatibility issue: the enhancement mixin is also exercised with lightweight clients that do not own a SessionStats service. Fishing-time hooks are now optional for those fixtures; production ZeroClient still persists fishing time.
+
+
+## Fishing tuning controls connected to the engine — 2026-12-27
+- Cast charge timeout is passed into `FishingTimeouts.cast_charge` and the cast controller.
+- Shake prompt confirmation window is converted to a bounded stable-frame count and passed into the shake controller.
+- Reel sensitivity maps to the reel controller's minimum confidence threshold (50%–100%).
+- The recovery-delay control is explicitly labelled as a failure-recovery delay and passed into `FishingTimeouts.recovery_delay`; it does not falsely claim to delay successful catches.
+- All values remain persisted and bounded. Live values still need measurement in Fisch before the defaults should be tuned further.
+- Awaiting CI for this engine integration.

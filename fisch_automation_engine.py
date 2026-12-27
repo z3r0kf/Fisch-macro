@@ -105,6 +105,8 @@ class FischAutomationEngine:
         auto_shake_enabled: bool = True,
         auto_reel_enabled: bool = True,
         perfect_cast_enabled: bool = True,
+        shake_stable_frames: int | None = None,
+        reel_minimum_confidence: float | None = None,
     ):
         if profile.minigame_type != "standard":
             raise ValueError(
@@ -184,14 +186,26 @@ class FischAutomationEngine:
         self.cast_controller = CastChargeController(
             inputs, clock=clock, timeout_seconds=self.timeouts.cast_charge,
             perfect_cast_enabled=self.perfect_cast_enabled)
-        # One calibration profile controls temporal stability consistently;
-        # signal-specific confidence thresholds remain independently tunable.
         thresholds = calibration.thresholds
+        if shake_stable_frames is not None and (
+                type(shake_stable_frames) is not int or not 1 <= shake_stable_frames <= 30):
+            raise ValueError("shake_stable_frames must be an integer from 1 to 30")
+        if reel_minimum_confidence is not None and (
+                isinstance(reel_minimum_confidence, bool)
+                or not isinstance(reel_minimum_confidence, (int, float))
+                or not math.isfinite(reel_minimum_confidence)
+                or not 0.5 <= reel_minimum_confidence <= 1.0):
+            raise ValueError("reel_minimum_confidence must be between 0.5 and 1")
         self.shake_controller = ShakePromptController(
-            inputs, stable_frames=thresholds.stable_frames,
+            inputs, stable_frames=(shake_stable_frames if shake_stable_frames is not None
+                                   else thresholds.stable_frames),
             minimum_confidence=thresholds.shake_confidence,
             screen_origin=screen_origin)
-        self.reel_controller = ReelController(inputs, clock=clock)
+        self.reel_controller = ReelController(
+            inputs, clock=clock,
+            minimum_confidence=(reel_minimum_confidence
+                                if reel_minimum_confidence is not None
+                                else thresholds.reel_confidence))
         self.bite_gate = TemplateStabilityGate(
             thresholds.stable_frames, thresholds.bite_confidence)
         self.minigame_gate = TemplateStabilityGate(

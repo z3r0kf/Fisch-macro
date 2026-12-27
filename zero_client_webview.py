@@ -203,8 +203,8 @@ class ZeroClientBridge:
                     raise ValueError("Enter a valid hotbar key, such as 1.")
             else:
                 value = int(value)
-                bounds = {"cast_hold_ms": (100, 3000), "shake_delay_ms": (20, 1000),
-                          "reel_sensitivity": (1, 100), "delay_between_casts_ms": (0, 5000)}
+                bounds = {"cast_hold_ms": (250, 10000), "shake_delay_ms": (50, 1500),
+                          "reel_sensitivity": (1, 100), "delay_between_casts_ms": (100, 5000)}
                 low, high = bounds[key]
                 if not low <= value <= high:
                     raise ValueError(f"Value must be between {low} and {high}.")

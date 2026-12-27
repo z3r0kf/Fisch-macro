@@ -15,7 +15,7 @@ from zero_client_features import AutomationPreferences, FeatureSettingsStore, Ke
 from rod_profiles import RodProfile, RodProfileStore
 from rod_catalog import DEFAULT_ROD_CATALOGUE
 from zero_client_calibration_ui import CalibrationToolsMixin
-from fisch_automation_engine import FischAutomationEngine
+from fisch_automation_engine import FischAutomationEngine, FishingTimeouts
 from fisch_runtime import FischAutomationRuntime
 from zero_client_input import (SafeInputController, PynputBackend, roblox_is_foreground, WindowsManualInputMonitor)
 from fisch_automation_safety import CostProtectionSettings, CostProtectionStore, PROTECTED_FEATURES
@@ -1422,6 +1422,12 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 auto_shake_enabled=self.automation_prefs.auto_shake,
                 auto_reel_enabled=self.automation_prefs.auto_reel,
                 perfect_cast_enabled=self.automation_prefs.perfect_cast,
+                timeouts=FishingTimeouts(
+                    cast_charge=max(0.25, min(10.0, self.settings.cast_hold_ms / 1000.0)),
+                    recovery_delay=max(0.1, min(5.0, self.settings.delay_between_casts_ms / 1000.0)),
+                ),
+                shake_stable_frames=max(1, min(30, round(self.settings.shake_delay_ms / 50))),
+                reel_minimum_confidence=0.5 + (self.settings.reel_sensitivity / 200.0),
             )
             confirmed = messagebox.askyesno(
                 "Start Auto Fishing?",
