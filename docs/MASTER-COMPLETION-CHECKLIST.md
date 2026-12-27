@@ -181,3 +181,4 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Ignore cursor movement alone to avoid false manual-takeover triggers from automation's own pointer repositioning; physical button and wheel actions still trigger takeover.
 - [ ] Confirm the hook install/uninstall path and all manual-takeover cases on an interactive Windows desktop.
 - [x] Add regression coverage proving a one-frame shake detector dropout cannot cause a duplicate click, while confirmed disappearance permits the next prompt.
+- [x] Reject booleans, NaN/infinity and out-of-range values in cast/reel detector readings, control thresholds and controller configuration so malformed data cannot silently influence game input.
