@@ -108,7 +108,7 @@ function renderPage(page){
 }
 function wirePage(page){
  if(page==="fishing"){
-  $("page-start").onclick=()=>callApi("start_fishing");$("page-stop").onclick=()=>callApi("stop_fishing");$("page-calibrate").onclick=()=>callApi("open_calibration");
+  $("page-start").onclick=()=>callApi("start_fishing");$("page-stop").onclick=()=>callApi("stop_fishing");$("page-calibrate").onclick=()=>openCalibration();
   ["cast_hold_ms","shake_delay_ms","reel_sensitivity","delay_between_casts_ms","colour_tolerance","reel_response_timeout_ms","post_catch_delay_ms"].forEach(id=>{const el=$(id),out=el.nextElementSibling;el.oninput=()=>out.textContent=el.value+(id==="reel_sensitivity"?"":id==="colour_tolerance"?"°":" ms");el.onchange=async()=>{const r=await callApi("update_setting",id,Number(el.value));if(r?.ok){workspace.settings[id]=Number(el.value);toast("Preference saved.");}};});
  }else if(page==="automations"){
   document.querySelectorAll("[data-automation]").forEach(el=>el.onchange=async()=>{const key=el.dataset.automation,r=await callApi("set_automation",key,el.checked);if(!r?.ok)el.checked=!el.checked;else{workspace.automations[key]=el.checked;updateAutomationBadge();toast("Automation preference saved.");}});
@@ -125,7 +125,7 @@ function wirePage(page){
   $("clear-logs").onclick=async()=>{if(!confirm("Permanently clear the current application log?"))return;const r=await callApi("clear_logs");if(r?.ok){workspace.logs="";output.textContent="Log cleared.";toast("Logs cleared.");}};
  }else if(page==="rods"){
   $("add-profile").onclick=()=>editProfile(null);
-  $("open-calibration").onclick=()=>callApi("open_calibration");
+  $("open-calibration").onclick=()=>openCalibration();
   document.querySelectorAll("[data-select-profile]").forEach(b=>b.onclick=async()=>{const r=await callApi("select_rod_profile",b.dataset.selectProfile);if(r?.ok){await refresh();toast("Active rod profile changed.");}});
   document.querySelectorAll("[data-duplicate-profile]").forEach(b=>b.onclick=async()=>{const r=await callApi("duplicate_rod_profile",b.dataset.duplicateProfile);if(r?.ok){await refresh();toast("Profile duplicated as "+r.value);}});
   document.querySelectorAll("[data-edit-profile]").forEach(b=>b.onclick=()=>editProfile(workspace.profiles.find(p=>p.name===b.dataset.editProfile)));
