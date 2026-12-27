@@ -67,8 +67,11 @@ class CaptureDataset:
             raise ValueError("Capture region values must be integers, not booleans or numeric strings.")
         left, top = values["left"], values["top"]
         width, height = values["width"], values["height"]
-        if left < 0 or top < 0 or width <= 0 or height <= 0:
-            raise ValueError("Capture region coordinates must be non-negative and dimensions positive.")
+        # Screen coordinates may be negative when Roblox is on a monitor
+        # positioned left of or above the primary display. Only dimensions
+        # must be positive; signed origins are valid desktop coordinates.
+        if width <= 0 or height <= 0:
+            raise ValueError("Capture region dimensions must be positive.")
         if (width, height) != (image_width, image_height):
             raise ValueError("Capture region dimensions must match the saved frame dimensions.")
         safe_label = re.sub(r"[^a-z0-9_-]", "", label.lower())
