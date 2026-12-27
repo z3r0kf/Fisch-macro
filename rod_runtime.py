@@ -8,10 +8,19 @@ from __future__ import annotations
 
 from rod_catalog import DEFAULT_ROD_CATALOGUE, HandlerKind, MinigameHandlerRegistry
 from rod_custom_handlers import HandlerUpdate
+from rod_custom_detection import CustomRodVisualCalibration, detect_custom_rod_signals
+from rod_handler_input import CustomRodInputBridge, DispatchResult
 from rod_passives import (
     ChasmStalkerTracker, FairylightSequenceTracker, MikuMelodyTracker,
     PassiveSnapshot,
 )
+
+
+@dataclass(frozen=True)
+class CustomRodFrameResult:
+    signals: dict | None
+    handler_update: HandlerUpdate
+    dispatch: DispatchResult
 
 
 class RodRuntime:
@@ -73,6 +82,33 @@ class RodRuntime:
             reason = status.reason if status is not None else "No custom minigame handler is selected."
             return HandlerUpdate(False, reason)
         return status.handler.update(frame, signals)
+
+    def process_custom_frame(self, frame, calibration: CustomRodVisualCalibration,
+                             inputs, *, sequence: int, captured_at: float,
+                             now: float) -> CustomRodFrameResult:
+        """Run calibrated custom-rod vision, handler logic and guarded input as one path.
+
+        The caller must explicitly register the rod's dedicated handler, start
+        the reel lifecycle, arm SafeInputController, and supply a fresh captured
+        frame. Any missing/ambiguous stage returns without sending input.
+        """
+        status = self.custom_handler_status
+        if status is None or not status.supported:
+            raise RuntimeError(status.reason if status is not None
+                               else "No custom rod is selected.")
+        if calibration.rod_name.casefold() != self.spec.name.casefold():
+            raise ValueError("custom visual calibration does not match the active rod")
+        signals = detect_custom_rod_signals(
+            frame, calibration, sequence=sequence,
+            captured_at=captured_at, now=now,
+        )
+        update = self.update_minigame(frame, signals)
+        bridge = CustomRodInputBridge(
+            inputs, control_left_key=calibration.control_left_key,
+            control_right_key=calibration.control_right_key,
+        )
+        dispatch = bridge.dispatch(update, signals)
+        return CustomRodFrameResult(signals, update, dispatch)
 
     def pause_minigame(self) -> None:
         status = self.custom_handler_status
