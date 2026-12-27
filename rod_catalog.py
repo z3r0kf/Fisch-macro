@@ -31,6 +31,8 @@ class HandlerKind(str, Enum):
     OPPRESSOR_PARRY = "oppressor_parry"
     ORDERED_SEQUENCE = "ordered_sequence"
     DUAL_MARKER = "dual_marker"
+    SPLIT_BAR = "split_bar"
+    REVERSING_CONTROL = "reversing_control"
     CUSTOM_UNVERIFIED = "custom_unverified"
 
 
@@ -154,6 +156,10 @@ DEFAULT_ROD_CATALOGUE = RodCatalogue([
             notes="Timed progress burst during the reel."),
     RodSpec("Chasm-Stalker", passive=PassiveKind.VORTEX_MODIFIER,
             notes="Whirlpool overlay modifies movement and progress."),
+    RodSpec("Verdant Oath", handler=HandlerKind.SPLIT_BAR,
+            notes="Split green control zone; requires calibrated fish and green-zone detections."),
+    RodSpec("Dreambreaker", handler=HandlerKind.REVERSING_CONTROL,
+            notes="Control direction reverses after a visible progress threshold; screen detector required."),
     RodSpec("MiguRod", handler=HandlerKind.MIGU_SLASHES,
             passive=PassiveKind.SLASH_DODGE,
             notes="Slash avoidance and mastery Shift follow-up."),
@@ -187,8 +193,6 @@ DEFAULT_ROD_CATALOGUE = RodCatalogue([
     RodSpec("Splitbranch Twig", handler=HandlerKind.CUSTOM_UNVERIFIED,
             notes="Image/Color-mode custom profile in ExoPanda public guide; Zero Client handler not verified."),
     RodSpec("Darkheart", handler=HandlerKind.CUSTOM_UNVERIFIED,
-            notes="Image/Color-mode custom profile in ExoPanda public guide; Zero Client handler not verified."),
-    RodSpec("Verdant Oath", handler=HandlerKind.CUSTOM_UNVERIFIED,
             notes="Image/Color-mode custom profile in ExoPanda public guide; Zero Client handler not verified."),
     RodSpec("Castbound", handler=HandlerKind.CUSTOM_UNVERIFIED,
             notes="Image/Color-mode custom profile in ExoPanda public guide; Zero Client handler not verified."),
