@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from zero_client_dpi import (enable_windows_dpi_awareness, get_window_dpi, dpi_scale_percent)
-from zero_client_window import WindowTarget, _is_roblox_candidate, region_intersects_window
+from zero_client_window import (WindowTarget, _is_roblox_candidate, region_intersects_window, window_binding_changed)
 
 
 class RobloxWindowDetectionTests(unittest.TestCase):
@@ -89,6 +89,22 @@ class RobloxWindowDetectionTests(unittest.TestCase):
             10, 20, "Roblox", self.window.executable, 100, 80, 1100, 680,
             dpi=144)
         self.assertEqual(scaled.scale_percent, 150)
+
+    def test_window_binding_rejects_move_resize_and_dpi_changes(self):
+        self.assertFalse(window_binding_changed(self.window, self.window))
+        moved = WindowTarget(
+            10, 20, "Roblox", self.window.executable,
+            101, 80, 1101, 680, dpi=96)
+        resized = WindowTarget(
+            10, 20, "Roblox", self.window.executable,
+            100, 80, 1200, 680, dpi=96)
+        scaled = WindowTarget(
+            10, 20, "Roblox", self.window.executable,
+            100, 80, 1100, 680, dpi=120)
+        self.assertTrue(window_binding_changed(self.window, moved))
+        self.assertTrue(window_binding_changed(self.window, resized))
+        self.assertTrue(window_binding_changed(self.window, scaled))
+        self.assertTrue(window_binding_changed(self.window, None))
 
     def test_rejects_invalid_or_minimized_windows_and_regions(self):
         minimized = WindowTarget(
