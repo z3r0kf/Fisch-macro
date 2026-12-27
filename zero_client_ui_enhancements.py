@@ -580,6 +580,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 "migu_mastery", "requiem_safe_window", "requiem_mastery",
                 "oppressor_projectile", "verdant_split_bar", "verdant_mastery",
                 "dreambreaker_reversal", "dreambreaker_mastery",
+                "bellona_dual_fish", "bellona_mastery",
+                "remembrance_dual_marker", "remembrance_mastery",
             }:
                 lines.append(
                     f"{label}: {item['status']} · "
