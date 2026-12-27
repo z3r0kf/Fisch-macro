@@ -14,9 +14,21 @@ class DesktopShellSmokeTests(unittest.TestCase):
         except tk.TclError as exc:
             self.skipTest(f"Tk desktop session unavailable: {exc}")
 
+        import main
         from main import ZeroClient
         from rod_profiles import RodProfile
 
+        class FakeKeyboard:
+            def __init__(self):
+                self.bindings = []
+            def add_hotkey(self, key, callback, **kwargs):
+                self.bindings.append((key, callback, kwargs))
+                return len(self.bindings)
+            def remove_hotkey(self, binding):
+                return None
+
+        real_keyboard = main.keyboard
+        main.keyboard = FakeKeyboard()
         app = None
         try:
             app = ZeroClient(root)
@@ -99,6 +111,7 @@ class DesktopShellSmokeTests(unittest.TestCase):
                 app = None
             elif root.winfo_exists():
                 root.destroy()
+            main.keyboard = real_keyboard
             # Tk variables/widgets must be finalized on the thread that owns
             # the Tcl interpreter. Collect the destroyed shell here, before
             # any unrelated worker-thread teardown can trigger cyclic GC.
