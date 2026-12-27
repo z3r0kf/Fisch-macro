@@ -177,8 +177,8 @@ class AutomationEngineTests(unittest.TestCase):
             with_signals(bite=bite), with_signals(bite=bite),  # shake-stage bite evidence
             with_signals(bite=bite), with_signals(bite=bite),  # fresh bite-stage confirmation
             with_signals(minigame=minigame), with_signals(minigame=minigame),
-            with_signals(reel=reel, progress=progress),
-            with_signals(reel=reel, progress=progress),
+            with_signals(reel=reel, progress=progress, minigame=minigame),
+            with_signals(reel=reel, progress=progress, minigame=minigame),
             with_signals(catch=caught), with_signals(catch=caught),
             with_signals(catch=caught), empty_signals(), empty_signals(),
             # The next cycle must not reuse the previous cast's UI evidence.
