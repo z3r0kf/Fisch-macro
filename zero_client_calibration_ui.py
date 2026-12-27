@@ -437,6 +437,8 @@ class CalibrationToolsMixin:
                 ("Progress", signals.progress.progress is not None, signals.progress.confidence, signals.progress.reason),
                 ("Progress UI", signals.progress_ui.detected, signals.progress_ui.confidence, signals.progress_ui.reason),
                 ("Catch", signals.catch.detected, signals.catch.confidence, signals.catch.reason),
+                ("Failure result", signals.failure.detected,
+                 signals.failure.confidence, signals.failure.reason),
             )
             lines = [f"Rod: {profile.rod_name}",
                      f"Frame: {frame.width} × {frame.height}", ""]
