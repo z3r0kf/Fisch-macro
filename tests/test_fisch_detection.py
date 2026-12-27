@@ -49,8 +49,10 @@ class CalibratedDetectorTests(unittest.TestCase):
     def test_reel_detector_measures_both_control_bands(self):
         frame = Image.new("RGB", (100, 100), "#202020")
         draw = ImageDraw.Draw(frame)
-        draw.rectangle((20, 20, 25, 49), fill="#0000ff")
-        draw.rectangle((20, 60, 25, 79), fill="#00ff00")
+        # The two controls are horizontally separated; vertical thickness
+        # is intentionally different so a Y-axis detector would fail this.
+        draw.rectangle((20, 20, 49, 25), fill="#0000ff")
+        draw.rectangle((60, 20, 79, 25), fill="#00ff00")
         result = detect_reel_controls(
             frame, NormalizedRegion(0, 0, 1, 1),
             rectangle_color=BLUE, target_color=GREEN, min_area=3,
