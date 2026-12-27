@@ -20,6 +20,7 @@ from zero_client_ui_enhancements import ZeroClientEnhancements
 from zero_client_features import Keybinds
 from zero_client_capture import CaptureDataset, SAMPLE_LABELS
 from zero_client_window import discover_roblox_window, region_intersects_window
+from zero_client_capture_health import CaptureHealthMonitor
 
 try:
     import keyboard
@@ -71,6 +72,7 @@ class ZeroClient(ZeroClientEnhancements):
         self.photo = None
         self.region: dict[str, int] | None = None
         self.window_target = None
+        self.capture_health = CaptureHealthMonitor()
         root.title("Zero Client — Fisch")
         root.geometry("790x660")
         root.minsize(680, 570)
@@ -645,6 +647,7 @@ class ZeroClient(ZeroClientEnhancements):
         self.window_target = target
         self._save_config()
         self.stop_event.clear()
+        self.capture_health.reset()
         self.running = True
         self.stats.start()
         self.logger.info("Monitoring started: %s", region)
@@ -712,8 +715,9 @@ class ZeroClient(ZeroClientEnhancements):
             pass
         if latest is not None and self.running:
             frame, change, captured_at = latest
+            stale, frozen = self.capture_health.observe(captured_at, change)
             frame_age = time.monotonic() - captured_at
-            if frame_age < 0 or frame_age > 0.75:
+            if stale:
                 self.logger.warning("Discarded stale preview frame (%.3fs old)", max(0.0, frame_age))
                 if hasattr(self, "_stop_fisch_automation"):
                     self._stop_fisch_automation(persist=True)
@@ -722,6 +726,10 @@ class ZeroClient(ZeroClientEnhancements):
                 if not self.closing:
                     self.root.after(80, self._poll_frames)
                 return
+            if frozen and getattr(self, "automation_engine", None) is not None:
+                self.logger.warning("Identical screen frames persisted beyond the safety window; Auto Fishing stopped")
+                self._stop_fisch_automation(persist=True)
+                self.status.configure(text="Frozen screen capture detected · Auto Fishing safely stopped")
             self.last_frame = frame
             if hasattr(self, "_process_fisch_automation_frame"):
                 self._process_fisch_automation_frame(frame)
