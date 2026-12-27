@@ -168,6 +168,8 @@ class AutomationEngineTests(unittest.TestCase):
         bite = td(True, (40, 20, 50, 30))
         minigame = td(True, (10, 10, 90, 70))
         reel = ReelDetection(RectangleReading(.2, .3, .6, .7, .99), .99, "reel")
+        reel_moved_right = ReelDetection(
+            RectangleReading(.25, .35, .6, .7, .99), .99, "reel moved right")
         progress = ProgressDetection(.10, .99, "progress")
         caught = td(True, (30, 20, 60, 40))
         sequence = [
@@ -180,7 +182,7 @@ class AutomationEngineTests(unittest.TestCase):
             with_signals(bite=bite), with_signals(bite=bite),  # fresh bite-stage confirmation
             with_signals(minigame=minigame), with_signals(minigame=minigame),
             with_signals(reel=reel, progress=progress, minigame=minigame),
-            with_signals(reel=reel, progress=progress, minigame=minigame),
+            with_signals(reel=reel_moved_right, progress=progress, minigame=minigame),
             with_signals(catch=caught), with_signals(catch=caught),
             with_signals(catch=caught), empty_signals(), empty_signals(),
             # The next cycle must not reuse the previous cast's UI evidence.
@@ -191,11 +193,16 @@ class AutomationEngineTests(unittest.TestCase):
         engine = self.make_engine(sequence)
         self.assertEqual(engine.start().state, FishingState.CHECK_READY)
         states = []
+        reel_startup_released = False
         for _ in sequence:
             result = engine.process_frame(self.frame)
             states.append(result.state)
-            if result.state == FishingState.REELING:
+            if result.state == FishingState.REELING and not reel_startup_released:
+                # Release the startup lock once; subsequent frames model normal
+                # frame cadence so the movement-response detector can measure
+                # the bar moving right under the held input.
                 self.clock.advance(1.2)
+                reel_startup_released = True
         self.assertIn(FishingState.SHAKING, states)
         self.assertIn(FishingState.DETECTING_BITE, states)
         self.assertIn(FishingState.WAITING_FOR_MINIGAME, states)
