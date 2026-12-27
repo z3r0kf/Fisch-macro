@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ctypes
 import ntpath
+import os
 import threading
 import time
 from typing import Callable, Protocol
@@ -102,17 +103,192 @@ def roblox_is_foreground() -> bool:
         return False
 
 
+class WindowsManualInputMonitor:
+    """Detect real keyboard/mouse takeover through Windows low-level hooks.
+
+    Windows marks SendInput-generated events as injected. Zero Client ignores
+    those events and reacts only to physical user input, without recording key
+    contents or mouse coordinates. The hook remains active for the controller
+    lifetime, but only triggers while automation is armed.
+    """
+    WH_KEYBOARD_LL = 13
+    WH_MOUSE_LL = 14
+    WM_KEYDOWN = 0x0100
+    WM_SYSKEYDOWN = 0x0104
+    WM_MOUSEMOVE = 0x0200
+    WM_LBUTTONDOWN = 0x0201
+    WM_RBUTTONDOWN = 0x0204
+    WM_MBUTTONDOWN = 0x0207
+    WM_MOUSEWHEEL = 0x020A
+    WM_QUIT = 0x0012
+    LLKHF_INJECTED = 0x10
+    LLMHF_INJECTED = 0x01
+
+    def __init__(self, on_manual_input: Callable[[str], None], *,
+                 ignored_virtual_keys: tuple[int, ...] = (0x75, 0x76, 0x77)):
+        self.on_manual_input = on_manual_input
+        self.ignored_virtual_keys = frozenset(ignored_virtual_keys)
+        self._thread: threading.Thread | None = None
+        self._thread_id = 0
+        self._ready = threading.Event()
+        self._stop_requested = threading.Event()
+        self._error: str | None = None
+        self._keyboard_hook = None
+        self._mouse_hook = None
+        self._keyboard_proc = None
+        self._mouse_proc = None
+
+    @staticmethod
+    def keyboard_event_is_manual(message: int, flags: int, virtual_key: int,
+                                 ignored_virtual_keys=()) -> bool:
+        return (message in (WindowsManualInputMonitor.WM_KEYDOWN,
+                            WindowsManualInputMonitor.WM_SYSKEYDOWN)
+                and not (flags & WindowsManualInputMonitor.LLKHF_INJECTED)
+                and virtual_key not in ignored_virtual_keys)
+
+    @staticmethod
+    def mouse_event_is_manual(message: int, flags: int) -> bool:
+        return (message in (
+            WindowsManualInputMonitor.WM_MOUSEMOVE,
+            WindowsManualInputMonitor.WM_LBUTTONDOWN,
+            WindowsManualInputMonitor.WM_RBUTTONDOWN,
+            WindowsManualInputMonitor.WM_MBUTTONDOWN,
+            WindowsManualInputMonitor.WM_MOUSEWHEEL,
+        ) and not (flags & WindowsManualInputMonitor.LLMHF_INJECTED))
+
+    def start(self) -> None:
+        if os.name != "nt":
+            raise OSError("physical-input takeover monitoring requires Windows")
+        if self._thread is not None and self._thread.is_alive():
+            if self._error:
+                raise RuntimeError(self._error)
+            return
+        self._ready.clear()
+        self._stop_requested.clear()
+        self._error = None
+        self._thread = threading.Thread(
+            target=self._run, name="ZeroClientManualInputMonitor", daemon=True)
+        self._thread.start()
+        if not self._ready.wait(2.0):
+            self.stop()
+            raise RuntimeError("Windows manual-input monitor did not initialize")
+        if self._error:
+            self.stop()
+            raise RuntimeError("manual-input monitor failed: " + self._error)
+
+    def stop(self) -> None:
+        self._stop_requested.set()
+        if self._thread_id:
+            try:
+                import ctypes
+                ctypes.windll.user32.PostThreadMessageW(
+                    self._thread_id, self.WM_QUIT, 0, 0)
+            except Exception:
+                pass
+        thread = self._thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=1.0)
+            if thread.is_alive():
+                raise RuntimeError("Windows manual-input monitor did not stop")
+        if thread is None or not thread.is_alive():
+            self._thread = None
+            self._thread_id = 0
+
+    def _run(self) -> None:
+        import ctypes
+        from ctypes import wintypes
+
+        ULONG_PTR = ctypes.c_size_t
+
+        class KBDLLHOOKSTRUCT(ctypes.Structure):
+            _fields_ = [
+                ("vkCode", wintypes.DWORD), ("scanCode", wintypes.DWORD),
+                ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
+                ("dwExtraInfo", ULONG_PTR),
+            ]
+
+        class POINT(ctypes.Structure):
+            _fields_ = [("x", wintypes.LONG), ("y", wintypes.LONG)]
+
+        class MSLLHOOKSTRUCT(ctypes.Structure):
+            _fields_ = [
+                ("pt", POINT), ("mouseData", wintypes.DWORD),
+                ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
+                ("dwExtraInfo", ULONG_PTR),
+            ]
+
+        class MSG(ctypes.Structure):
+            _fields_ = [
+                ("hwnd", wintypes.HWND), ("message", wintypes.UINT),
+                ("wParam", wintypes.WPARAM), ("lParam", wintypes.LPARAM),
+                ("time", wintypes.DWORD), ("pt", POINT),
+            ]
+
+        callback_type = getattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE)(
+            ctypes.c_long, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+        self._thread_id = kernel32.GetCurrentThreadId()
+        try:
+            def keyboard_callback(code, message, data):
+                if code >= 0:
+                    event = ctypes.cast(data, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
+                    if self.keyboard_event_is_manual(
+                            int(message), int(event.flags), int(event.vkCode),
+                            self.ignored_virtual_keys):
+                        self.on_manual_input("physical keyboard input")
+                return user32.CallNextHookEx(self._keyboard_hook, code, message, data)
+
+            def mouse_callback(code, message, data):
+                if code >= 0:
+                    event = ctypes.cast(data, ctypes.POINTER(MSLLHOOKSTRUCT)).contents
+                    if self.mouse_event_is_manual(int(message), int(event.flags)):
+                        self.on_manual_input("physical mouse input")
+                return user32.CallNextHookEx(self._mouse_hook, code, message, data)
+
+            self._keyboard_proc = callback_type(keyboard_callback)
+            self._mouse_proc = callback_type(mouse_callback)
+            module = kernel32.GetModuleHandleW(None)
+            self._keyboard_hook = user32.SetWindowsHookExW(
+                self.WH_KEYBOARD_LL, self._keyboard_proc, module, 0)
+            self._mouse_hook = user32.SetWindowsHookExW(
+                self.WH_MOUSE_LL, self._mouse_proc, module, 0)
+            if not self._keyboard_hook or not self._mouse_hook:
+                raise OSError("Windows refused to install low-level input hooks")
+            self._ready.set()
+            msg = MSG()
+            while not self._stop_requested.is_set():
+                result = user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
+                if result <= 0:
+                    break
+                user32.TranslateMessage(ctypes.byref(msg))
+                user32.DispatchMessageW(ctypes.byref(msg))
+        except Exception as exc:
+            self._error = str(exc) or type(exc).__name__
+            self._ready.set()
+        finally:
+            if self._keyboard_hook:
+                user32.UnhookWindowsHookEx(self._keyboard_hook)
+            if self._mouse_hook:
+                user32.UnhookWindowsHookEx(self._mouse_hook)
+            self._keyboard_hook = self._mouse_hook = None
+            self._thread_id = 0
+
+
 class SafeInputController:
     def __init__(self, backend: InputBackend, *,
                  focus_check: Callable[[], bool] = roblox_is_foreground,
                  max_hold_seconds: float = 0.22,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic,
+                 manual_input_monitor: WindowsManualInputMonitor | None = None):
         if not 0.02 <= max_hold_seconds <= 0.5:
             raise ValueError("max_hold_seconds must be between 0.02 and 0.5")
         self.backend = backend
         self.focus_check = focus_check
         self.max_hold_seconds = max_hold_seconds
         self.clock = clock
+        self.manual_input_monitor = manual_input_monitor
+        self.manual_override_reason: str | None = None
         self._lock = threading.RLock()
         self._armed = False
         self._closing = False
@@ -150,8 +326,21 @@ class SafeInputController:
                     "cannot re-arm while previously owned inputs remain unreleased")
             if not self.focus_check():
                 raise RuntimeError("Roblox must be the foreground window before arming")
+            if self.manual_input_monitor is not None:
+                self.manual_input_monitor.start()
             self._watchdog_tripped = False
+            self.manual_override_reason = None
             self._armed = True
+
+    def manual_override(self, reason: str = "physical user input") -> None:
+        """Immediately disarm and release owned inputs on physical takeover."""
+        with self._lock:
+            if not self._armed:
+                return
+            self.manual_override_reason = str(reason)[:160]
+            self._watchdog_tripped = True
+            self._armed = False
+            self.release_all()
 
     def _check_ready(self) -> None:
         if not self._armed:
@@ -342,6 +531,11 @@ class SafeInputController:
             with self._lock:
                 all_released = not self._held
             if all_released:
+                if self.manual_input_monitor is not None:
+                    try:
+                        self.manual_input_monitor.stop()
+                    except Exception:
+                        pass
                 self._watchdog_stop.set()
                 if threading.current_thread() is not self._watchdog_thread:
                     self._watchdog_thread.join(timeout=0.5)
