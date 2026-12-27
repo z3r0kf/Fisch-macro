@@ -681,7 +681,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             from rod_custom_detection import CustomRodVisualCalibrationStore
             from fisch_evaluation import evaluate_custom_rod_replay
             custom_calibration = CustomRodVisualCalibrationStore().load(
-                self.active_rod_profile_name)
+                self.active_rod_profile_name,
+                active_profile.variant_name if active_profile is not None else "",
+                active_profile.mastery_unlocked if active_profile is not None else False)
             lines.extend([
                 "",
                 "CUSTOM ROD DETECTOR REPLAY",
@@ -722,7 +724,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             from rod_mechanic_calibration_store import RodMechanicCalibrationStore
             from fisch_evaluation import evaluate_rod_mechanic_replay
             mechanic_calibration = RodMechanicCalibrationStore().load(
-                self.active_rod_profile_name)
+                self.active_rod_profile_name,
+                active_profile.variant_name if active_profile is not None else "",
+                active_profile.mastery_unlocked if active_profile is not None else False)
             mechanic_reports = evaluate_rod_mechanic_replay(
                 replay, mechanic_calibration,
                 min_positive_samples=20, min_negative_samples=20,
