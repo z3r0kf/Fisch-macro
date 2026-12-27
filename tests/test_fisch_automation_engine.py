@@ -662,6 +662,19 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertFalse(self.inputs.armed)
         self.assertEqual(self.backend.events[-1], "release_left")
 
+    def test_foreground_disconnect_releases_held_input_before_stopping(self):
+        engine = self.make_engine([])
+        engine.start()
+        self.inputs.hold_left()
+        self.assertIn("left", self.inputs.held_inputs)
+        self.inputs.focus_check = lambda: False
+        result = engine.process_frame(self.frame)
+        self.assertEqual(result.state, FishingState.ERROR)
+        self.assertNotIn("left", self.inputs.held_inputs)
+        self.assertIn("release_left", self.backend.events)
+        self.assertFalse(self.inputs.armed)
+        self.assertIn("foreground focus", result.reason)
+
     def test_emergency_stop_releases_held_input_and_disarms(self):
         engine = self.make_engine([empty_signals()])
         engine.start()
