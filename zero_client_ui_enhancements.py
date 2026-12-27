@@ -21,6 +21,7 @@ from zero_client_input import (SafeInputController, PynputBackend, roblox_is_for
 from fisch_automation_safety import CostProtectionSettings, CostProtectionStore, PROTECTED_FEATURES
 from zero_client_discord import DiscordWebhookClient, DiscordWebhookStore, DiscordConfigurationError, DiscordDeliveryError
 from zero_client_diagnostics import read_log_tail, filter_log_lines
+from zero_client_live_validation import LiveValidationMetadata, LiveValidationSession, LiveValidationStore
 
 
 class ZeroClientEnhancements(CalibrationToolsMixin):
@@ -33,6 +34,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.feature_store = FeatureSettingsStore(Path.home() / ".zero-client" / "feature-settings.json")
         self.cost_protection_store = CostProtectionStore(Path.home() / ".zero-client" / "cost-protection.json")
         self.cost_protection = self.cost_protection_store.load()
+        self.live_validation_store = LiveValidationStore()
+        self.live_validation_session = None
+        self.live_validation_button = None
+        self.live_validation_status = None
         self.automation_prefs, self.keybinds = self.feature_store.load()
         # Never restore a live input session after a crash or application restart.
         if self.automation_prefs.auto_fishing:
@@ -160,6 +165,26 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                  font=("Segoe UI", 9)).pack(anchor="w", pady=(5, 8))
         ttk.Button(protection_card, text="CONFIGURE ITEM & SPENDING LIMITS",
                    command=self._open_cost_protection).pack(anchor="w")
+        validation_card = tk.Frame(self.automations_page, bg="#171321", padx=16, pady=12)
+        validation_card.pack(fill="x", pady=(0, 10))
+        tk.Label(validation_card, text="LIVE FISCH VALIDATION RECORDER",
+                 bg="#171321", fg="#b58cff",
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        tk.Label(
+            validation_card,
+            text=("Records actual engine state transitions, casts, bites, catches, "
+                  "recoveries, errors, focus losses, Windows scale and window dimensions. "
+                  "False/missed detector counts remain unknown until you review the session."),
+            bg="#171321", fg="#edf2f7", wraplength=650, justify="left",
+            font=("Segoe UI", 9)).pack(anchor="w", pady=(5, 8))
+        self.live_validation_button = ttk.Button(
+            validation_card, text="START LIVE VALIDATION RECORDING",
+            command=self._toggle_live_validation_recorder)
+        self.live_validation_button.pack(anchor="w")
+        self.live_validation_status = tk.Label(
+            validation_card, text="NOT RECORDING · No live-game evidence collected yet.",
+            bg="#171321", fg="#9ba8b8", font=("Segoe UI", 8))
+        self.live_validation_status.pack(anchor="w", pady=(6, 0))
         pause_row = tk.Frame(self.automations_page, bg="#282035", padx=14, pady=11)
         pause_row.pack(fill="x", pady=(0, 10))
         self.pause_all_var = tk.BooleanVar(value=self.automation_prefs.pause_all)
@@ -1496,6 +1521,84 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if hasattr(self, "status") and self.status is not None:
             self.status.configure(text=status_text)
 
+    def _toggle_live_validation_recorder(self):
+        """Start or save a local record of the actual Windows/Fisch test session."""
+        if self.live_validation_session is None:
+            if not self.running or self.last_frame is None:
+                messagebox.showinfo(
+                    "Start screen monitoring first",
+                    "Open Fisch, start screen monitoring, and wait for a live frame before recording a test.",
+                    parent=self.root)
+                return
+            bait = simpledialog.askstring(
+                "Live validation setup",
+                "Bait used for this test (optional):",
+                parent=self.root)
+            profile = next(
+                (item for item in self.rod_profiles
+                 if item.name.casefold() == self.active_rod_profile_name.casefold()),
+                None)
+            target = getattr(self, "window_target", None)
+            try:
+                import platform
+                metadata = LiveValidationMetadata(
+                    rod_name=self.active_rod_profile_name,
+                    bait_name=(bait or "").strip(),
+                    shake_required=(profile.requires_shake if profile is not None else True),
+                    calibration_id=self.active_rod_profile_name,
+                    windows_build=platform.version(),
+                    windows_scale_percent=(target.scale_percent if target is not None else None),
+                    capture_size=tuple(self.last_frame.size),
+                    roblox_window_size=((target.width, target.height) if target is not None else None),
+                )
+                self.live_validation_session = LiveValidationSession.start(metadata)
+            except Exception as exc:
+                messagebox.showerror("Live validation", str(exc), parent=self.root)
+                return
+            self.live_validation_button.configure(text="STOP & SAVE LIVE VALIDATION")
+            self.live_validation_status.configure(
+                text="RECORDING · Start Auto Fishing only when ready; stop recording after the test.",
+                fg="#f2c66d")
+            self.logger.info("Live Fisch validation recording started for %s",
+                             self.active_rod_profile_name)
+            return
+
+        session = self.live_validation_session
+        false_count = simpledialog.askinteger(
+            "Detector review",
+            "How many false detections did you observe? Cancel if unknown.",
+            minvalue=0, parent=self.root)
+        missed_count = simpledialog.askinteger(
+            "Detector review",
+            "How many missed detections did you observe? Cancel if unknown.",
+            minvalue=0, parent=self.root)
+        manual_count = simpledialog.askinteger(
+            "Detector review",
+            "How many times did you need to intervene manually? Cancel if unknown.",
+            minvalue=0, parent=self.root)
+        try:
+            session.record_detector_review(
+                false_detections=false_count,
+                missed_detections=missed_count,
+                manual_interventions=manual_count,
+            )
+            path = self.live_validation_store.save(session)
+        except Exception as exc:
+            messagebox.showerror("Live validation save failed", str(exc), parent=self.root)
+            return
+        self.live_validation_session = None
+        self.live_validation_button.configure(text="START LIVE VALIDATION RECORDING")
+        self.live_validation_status.configure(
+            text=f"SAVED · {path.name} · raw evidence only; manual review required.",
+            fg="#50d890")
+        self.logger.info("Live Fisch validation record saved: %s", path)
+        messagebox.showinfo(
+            "Live validation saved",
+            f"Saved the live session record locally:\n{path}\n\n"
+            "The record is not marked as passed. Review it alongside labelled captures "
+            "and the actual gameplay before making a release decision.",
+            parent=self.root)
+
     def _process_fisch_automation_frame(self, frame):
         runtime = self.automation_runtime
         if runtime is not None:
@@ -1520,6 +1623,11 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
     def _handle_fisch_runtime_snapshot(self, snapshot):
         update = snapshot.update
         metrics = snapshot.metrics
+        if self.live_validation_session is not None:
+            try:
+                self.live_validation_session.record_engine_snapshot(update, metrics)
+            except Exception as exc:
+                self.logger.warning("Live validation recorder could not record a snapshot: %s", exc)
         if metrics.catches_confirmed > self._last_engine_catch_count:
             new_catches = metrics.catches_confirmed - self._last_engine_catch_count
             for _ in range(new_catches):
