@@ -58,7 +58,10 @@ class CustomRodInputBridge:
                     center = (left + right) / 2
                     if abs(target - center) < 0.015:
                         continue
-                    key = self.control_left_key if target < center else self.control_right_key
+                    move_left = target < center
+                    if signals.get("control_reversed") is True:
+                        move_left = not move_left
+                    key = self.control_left_key if move_left else self.control_right_key
                     self.inputs.tap_key(key)
                 else:
                     return DispatchResult(False, f"Unsupported custom action: {action.kind}")
