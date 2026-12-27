@@ -641,6 +641,8 @@ class ZeroClient(ZeroClientEnhancements):
         self.status.configure(text="Monitoring selected region · emergency hotkey or STOP pauses capture")
         self.worker = threading.Thread(target=self._capture_loop, daemon=True)
         self.worker.start()
+        if hasattr(self, "_refresh_dashboard_state"):
+            self._refresh_dashboard_state("MONITOR STARTING · waiting for first captured frame", "#f2c66d")
 
     def _capture_loop(self) -> None:
         previous = None
@@ -699,6 +701,10 @@ class ZeroClient(ZeroClientEnhancements):
                 fg=GREEN if change > 8 else YELLOW)
             self.monitor_metric.configure(text="ACTIVE")
             self.sidebar_state.configure(text="●  MONITORING", fg=GREEN)
+            if hasattr(self, "_refresh_dashboard_state"):
+                self._refresh_dashboard_state("MONITORING · live screen capture active; fishing automation remains separate")
+            if hasattr(self, "stats_summary"):
+                self.stats_summary.configure(text=self.stats.summary())
         if not self.closing:
             self.root.after(80, self._poll_frames)
 
@@ -740,6 +746,10 @@ class ZeroClient(ZeroClientEnhancements):
         self.activity.configure(text="STOPPED", fg=RED)
         self.monitor_metric.configure(text="IDLE")
         self.sidebar_state.configure(text="●  IDLE", fg=YELLOW)
+        if hasattr(self, "_refresh_dashboard_state"):
+            self._refresh_dashboard_state("MONITOR OFF · all screen capture has stopped")
+        if hasattr(self, "stats_summary"):
+            self.stats_summary.configure(text=self.stats.summary())
         shutdown_status = getattr(self, "_last_input_shutdown_status", None)
         if shutdown_status and (
                 "INPUT RELEASE UNCONFIRMED" in shutdown_status
