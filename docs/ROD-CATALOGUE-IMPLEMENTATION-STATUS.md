@@ -1,5 +1,14 @@
 # Rod research implementation status
 
+
+## Handler hardening added — 27 December 2026
+
+- Tranquility lane key mapping is now configurable per handler instance and validates exactly four distinct keys. The screen-signal contract accepts an explicit lane-lockout list; locked lanes cannot trigger taps. A detected fake/decoy progress state suppresses all lane taps.
+- Requiem's bounded press/release intent now uses a configurable input key rather than assuming Space.
+- Oppressor's special-action intent now uses a configurable key rather than hard-coding the right arrow.
+- Migu mastery is treated as a separate Shift follow-up. If the screen recognizer reports `mastery_required=True`, the current slash handler refuses to emit actions until a dedicated calibrated mastery detector/input path exists.
+- These are safer configurable intent contracts, not proof that the custom rods are production-ready. The handlers are still not registered in the default runtime; detector and guarded input integration remain release blockers.
+
 Research snapshot: 2026-12-27. Public Fisch community documentation and ExoPanda's public setup/custom-rod guides were used as behaviour references. The Fisch Wiki sources are community-maintained; game patches can change mechanics.
 
 ## Implemented in code
