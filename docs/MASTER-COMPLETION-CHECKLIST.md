@@ -326,6 +326,7 @@ This section promotes the remaining release blockers into explicit implementatio
 - [x] Add `CustomRodInputBridge` to translate handler intents only through the foreground-checked, armed `SafeInputController`.
 - [x] Add bounded allowlisted key taps with immediate release, focus checks, manual-override handling and watchdog ownership tracking.
 - [x] Add `RodRuntime.process_custom_frame` to connect calibrated visual signals, the registered dedicated handler and guarded input.
+- [x] Add versioned, atomic local storage for per-rod custom visual calibrations, with strict schema and key validation.
 - [x] Add synthetic-image detector tests, guarded-dispatch tests and a runtime end-to-end bridge test.
 - [ ] Persist custom-rod calibration through the profile store and expose a guided custom-rod calibration UI.
 - [ ] Verify each custom detector against labelled real-game screenshots at multiple resolutions and UI scales.
