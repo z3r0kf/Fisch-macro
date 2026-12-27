@@ -314,3 +314,50 @@ This section promotes the remaining release blockers into explicit implementatio
 - Fisch Wiki describes Tranquility as a four-lane falling-note minigame; MiguRod as warning-marked cuts with a mastery Shift follow-up; Requiem as progress rewards on input start and end with snapping risk from spam; Oppressor as a glowing projectile parry requiring control-bar alignment and a special action.
 - ExoPanda's Auto Aquarium guide says fish food is fed/re-bought hourly and reward claiming remains manual. Its appraisal guide describes variable fees and downside risk on each reroll. Totem guide describes server-wide effects.
 - References: https://exopanda.com/guides/fisch/setup ; https://exopanda.com/guides/fisch/auto-aquarium-setup ; https://exopanda.com/guides/fisch/auto-totems ; https://exopanda.com/guides/fisch/auto-appraisal ; https://fisch.wiki/wiki/tranquility-rod/ ; https://fisch.wiki/wiki/migurod/ ; https://fisch.wiki/wiki/requiem/ ; https://fisch.wiki/wiki/oppressor/ ; https://fisch.wiki/wiki/fishing/
+
+
+## Release sprint — custom rods, replay data and safety integration (27 December 2026)
+
+### Custom rod detector-to-input path
+- [x] Add calibrated, screen-only visual signal extraction for Tranquility, MiguRod, Requiem and Oppressor in `rod_custom_detection.py`.
+- [x] Require explicit per-rod HSV colours and normalized screen regions; reject stale/future frames and ambiguous component counts.
+- [x] Require a separately calibrated Tranquility decoy/fake-progress colour before lane notes can be considered.
+- [x] Require a separately calibrated Migu mastery/Shift indicator; when visible, the existing handler fails closed rather than attempting an unsupported Shift sequence.
+- [x] Add `CustomRodInputBridge` to translate handler intents only through the foreground-checked, armed `SafeInputController`.
+- [x] Add bounded allowlisted key taps with immediate release, focus checks, manual-override handling and watchdog ownership tracking.
+- [x] Add `RodRuntime.process_custom_frame` to connect calibrated visual signals, the registered dedicated handler and guarded input.
+- [x] Add synthetic-image detector tests, guarded-dispatch tests and a runtime end-to-end bridge test.
+- [ ] Persist custom-rod calibration through the profile store and expose a guided custom-rod calibration UI.
+- [ ] Verify each custom detector against labelled real-game screenshots at multiple resolutions and UI scales.
+- [ ] Implement and independently validate the Migu mastery Shift sequence before enabling that path.
+- [ ] Register supported handlers in the desktop app only after the matching profile calibration is present; keep uncalibrated rods locked.
+
+### Standard fishing and recovery
+- [x] Preserve the explicit cast → optional shake → bite confirmation → minigame confirmation → reel → explicit catch confirmation sequence.
+- [x] Keep recovery bounded: release inputs, require game UI to clear, cap retries, and stop rather than recast when catch/failure evidence is ambiguous.
+- [x] Keep stale frames, lost focus, missing cast UI, uncertain catch state and watchdog trips as stop/disarm conditions.
+- [ ] Complete actual Fisch session testing for standard rods, including no-shake rods, line snaps, fish escapes, interrupted minigames and catch-result transitions.
+
+### Calibration samples and replay
+- [x] Add SHA-256 digests and stable capture IDs to new local-only labelled samples.
+- [x] Reject samples whose saved image dimensions disagree with capture-region dimensions.
+- [x] Verify capture image hashes during replay; tampered samples are excluded and reported.
+- [x] Add per-detector positive/negative sample-coverage reporting; unknown-state samples are not miscounted as negatives.
+- [x] Add regression tests for integrity, geometry, coverage and insufficient evidence.
+- [ ] Collect a representative, manually labelled dataset for every standard/custom rod, detector state, resolution and UI scale.
+- [ ] Run calibrated replay release gates on the collected corpus and archive the resulting metrics.
+
+### Optional automations and transaction protections
+- [x] Retain per-feature planning adapters for Aquarium, Totems, Potions, Fish Appraisal and Treasure Appraisal.
+- [x] Require current enablement, known visible state/cost, planner approval, per-action/session limits, confirmation, foreground precheck and visible outcome verification.
+- [x] Keep automatic purchases disabled; Aquarium and Potions consume only visibly owned inventory.
+- [ ] Finish real UI detectors and per-feature desktop workflows; do not expose controls as supported until live-state recognition and stop conditions are validated.
+
+### Windows and release validation
+- [x] Keep per-monitor DPI awareness enabled before creating the Tk desktop window.
+- [x] Keep foreground-process verification, capture freshness/frozen-frame checks, physical-input override and release-on-shutdown safeguards.
+- [ ] Validate 100%, 125% and 150% scaling, mixed-DPI multi-monitor layouts, negative monitor coordinates, alt-tab, minimize/restore, focus loss and shutdown on a real Windows 10/11 desktop.
+- [ ] Run a supervised live Fisch test pass; automated CI cannot validate game behaviour or anti-cheat compatibility.
+- [ ] Complete clean install/upgrade/uninstall testing and produce a release artifact only after all relevant gates pass.
+
+**Release note:** the new custom-rod vision and input bridge are engineering foundations, not a declaration of production support. The HSV values and regions must be calibrated from the user's own visible captures. Synthetic tests validate code paths only; they do not prove that the detector recognises live Fisch UI.
