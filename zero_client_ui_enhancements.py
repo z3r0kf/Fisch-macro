@@ -94,6 +94,23 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.statistics_page = tk.Frame(self.pages, bg="#0b0a12")
         self.logs_page = tk.Frame(self.pages, bg="#0b0a12")
         self.rod_profiles_page = tk.Frame(self.pages, bg="#0b0a12")
+        # Surface the real fishing-engine state on the dashboard so users can
+        # distinguish passive screen monitoring from active game automation.
+        dashboard_fishing = tk.Frame(self.dashboard_page, bg="#171321", padx=15, pady=11)
+        dashboard_fishing.pack(fill="x", pady=(10, 0))
+        dashboard_fishing_head = tk.Frame(dashboard_fishing, bg="#171321")
+        dashboard_fishing_head.pack(fill="x")
+        tk.Label(dashboard_fishing_head, text="AUTO FISHING", bg="#171321",
+                 fg="#b58cff", font=("Segoe UI", 9, "bold")).pack(side="left")
+        ttk.Button(dashboard_fishing_head, text="OPEN AUTOMATIONS",
+                   command=lambda: self.pages.select(self.automations_container)).pack(side="right")
+        self.dashboard_fishing_status = tk.Label(
+            dashboard_fishing,
+            text="OFF · Screen monitoring does not start fishing by itself.",
+            bg="#171321", fg="#9ba8b8", font=("Segoe UI", 9),
+            wraplength=650, justify="left")
+        self.dashboard_fishing_status.pack(anchor="w", pady=(7, 0))
+
         self.pages.add(self.automations_container, text="Automations")
         self.pages.add(self.statistics_page, text="Statistics")
         self.pages.add(self.logs_page, text="Logs")
@@ -928,6 +945,11 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             variable.set(True)
             self._save_automation_preference("auto_fishing")
 
+    def _set_dashboard_fishing_status(self, text, color="#9ba8b8"):
+        label = getattr(self, "dashboard_fishing_status", None)
+        if label is not None:
+            label.configure(text=text, fg=color)
+
     def _start_fisch_automation(self):
         if self.automation_engine is not None:
             return True
@@ -1008,6 +1030,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.automation_status_label.configure(
                 text="WAITING FOR ROBLOX FOCUS · Switch to the game within 5 seconds. No inputs are armed yet.",
                 fg="#f2c66d")
+        self._set_dashboard_fishing_status(
+            f"WAITING FOR ROBLOX · {profile.name} · No gameplay inputs are armed yet.", "#f2c66d")
         self.root.after(250, lambda: self._arm_fisch_engine_after_focus(engine, inputs, 0))
         return True
 
@@ -1049,6 +1073,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.automation_status_label.configure(
                 text="RUNNING · CHECK_READY · background screen analysis armed.",
                 fg="#50d890")
+        self._set_dashboard_fishing_status(
+            f"RUNNING · {engine.profile.name} · CHECK_READY", "#50d890")
         self.root.after(50, lambda: self._poll_fisch_runtime_updates(runtime))
 
     def _fail_pending_fisch_start(self, engine, reason):
@@ -1057,6 +1083,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self._stop_fisch_automation(persist=True)
         if self.automation_status_label is not None:
             self.automation_status_label.configure(text="STOPPED · " + reason, fg="#ff667d")
+        self._set_dashboard_fishing_status("STOPPED · " + reason, "#ff667d")
         messagebox.showerror("Auto Fishing did not start", reason, parent=self.root)
 
     def _stop_fisch_automation(self, *, persist=True):
@@ -1126,6 +1153,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             status_text = "STOPPED · All owned game inputs released."
             status_color = "#9ba8b8"
 
+        self._set_dashboard_fishing_status(status_text, status_color)
+
         if persist and hasattr(self, "automation_vars"):
             variable = self.automation_vars.get("auto_fishing")
             if variable is not None:
@@ -1193,9 +1222,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             shake_mode = ("AUTO SHAKE" if snapshot.auto_shake_enabled else "MANUAL SHAKE")
             reel_mode = ("AUTO REEL" if snapshot.auto_reel_enabled else "MANUAL REEL")
             cast_mode = ("PERFECT CAST" if snapshot.perfect_cast_enabled else "STANDARD CAST")
-            self.automation_status_label.configure(
-                text=f"RUNNING · {update.state.value} · {shake_mode} · {reel_mode} · {cast_mode} · {update.reason}",
-                fg="#50d890")
+            live_text = (f"RUNNING · {update.state.value} · {shake_mode} · "
+                         f"{reel_mode} · {cast_mode} · {update.reason}")
+            self.automation_status_label.configure(text=live_text, fg="#50d890")
+            self._set_dashboard_fishing_status(live_text, "#50d890")
 
     def _configure_discord_webhook(self):
         """Save a Discord webhook securely and optionally send a test notification."""
