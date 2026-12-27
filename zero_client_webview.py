@@ -1,13 +1,10 @@
-"""pywebview desktop shell for Zero Client.
-
-The existing, tested screen-capture and fishing services remain the backend.
-The web UI communicates with them through a narrow Python bridge; no game
-memory access, injection, or hidden process interaction is used.
-"""
+"""pywebview shell for Zero Client; the legacy Tk service host is temporary."""
 from __future__ import annotations
 
+import base64
+from io import BytesIO
 import threading
-import time
+import webbrowser
 from pathlib import Path
 
 import webview
@@ -15,7 +12,8 @@ import webview
 from zero_client_dpi import enable_windows_dpi_awareness
 from zero_client_window import discover_roblox_window
 
-ROOT = Path(__file__).resolve().parent\nDISCORD_URL = ""  # Set the community invite URL here when one is available
+ROOT = Path(__file__).resolve().parent
+DISCORD_URL = ""  # User must provide their invite before this action is enabled.
 
 
 class ZeroClientBridge:
@@ -42,21 +40,40 @@ class ZeroClientBridge:
             return {"ok": False, "error": result["error"]}
         return {"ok": True, "value": result.get("value")}
 
+    @staticmethod
+    def _preview_data(frame):
+        if frame is None:
+            return ""
+        try:
+            from PIL import Image
+            image = frame
+            if not isinstance(image, Image.Image):
+                image = Image.fromarray(frame)
+            image = image.convert("RGB")
+            image.thumbnail((640, 360))
+            stream = BytesIO()
+            image.save(stream, format="JPEG", quality=72)
+            return "data:image/jpeg;base64," + base64.b64encode(stream.getvalue()).decode("ascii")
+        except Exception:
+            return ""
+
     def get_state(self):
         def read():
             engine = getattr(self.backend, "automation_engine", None)
-            catches = int(getattr(self.backend.stats, "data", {}).get("fish_catches", 0))
-            session = int(getattr(self.backend.stats, "session_catches", 0))
+            stats = getattr(self.backend, "stats", None)
+            data = getattr(stats, "data", {}) if stats else {}
+            catches = int(data.get("fish_catches", 0) or 0)
             state = getattr(engine, "state", None)
             return {
-                "monitoring": bool(self.backend.running),
-                "fishing": engine is not None and getattr(self.backend, "automation_runtime", None) is not None,
-                "status": str(getattr(state, "value", "Monitoring" if self.backend.running else "Idle")),
+                "monitoring": bool(getattr(self.backend, "running", False)),
+                "fishing": bool(engine is not None and getattr(self.backend, "automation_runtime", None) is not None),
+                "status": str(getattr(state, "value", "Monitoring" if getattr(self.backend, "running", False) else "Idle")),
                 "catches": catches,
-                "sessionCatches": session,
-                "sessionSeconds": 0,  # Fishing-only timer is added with the fishing-page integration.\n                "lifetimeCatches": catches,\n                "autoReel": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_reel", False)),\n                "autoShake": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_shake", False)),
+                "lifetimeCatches": catches,
+                "autoReel": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_reel", False)),
+                "autoShake": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_shake", False)),
                 "rod": str(getattr(self.backend, "active_rod_profile_name", "Default")),
-                "captureReady": bool(getattr(self.backend, "last_frame", None) is not None),
+                "captureReady": getattr(self.backend, "last_frame", None) is not None,
                 "preview": self._preview_data(getattr(self.backend, "last_frame", None)),
                 "detectors": ["untested"] * 5,
                 "username": "Z3R0F",
@@ -72,8 +89,6 @@ class ZeroClientBridge:
         return result
 
     def start_fishing(self):
-        # Reuse the existing F6 orchestration so capture, calibration gates,
-        # foreground checks, confirmation and input cleanup remain authoritative.
         return self._on_tk(self.backend._toggle_automation_master)
 
     def stop_fishing(self):
@@ -86,6 +101,34 @@ class ZeroClientBridge:
                     "title": target.title if target and target.usable else ""}
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
+
+    def focus_roblox(self):
+        target = discover_roblox_window()
+        if not target or not target.usable:
+            return {"ok": False, "error": "Roblox Player was not found."}
+        try:
+            import ctypes
+            ctypes.windll.user32.ShowWindow(target.hwnd, 9)
+            if not ctypes.windll.user32.SetForegroundWindow(target.hwnd):
+                return {"ok": False, "error": "Windows did not allow Roblox to take focus."}
+            return {"ok": True}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def set_automation(self, key, enabled):
+        allowed = {"auto_reel", "auto_shake"}
+        if key not in allowed:
+            return {"ok": False, "error": f"{key} is not connected to the fishing engine yet."}
+        def update():
+            prefs = getattr(self.backend, "automation_prefs", None)
+            if prefs is None or not hasattr(prefs, key):
+                raise RuntimeError("Automation preferences are unavailable.")
+            setattr(prefs, key, bool(enabled))
+            save = getattr(prefs, "save", None)
+            if callable(save):
+                save()
+            return bool(getattr(prefs, key))
+        return self._on_tk(update)
 
     def open_statistics(self):
         return self._on_tk(self.backend._show_stats)
@@ -102,6 +145,12 @@ class ZeroClientBridge:
     def check_updates(self):
         return self._on_tk(self.backend._check_updates, timeout=20)
 
+    def open_discord(self):
+        if not DISCORD_URL:
+            return {"ok": False, "error": "Discord invite is not configured yet."}
+        webbrowser.open(DISCORD_URL)
+        return {"ok": True}
+
     def minimize(self):
         if self.window:
             self.window.minimize()
@@ -109,16 +158,11 @@ class ZeroClientBridge:
 
     def toggle_maximize(self):
         if self.window:
-            if self.window.maximized:
-                self.window.restore()
-            else:
-                self.window.maximize()
+            self.window.restore() if self.window.maximized else self.window.maximize()
         return {"ok": True}
 
     def close(self):
-        def shutdown():
-            self.backend.close()
-        result = self._on_tk(shutdown, timeout=15)
+        result = self._on_tk(self.backend.close, timeout=15)
         if result.get("ok") and self.window:
             self.window.destroy()
         return result
@@ -134,7 +178,6 @@ def _start_backend():
         root = tk.Tk()
         app = ZeroClient(root)
         root.withdraw()
-        holder["root"] = root
         holder["app"] = app
         ready.set()
         root.mainloop()
@@ -142,7 +185,7 @@ def _start_backend():
     thread = threading.Thread(target=run, name="ZeroClient-Tk-Services", daemon=True)
     thread.start()
     if not ready.wait(20):
-        raise RuntimeError("Zero Client's screen-capture services did not initialise.")
+        raise RuntimeError("Zero Client screen-capture services did not initialise.")
     return holder["app"]
 
 
@@ -151,16 +194,9 @@ def main():
     backend = _start_backend()
     bridge = ZeroClientBridge(backend)
     window = webview.create_window(
-        "Zero Client",
-        str(ROOT / "web" / "index.html"),
-        js_api=bridge,
-        width=1672,
-        height=941,
-        min_size=(1180, 720),
-        frameless=True,
-        easy_drag=False,
-        background_color="#0D0619",
-        text_select=False,
+        "Zero Client", str(ROOT / "web" / "index.html"), js_api=bridge,
+        width=1672, height=941, min_size=(1180, 720), frameless=True,
+        easy_drag=False, background_color="#0D0619", text_select=False,
     )
     bridge.window = window
     webview.start(debug=False, private_mode=True)
