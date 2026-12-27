@@ -154,14 +154,18 @@ def detect_reel_controls(
     target = _unambiguous_largest(targets)
     if rectangle is None or target is None:
         return ReelDetection(None, 0.0, "reel rectangle or target is missing/ambiguous")
-    height = crop.height
+    # Fisch's standard reel minigame is laid out horizontally: the white
+    # control bar and the thin fish marker move left/right. Compare their X
+    # intervals, not their vertical thickness (Y), or the controller would
+    # make decisions from bar height rather than actual alignment.
+    width = crop.width
     confidence = min(rectangle.confidence, target.confidence)
     if confidence < minimum_confidence:
         return ReelDetection(None, confidence, "reel detection confidence is below threshold")
     try:
         reading = RectangleReading(
-            rectangle.top / height, rectangle.bottom / height,
-            target.top / height, target.bottom / height, confidence,
+            rectangle.left / width, rectangle.right / width,
+            target.left / width, target.right / width, confidence,
         )
     except ValueError:
         return ReelDetection(None, confidence, "reel geometry is invalid")
