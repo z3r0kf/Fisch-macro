@@ -728,7 +728,8 @@ class ZeroClient(ZeroClientEnhancements):
         try:
             _, region = self._read_region()
             image_path, _ = self.capture_dataset.save_sample(
-                self.last_frame, self.sample_label_var.get(), region)
+                self.last_frame, self.sample_label_var.get(), region,
+                profile_name=getattr(self, "active_rod_profile_name", None))
             self.sample_count_label.configure(
                 text=f"{self.capture_dataset.count()} local samples saved")
             self.status.configure(text=f"Calibration sample saved locally: {image_path}")
