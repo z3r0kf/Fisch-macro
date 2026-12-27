@@ -304,6 +304,7 @@ class AutomationEngineTests(unittest.TestCase):
         engine = self.make_engine([
             with_signals(failure=failed),
             with_signals(failure=failed),
+            with_signals(failure=failed),
             empty_signals(), empty_signals(),
         ])
         engine.start()
@@ -314,8 +315,9 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(result.state, FishingState.RECOVERY)
         self.assertIn("failure UI", result.reason)
         self.assertEqual(engine.metrics.catches_confirmed, 0)
-        # Recovery requires the failure result to disappear before another cast.
+        # Recovery must remain blocked while the failure message is still visible.
         self.clock.advance(FishingTimeouts().recovery_delay)
+        self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.RECOVERY)
         self.assertEqual(engine.process_frame(self.frame).state, FishingState.CHECK_READY)
 
