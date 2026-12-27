@@ -19,7 +19,7 @@ from zero_client_core import SettingsStore, SessionStats, GameRegistry, Extensio
 from zero_client_ui_enhancements import ZeroClientEnhancements
 from zero_client_features import Keybinds
 from zero_client_capture import CaptureDataset, SAMPLE_LABELS
-from zero_client_window import discover_roblox_window, region_intersects_window
+from zero_client_window import (discover_roblox_window, region_intersects_window, window_binding_changed)
 from zero_client_dpi import enable_windows_dpi_awareness
 from zero_client_capture_health import CaptureHealthMonitor
 
@@ -656,7 +656,11 @@ class ZeroClient(ZeroClientEnhancements):
         self.activity.configure(text="STARTING", fg=YELLOW)
         self.monitor_metric.configure(text="STARTING")
         self.sidebar_state.configure(text="●  STARTING", fg=YELLOW)
-        self.status.configure(text="Monitoring selected region · emergency hotkey or STOP pauses capture")
+        scale_note = (f" · Windows scale {target.scale_percent}%"
+                      if target is not None and target.scale_percent is not None else "")
+        self.status.configure(
+            text="Monitoring selected region" + scale_note
+            + " · emergency hotkey or STOP pauses capture")
         self.worker = threading.Thread(target=self._capture_loop, daemon=True)
         self.worker.start()
         if hasattr(self, "_refresh_dashboard_state"):
@@ -674,8 +678,10 @@ class ZeroClient(ZeroClientEnhancements):
                         expected = self.window_target
                         if current is None:
                             raise RuntimeError("Roblox Player window disappeared or was minimized; capture stopped safely.")
-                        if expected is None or current.process_id != expected.process_id or current.hwnd != expected.hwnd:
-                            raise RuntimeError("Roblox Player window changed; stop and restart monitoring to rebind safely.")
+                        if window_binding_changed(expected, current):
+                            raise RuntimeError(
+                                "Roblox Player window moved, resized or changed display DPI; "
+                                "capture stopped so the screen calibration can be checked again.")
                         if not region_intersects_window(self.region, current):
                             raise RuntimeError("Roblox Player moved outside the selected capture region; capture stopped safely.")
                         last_window_check = now
