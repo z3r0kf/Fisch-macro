@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw
 from fisch_detection import (
     NormalizedRegion, TemplateDetection, TemplateStabilityGate,
     detect_cast_bar, detect_reel_controls,
-    detect_vertical_progress, detect_visual_template, detect_shake_prompt,
+    detect_vertical_progress, detect_horizontal_progress, detect_visual_template, detect_shake_prompt,
 )
 from fisch_vision import HSVRange
 
@@ -63,14 +63,20 @@ class CalibratedDetectorTests(unittest.TestCase):
         self.assertAlmostEqual(result.reading.target_top, .60)
         self.assertAlmostEqual(result.reading.target_bottom, .80)
 
-    def test_progress_is_measured_from_bottom_of_calibrated_roi(self):
-        frame = Image.new("RGB", (40, 100), "#202020")
-        ImageDraw.Draw(frame).rectangle((10, 50, 20, 99), fill="#00ff00")
-        result = detect_vertical_progress(
+    def test_progress_is_measured_left_to_right_in_calibrated_roi(self):
+        frame = Image.new("RGB", (100, 40), "#202020")
+        # A thin horizontal fill line, half the width of its calibrated ROI.
+        ImageDraw.Draw(frame).rectangle((0, 15, 49, 19), fill="#00ff00")
+        result = detect_horizontal_progress(
             frame, NormalizedRegion(0, 0, 1, 1), fill_color=GREEN, min_area=4,
         )
         self.assertIsNotNone(result.progress, result.reason)
         self.assertAlmostEqual(result.progress, .5)
+        # The legacy function name remains compatible but uses the corrected axis.
+        legacy = detect_vertical_progress(
+            frame, NormalizedRegion(0, 0, 1, 1), fill_color=GREEN, min_area=4,
+        )
+        self.assertAlmostEqual(legacy.progress, .5)
 
     def test_template_stability_gate_requires_same_high_confidence_bounds(self):
         gate = TemplateStabilityGate(required_frames=2, minimum_confidence=.95)
