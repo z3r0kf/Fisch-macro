@@ -36,10 +36,14 @@ class AutomationPreferences:
     def set_enabled(self, name: str, enabled: bool) -> None:
         if name not in AUTOMATION_NAMES:
             raise KeyError(name)
-        setattr(self, name, bool(enabled))
+        if type(enabled) is not bool:
+            raise ValueError("Automation enabled state must be an explicit boolean.")
+        setattr(self, name, enabled)
 
     def set_pause_all(self, paused: bool) -> None:
-        self.pause_all = bool(paused)
+        if type(paused) is not bool:
+            raise ValueError("Pause All state must be an explicit boolean.")
+        self.pause_all = paused
 
     def release_required(self, name: str, previous_active: bool) -> bool:
         """Signal the input owner to release immediately when a feature becomes inactive."""
@@ -98,8 +102,12 @@ class FeatureSettingsStore:
         temp = self.path.with_suffix(self.path.suffix + ".tmp")
         temp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         temp.replace(self.path)
+        self.data = payload
 
     def load(self) -> tuple[AutomationPreferences, Keybinds]:
+        # Refresh from disk so this store instance sees its own saves and any
+        # settings changes made by another supported UI workflow.
+        self.data = self._read()
         automation_data = self.data.get("automations", {})
         keybind_data = self.data.get("keybinds", {})
         automations = AutomationPreferences()
