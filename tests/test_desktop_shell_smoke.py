@@ -30,6 +30,9 @@ class DesktopShellSmokeTests(unittest.TestCase):
                 },
             )
             self.assertIsNotNone(app.nav_frame)
+            self.assertIsNotNone(app.log_view)
+            self.assertEqual(str(app.log_view.cget("state")), "disabled")
+            self.assertIsNotNone(app.log_count_label)
             self.assertIsNotNone(app.drawer)
             nav_labels = [
                 child.cget("text") for child in app.nav_frame.winfo_children()
