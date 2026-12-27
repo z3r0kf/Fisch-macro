@@ -24,6 +24,7 @@ class CalibrationTests(unittest.TestCase):
             reel=NormalizedRegion(.1, .1, .2, .2),
             progress=NormalizedRegion(.1, .1, .2, .2),
             catch=NormalizedRegion(.1, .1, .2, .2),
+            failure=NormalizedRegion(.1, .1, .2, .2),
         )
         self.assertFalse(FischCalibration("Rod", regions=regions).is_calibrated)
         self.assertTrue(FischCalibration("Rod", shake_required=False, regions=regions).is_calibrated)
