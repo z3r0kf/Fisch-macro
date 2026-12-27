@@ -272,9 +272,10 @@ class ZeroClient(ZeroClientEnhancements):
         info.pack(fill="x")
         tk.Label(info, text="CAPTURE GUIDANCE", bg=PANEL, fg=TEXT,
                  font=("Segoe UI", 9, "bold")).pack(anchor="w")
-        tk.Label(info, text="Keep Fisch visible at a consistent window size. The current build "
-                 "only previews pixels and reports basic pixel change; it does not yet recognise "
-                 "fishing prompts or send gameplay input.",
+        tk.Label(info, text="Keep Fisch visible at a consistent window size. Screen monitoring provides the live preview "
+                 "and pixel-change indicator. Auto Fishing is a separate experimental feature: it "
+                 "requires a calibrated rod profile, an explicit start confirmation and Roblox "
+                 "foreground focus before any gameplay input can be armed.",
                  bg=PANEL, fg=MUTED, justify="left", wraplength=690,
                  font=("Segoe UI", 9)).pack(anchor="w", pady=(7, 0))
 
