@@ -62,6 +62,21 @@ class RodCatalogueTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "no tested handler"):
             registry.require(spec)
 
+    def test_generic_unverified_handler_kind_can_never_enable_unknown_custom_rods(self):
+        class GenericHandler:
+            handler_kind = HandlerKind.CUSTOM_UNVERIFIED
+            def start(self): pass
+            def update(self, frame, signals): return None
+            def pause(self): pass
+            def stop(self): pass
+
+        registry = MinigameHandlerRegistry()
+        with self.assertRaisesRegex(ValueError, "dedicated"):
+            registry.register(GenericHandler())
+        for name in ("MiguRod", "Tranquility", "Oppressor"):
+            with self.subTest(rod=name):
+                self.assertFalse(registry.resolve(DEFAULT_ROD_CATALOGUE.get(name)).supported)
+
     def test_registered_handler_resolves_only_its_declared_kind(self):
         registry = MinigameHandlerRegistry()
         handler = DummyHandler()
