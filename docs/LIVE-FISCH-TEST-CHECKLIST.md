@@ -114,7 +114,7 @@ A workflow is not ready unless every pre-action checkpoint is detected. The post
 
 ## Custom-rod labelled replay coverage
 
-The replay evaluator now routes Tranquility, MiguRod, Requiem, Oppressor, Verdant Oath and Dreambreaker through their existing screen-only detectors. Use a replay filtered to the exact rod profile. Detector exceptions are counted as errors, not negatives. Mastery labels remain separate; a label is not supported merely because it exists in the capture menu. Pinion's Aria, Lullaby, Stellarwave Melody, Bellona's War Axe, Halibut Harpoon, Splitbranch Twig, Castbound, Remembrance and Tryhard still need mechanic-specific detector implementations and labelled replay evidence before activation. Oppressor remains experimental and is not enabled as a supported fishing handler.
+The replay evaluator now routes Tranquility, MiguRod, Requiem, Oppressor, Verdant Oath, Dreambreaker, Bellona's War Axe and Remembrance through their screen-only detectors. Use a replay filtered to the exact rod profile. Detector exceptions are counted as errors, not negatives. Mastery labels remain separate; a label is not supported merely because it exists in the capture menu. Pinion's Aria, Lullaby, Stellarwave Melody, Halibut Harpoon, Splitbranch Twig, Castbound and Tryhard still need mechanic-specific detector implementations and labelled replay evidence before activation. Bellona and Remembrance now have dual-marker observation prototypes, but remain unverified and are not activated. Oppressor remains experimental and is not enabled as a supported fishing handler.
 
 ## Expanded Windows regression matrix
 
