@@ -34,8 +34,13 @@ class ReplayIssue:
 class CaptureReplay:
     """Load a stable, timestamp-ordered snapshot of a local capture dataset."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, profile_name: str | None = None):
         self.root = Path(root)
+        if profile_name is not None and (
+                not isinstance(profile_name, str) or not profile_name.strip()
+                or len(profile_name) > 64):
+            raise ValueError("profile_name must be non-empty text up to 64 characters")
+        self.profile_name = profile_name.strip() if profile_name is not None else None
         self.issues: list[ReplayIssue] = []
         self._records: list[tuple[Path, dict]] = []
         self.refresh()
@@ -53,6 +58,8 @@ class CaptureReplay:
                 label = metadata.get("label")
                 if label not in SAMPLE_LABELS:
                     raise ValueError("unsupported or missing sample label")
+                if self.profile_name is not None and metadata.get("profile_name") != self.profile_name:
+                    continue
                 image_name = metadata.get("image")
                 if not isinstance(image_name, str) or not image_name:
                     raise ValueError("missing image filename")
