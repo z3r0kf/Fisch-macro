@@ -377,3 +377,5 @@
 - Moved the screen-capture worker loop into `zero_client_capture_service.py`, a Tk-independent service that owns capture device access, frame conversion, motion sampling and bounded latest-frame queue delivery.
 - The Tk UI host now delegates capture to this service; it receives worker errors on its UI thread and retains only UI updates, capture-health decisions and fishing-frame processing.
 - The worker accepts injected capture/image dependencies for deterministic unit testing. Next: add worker lifecycle tests and continue extracting settings/statistics and input services from the hidden Tk host.
+
+- CI caught an existing happy-path test that assumed immediate recasting. The test now advances its fake clock through the default one-second post-catch pause, verifying the new pacing without weakening the UI-clear safety gate.

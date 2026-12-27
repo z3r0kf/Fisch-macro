@@ -197,6 +197,8 @@ class AutomationEngineTests(unittest.TestCase):
         for _ in sequence:
             result = engine.process_frame(self.frame)
             states.append(result.state)
+            if result.state == FishingState.CHECK_READY and engine.metrics.catches_confirmed:
+                self.clock.advance(1.01)  # default successful-catch pause before the next cast
             if result.state == FishingState.REELING and not reel_startup_released:
                 # Release the startup lock once; subsequent frames model normal
                 # frame cadence so the movement-response detector can measure
