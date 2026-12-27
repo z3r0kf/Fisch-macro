@@ -31,6 +31,18 @@ class RodProfileTests(unittest.TestCase):
                          ("cast", "detect_bite", "wait_for_minigame", "minigame", "confirm_catch"))
         self.assertFalse(profile.create_state_machine().shake_required)
 
+    def test_effective_lure_speed_at_or_above_100_percent_skips_shake(self):
+        self.assertFalse(RodProfile("Fast", lure_speed_percent=100.0).requires_shake)
+        self.assertFalse(RodProfile("Faster", lure_speed_percent=125.0).requires_shake)
+        self.assertTrue(RodProfile("Nearly", lure_speed_percent=99.99).requires_shake)
+        self.assertTrue(RodProfile("Unknown").requires_shake)
+
+    def test_invalid_effective_lure_speed_is_rejected(self):
+        for value in (float("nan"), float("inf"), True, "100", -1001, 10001):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    RodProfile("Invalid", lure_speed_percent=value)
+
     def test_profiles_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
             store = RodProfileStore(Path(directory) / "rod-profiles.json")
