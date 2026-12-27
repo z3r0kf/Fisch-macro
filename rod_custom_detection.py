@@ -56,8 +56,15 @@ class CustomRodVisualCalibration:
                 or not isinstance(self.hit_line_y, (int, float))
                 or not math.isfinite(self.hit_line_y) or not 0 <= self.hit_line_y <= 1):
             raise ValueError("hit_line_y must be normalized to [0, 1]")
-        if len(self.lane_keys) != 4 or len({str(k).casefold() for k in self.lane_keys}) != 4:
-            raise ValueError("four distinct lane keys are required")
+        if (not isinstance(self.lane_keys, (tuple, list)) or len(self.lane_keys) != 4
+                or any(not isinstance(key, str) or not key.strip() for key in self.lane_keys)
+                or len({key.casefold() for key in self.lane_keys}) != 4):
+            raise ValueError("four distinct non-empty lane keys are required")
+        for name, key in (("control_left_key", self.control_left_key),
+                          ("control_right_key", self.control_right_key),
+                          ("special_key", self.special_key)):
+            if not isinstance(key, str) or not key.strip():
+                raise ValueError(f"{name} must be non-empty text")
 
 
 def _components(frame, calibration, color=None):
