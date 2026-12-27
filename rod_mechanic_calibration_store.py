@@ -19,6 +19,16 @@ class RodMechanicCalibrationStore:
             Path.home() / ".zero-client" / "rod-mechanic-calibrations"
         )
 
+    def _directory(self, rod_name: str, variant_name: str = "",
+                   mastery_unlocked: bool = False) -> Path:
+        if type(mastery_unlocked) is not bool:
+            raise ValueError("mastery_unlocked must be boolean")
+        if not isinstance(variant_name, str) or len(variant_name) > 64:
+            raise ValueError("variant_name must be text up to 64 characters")
+        variant_slug = self._slug(variant_name) if variant_name.strip() else "base"
+        mastery_folder = "mastery" if mastery_unlocked else "base"
+        return self.root / self._slug(rod_name) / variant_slug / mastery_folder
+
     @staticmethod
     def _slug(name: str) -> str:
         if not isinstance(name, str) or not re.fullmatch(
@@ -44,7 +54,8 @@ class RodMechanicCalibrationStore:
     def save(self, calibration: RodMechanicCalibration) -> Path:
         if not isinstance(calibration, RodMechanicCalibration):
             raise TypeError("calibration must be RodMechanicCalibration")
-        directory = self.root / self._slug(calibration.rod_name)
+        directory = self._directory(
+            calibration.rod_name, calibration.variant_name, calibration.mastery_unlocked)
         directory.mkdir(parents=True, exist_ok=True)
         option_files, zodiac_files = [], {}
         for index, template in enumerate(calibration.option_templates):
@@ -83,12 +94,16 @@ class RodMechanicCalibrationStore:
         temp.replace(path)
         return path
 
-    def load(self, rod_name: str) -> RodMechanicCalibration:
-        directory = self.root / self._slug(rod_name)
+    def load(
+        self, rod_name: str, variant_name: str = "", mastery_unlocked: bool = False
+    ) -> RodMechanicCalibration:
+        directory = self._directory(rod_name, variant_name, mastery_unlocked)
         payload = json.loads((directory / "calibration.json").read_text(encoding="utf-8"))
         if (not isinstance(payload, dict)
                 or payload.get("schema_version") != self.SCHEMA_VERSION
-                or payload.get("rod_name", "").casefold() != rod_name.strip().casefold()):
+                or payload.get("rod_name", "").casefold() != rod_name.strip().casefold()
+                or payload.get("variant_name", "").casefold() != variant_name.strip().casefold()
+                or payload.get("mastery_unlocked") is not mastery_unlocked):
             raise ValueError("invalid or mismatched rod mechanic calibration")
 
         def region(value):
