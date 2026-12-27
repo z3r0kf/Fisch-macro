@@ -133,6 +133,21 @@ Source: https://fischgame.wiki/updates/
 Source: https://fischgame.wiki/updates/merrylight-meadow/
 Source: https://fischgame.wiki/updates/frozen-furnace/
 
+## Standard-rod shake optimisation (verified against public mechanics guide)
+
+The Fisch Wiki states that final lure speed at 100% or above causes an immediate hook once the bobber reaches the water; shake prompts are therefore unnecessary at that effective lure speed. This is a stat-dependent workflow change, not a special rod minigame.
+
+Zero Client now supports an optional `lure_speed_percent` on each local rod profile. The value represents the effective total after rod, bait, enchantment and temporary buffs:
+- At 100% or above, the engine derives a no-shake workflow and requires calibration without a shake region/template.
+- Below 100%, or when the value is unknown, the profile's explicit `shake_required` setting remains in force.
+- Invalid, non-finite or implausible values are rejected; no rod stats are guessed or auto-filled.
+- If buffs change, the user must update the effective value and recalibrate the corresponding workflow.
+
+This matches the Wiki's stated 100% lure threshold while keeping unknown profiles conservative.
+
+Source: https://fisch.wiki/wiki/stats/
+Source: https://fisch.wiki/wiki/mechanics/
+
 ## Rod profile data model Zero Client should use
 
 A rod profile should separate:
