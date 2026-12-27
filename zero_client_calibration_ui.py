@@ -40,7 +40,7 @@ class CalibrationToolsMixin:
         row.pack(fill="x")
         self.calibration_stage_var = tk.StringVar(value="cast")
         ttk.Combobox(row, textvariable=self.calibration_stage_var, state="readonly",
-                     values=("cast", "shake", "bite", "reel", "progress", "catch", "rod_identity"),
+                     values=("cast", "shake", "bite", "reel", "progress", "catch", "failure", "rod_identity"),
                      width=14).pack(side="left")
         ttk.Button(row, text="SELECT REGION FROM LIVE FRAME",
                    command=self._open_calibration_selector).pack(side="left", padx=(8, 0))
@@ -127,7 +127,7 @@ class CalibrationToolsMixin:
                     text="Current active profile: " + self.active_rod_profile_name))
             elif step[0] == 1:
                 tk.Label(body,
-                    text="Start the screen monitor first. Select each stage, mark the smallest stable region containing that UI element, then capture a visual template from a frame where it is visible. For the progress stage, capture the empty progress track before it fills; Zero Client uses this to distinguish a true zero-progress/line-snap state from a missed colour detection. Standard rods need cast, shake (unless skipped), bite, reel, progress and catch.",
+                    text="Start the screen monitor first. Select each stage, mark the smallest stable region containing that UI element, then capture a visual template from a frame where it is visible. For the progress stage, capture the empty progress track before it fills; Zero Client uses this to distinguish a true zero-progress/line-snap state from a missed colour detection. Standard rods need cast, shake (unless skipped), bite, reel, progress, catch and failure-result templates.",
                     bg="#0b0a12", fg="#9ba8b8", wraplength=590, justify="left",
                     font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 12))
                 active_profile = next(
@@ -136,7 +136,7 @@ class CalibrationToolsMixin:
                 stages = ["cast"]
                 if active_profile is None or active_profile.requires_shake:
                     stages.append("shake")
-                stages.extend(("bite", "reel", "progress", "catch"))
+                stages.extend(("bite", "reel", "progress", "catch", "failure"))
                 self.calibration_stage_var.set("cast")
                 ttk.Combobox(body, textvariable=self.calibration_stage_var, state="readonly",
                     values=tuple(stages), width=18).pack(anchor="w", pady=(0, 10))
@@ -235,7 +235,7 @@ class CalibrationToolsMixin:
         try:
             profile = self._get_or_create_calibration()
             profile, detectors = self.calibration_store.load(profile.rod_name)
-            required = ["cast", "bite", "reel", "progress", "catch"]
+            required = ["cast", "bite", "reel", "progress", "catch", "failure"]
             if profile.shake_required:
                 required.append("shake")
             missing_regions = [
@@ -250,7 +250,7 @@ class CalibrationToolsMixin:
                 name for name in colour_names
                 if getattr(detectors, name) is None
             ]
-            required_templates = ["cast", "bite", "reel", "progress", "catch"]
+            required_templates = ["cast", "bite", "reel", "progress", "catch", "failure"]
             if profile.shake_required:
                 required_templates.append("shake")
             saved_templates = set(self.template_store.list_stages(profile.rod_name))
