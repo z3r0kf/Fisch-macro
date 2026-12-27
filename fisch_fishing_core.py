@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import math
 from typing import Optional
 
 
@@ -44,6 +45,16 @@ _ALLOWED = {
 
 class InvalidTransition(ValueError):
     """Raised when a state transition is not part of the fishing workflow."""
+
+
+def _finite_number(value) -> bool:
+    return (not isinstance(value, bool)
+            and isinstance(value, (int, float))
+            and math.isfinite(value))
+
+
+def _unit_interval(value) -> bool:
+    return _finite_number(value) and 0.0 <= value <= 1.0
 
 
 @dataclass
@@ -86,8 +97,8 @@ class BarReading:
 
     def __post_init__(self) -> None:
         values = (self.indicator, self.target_top, self.target_bottom, self.confidence)
-        if any(not 0.0 <= value <= 1.0 for value in values):
-            raise ValueError("Bar readings and confidence must be normalized to [0, 1]")
+        if any(not _unit_interval(value) for value in values):
+            raise ValueError("Bar readings and confidence must be finite numbers in [0, 1]")
         if self.target_top > self.target_bottom:
             raise ValueError("target_top must be above target_bottom")
 
@@ -112,8 +123,8 @@ class RectangleReading:
     def __post_init__(self) -> None:
         values = (self.rectangle_top, self.rectangle_bottom, self.target_top,
                   self.target_bottom, self.confidence)
-        if any(not 0.0 <= value <= 1.0 for value in values):
-            raise ValueError("Rectangle readings and confidence must be normalized to [0, 1]")
+        if any(not _unit_interval(value) for value in values):
+            raise ValueError("Rectangle readings and confidence must be finite numbers in [0, 1]")
         if self.rectangle_top > self.rectangle_bottom or self.target_top > self.target_bottom:
             raise ValueError("Top coordinates must not exceed bottom coordinates")
 
@@ -149,12 +160,12 @@ class RectangleController:
     """
     def __init__(self, hold_direction: int = 1, deadband: float = 0.015,
                  minimum_confidence: float = 0.85, minimum_overlap: float = 0.92):
-        if hold_direction not in (-1, 1):
-            raise ValueError("hold_direction must be -1 or 1")
-        if not 0 <= deadband <= 0.25:
-            raise ValueError("deadband must be between 0 and 0.25")
-        if not 0 <= minimum_confidence <= 1 or not 0 <= minimum_overlap <= 1:
-            raise ValueError("confidence and overlap thresholds must be in [0, 1]")
+        if type(hold_direction) is not int or hold_direction not in (-1, 1):
+            raise ValueError("hold_direction must be integer -1 or 1")
+        if not _finite_number(deadband) or not 0 <= deadband <= 0.25:
+            raise ValueError("deadband must be finite and between 0 and 0.25")
+        if not _unit_interval(minimum_confidence) or not _unit_interval(minimum_overlap):
+            raise ValueError("confidence and overlap thresholds must be finite numbers in [0, 1]")
         self.hold_direction = hold_direction
         self.deadband = deadband
         self.minimum_confidence = minimum_confidence
@@ -187,6 +198,8 @@ class RectangleController:
 
 def choose_cast_release(reading: BarReading, minimum_confidence: float = 0.90) -> bool:
     """Return True only when a confidently detected power indicator is in target."""
+    if not _unit_interval(minimum_confidence):
+        raise ValueError("minimum_confidence must be finite and in [0, 1]")
     if reading.confidence < minimum_confidence:
         return False
     return reading.indicator_in_target
@@ -196,6 +209,8 @@ def catch_progress_complete(progress: float, confidence: float,
                             minimum_confidence: float = 0.95,
                             completion_threshold: float = 0.995) -> bool:
     """Progress alone is not proof of a catch; this only flags a full bar."""
-    if not 0 <= progress <= 1 or not 0 <= confidence <= 1:
-        raise ValueError("progress and confidence must be normalized to [0, 1]")
+    if (not _unit_interval(progress) or not _unit_interval(confidence)
+            or not _unit_interval(minimum_confidence)
+            or not _unit_interval(completion_threshold)):
+        raise ValueError("progress, confidence and thresholds must be finite numbers in [0, 1]")
     return confidence >= minimum_confidence and progress >= completion_threshold
