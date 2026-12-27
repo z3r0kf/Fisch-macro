@@ -361,3 +361,11 @@
 - No actual Fisch gameplay screenshots were found in the uploaded files. Detector calibration against game captures and live-game accuracy therefore remain **test in Roblox**.
 - The Tk host remains in place intentionally: screen capture, calibration and input services have not yet been fully migrated to independent non-Tk services and verified.
 - User-provided Discord invite is configured: `https://discord.gg/wfUGV2Gy5J`.
+
+
+## Colour tolerance, reel response timing and successful-catch delay — 2026-12-27
+- Added bounded HSV hue tolerance (0–90 degrees) to each calibrated colour range; the preference is applied to the five calibrated detector ranges when preparing the engine. Default remains 0 degrees.
+- Added a configurable reel no-response timeout (100–1500 ms). If the bar does not respond within the configured interval, the existing fail-safe releases input and stops rather than fighting the game.
+- Added a separate post-catch delay (0–10,000 ms), applied only after an explicit caught-result confirmation and UI-clear gate. This is separate from failure recovery delay.
+- Added Settings sliders, persistence, bridge validation and engine wiring.
+- These are implementation defaults, not measured optimal Fisch timings; validate against replay captures and Roblox before tuning.

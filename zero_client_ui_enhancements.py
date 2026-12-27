@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 import re
 import threading
 import tkinter as tk
@@ -1393,6 +1394,12 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             raise RuntimeError("The selected rod profile no longer exists.")
         calibration = self._get_or_create_calibration()
         calibration, detectors = self.calibration_store.load(profile.name)
+        tolerance = max(0, min(90, int(self.settings.colour_tolerance)))
+        detectors = replace(detectors, **{
+            name: (replace(getattr(detectors, name), hue_tolerance=tolerance)
+                   if getattr(detectors, name) is not None else None)
+            for name in ("cast_target", "cast_indicator", "reel_rectangle", "reel_target", "progress_fill")
+        })
         # Run the same explicit quality gate used by the calibration workflow
         # before creating an input controller. This turns vague "won't fish"
         # failures into a list of missing regions, colours and templates.
@@ -1422,9 +1429,11 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 timeouts=FishingTimeouts(
                     cast_charge=max(0.25, min(10.0, self.settings.cast_hold_ms / 1000.0)),
                     recovery_delay=max(0.1, min(5.0, self.settings.delay_between_casts_ms / 1000.0)),
+                    post_catch_delay=max(0.0, min(10.0, self.settings.post_catch_delay_ms / 1000.0)),
                 ),
                 shake_stable_frames=max(1, min(30, round(self.settings.shake_delay_ms / 50))),
                 reel_minimum_confidence=0.5 + (self.settings.reel_sensitivity / 200.0),
+                reel_response_timeout=max(0.1, min(1.5, self.settings.reel_response_timeout_ms / 1000.0)),
             )
             confirmed = messagebox.askyesno(
                 "Start Auto Fishing?",
