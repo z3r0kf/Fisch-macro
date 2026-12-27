@@ -8,7 +8,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Windows build pipeline and installer smoke-test path exist.
 - [x] Python unit-test workflow exists.
 - [x] Rod regression workflow exists.
-- [x] Confirm fresh CI on the latest branch head: full unit suite, rod regression suite, Windows executable build, installer smoke install and uninstall all passed on commit `49ecc1b6c01fd7e1f30080bf25ee6f2103e2630e`.
+- [x] Confirm fresh CI on the latest branch head: 259 unit tests, rod regression suites, Windows executable build, installer smoke install and uninstall all passed on commit `e789b0168104aa6883ba8583f59f843b8e950309`.
 - [ ] Repeat the clean Windows 10/11 install and lifecycle checks on a user-controlled machine; CI runner success is not a substitute for real desktop testing.
 - [ ] Run the complete test suite on a clean Windows 10/11 environment.
 - [ ] Verify clean install, upgrade, repair, uninstall and reinstall.
@@ -54,12 +54,14 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [~] OS-level input controller, Roblox foreground guard, focus-loss stop and heartbeat watchdog.
 - [x] Timestamp queued frames and stop/disarm if the worker receives a stale or time-inconsistent frame; stale screenshots are never used to drive another game input.
 - [~] Emergency stop and held-input cleanup covered by unit tests.
+- [x] Track click actions as owned left-button input until the backend confirms completion; partial click failures remain tracked for watchdog release retries.
+- [x] Block re-arming while any previously owned input remains unreleased; require explicit fresh arming only after release is confirmed.
 - [ ] Verify F6 start/stop, F7 emergency stop, Pause All and configurable feature hotkeys on real Windows.
 - [ ] Detect and prevent hotkey conflicts with each other and common system/application shortcuts.
 - [ ] Confirm hotkeys do not leak into Fisch or other foreground applications.
 - [ ] Prove release of every held input on stop, pause, focus loss, exception, window close, shutdown and watchdog trip.
-- [ ] If input release fails, remain disarmed and show a persistent actionable warning.
-- [ ] Add manual takeover detection and ensure automation yields immediately.
+- [x] If input release fails, remain disarmed and show a persistent actionable warning; the shutdown UI distinguishes unconfirmed held inputs from a worker-only shutdown warning.
+- [ ] Add manual takeover detection and ensure automation yields immediately (F7 emergency stop / Pause All are available, but passive physical-input takeover detection remains outstanding).
 - [ ] Stress-test rapid start/stop, repeated stop, pause/resume and close during every state.
 - [ ] Verify no duplicate worker threads, timers, hooks or background processes remain after close.
 - [ ] Confirm emergency stop always outranks all other actions and cannot be disabled by a profile.
@@ -149,5 +151,8 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Added regression assertions for state-machine construction at known 100% and unknown lure speed.
 - [x] Verify capture dataset, calibration threshold propagation, effective shake requirement and stale-frame fail-safe in fresh GitHub Actions.
 - [x] Correct the Miku's Melody regression sequence to exercise both distinct bite-confirmation stages and the three-frame minigame stability gate.
-- [x] Latest CI evidence: 252 unit tests passed; rod regression workflow passed; Windows executable and installer built; silent install and uninstall smoke tests passed; artifact `ZeroClient-Windows` uploaded.
+- [x] Harden click ownership: partial click failures remain tracked for watchdog retries, and re-arming is blocked until all owned inputs are confirmed released.
+- [x] Make shutdown status truthful: an unconfirmed held input produces a persistent warning, and emergency stop no longer overwrites it with a generic success message.
+- [x] Latest CI evidence on `e789b0168104aa6883ba8583f59f843b8e950309`: 259 unit tests passed; rod regression suites passed (30 + 23 tests); Windows executable and installer built; silent install and uninstall smoke tests passed; artifact `ZeroClient-Windows` uploaded.
+- [ ] Complete manual live Fisch validation; CI does not prove game-screen detector accuracy.
 - [ ] Complete manual live Fisch validation; CI does not prove game-screen detector accuracy.

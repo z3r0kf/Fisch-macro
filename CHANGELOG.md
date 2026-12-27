@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-27 — Input ownership and truthful shutdown safety
+
+### Added
+- Track the left mouse button as controller-owned throughout click operations. If a click backend raises after a possible physical press, the input remains tracked and the independent watchdog retries release.
+- Reject click actions while the left button is already held, preventing overlapping click/hold ownership.
+- Prevent re-arming while any previously owned input remains unreleased; an explicit fresh arm is allowed only after the controller confirms release.
+- Make shutdown reporting reflect actual input state. A remaining held input now produces a red, persistent "INPUT RELEASE UNCONFIRMED" warning instead of claiming all inputs were released.
+- Distinguish a worker-shutdown warning from an input-release failure when the inputs themselves have been confirmed released.
+- Preserve the input-release warning through F7 emergency stop so the generic "manual control is yours" message cannot hide it.
+- Harden the Windows UI smoke test so it uses a fake keyboard backend rather than leaving a global keyboard hook thread behind, and finalize destroyed Tk objects on the owning test thread.
+
+### Verification
+- Full unit suite: 259 tests passed.
+- Rod regression suites: 30 tests and 23 tests passed.
+- Windows executable and Inno Setup installer built successfully.
+- Silent install and uninstall smoke tests passed.
+- GitHub Actions uploaded `ZeroClient-Windows.zip` (about 78 MB), artifact ID `17951125672`.
+- Artifact: https://github.com/z3r0kf/Fisch-macro/actions/runs/52047001182/artifacts/17951125672
+- Live Fisch gameplay and manual hotkey/takeover trials remain outstanding.
+
 ## 2026-12-27 — Capture, calibration and stale-frame safety
 
 ### Added
