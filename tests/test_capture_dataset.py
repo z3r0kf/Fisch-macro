@@ -25,6 +25,23 @@ class CaptureDatasetTests(unittest.TestCase):
             with Image.open(image_path) as saved:
                 self.assertEqual(saved.size, (64, 48))
 
+    def test_accepts_labels_for_every_standard_fishing_stage(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = CaptureDataset(Path(folder))
+            image = Image.new("RGB", (8, 8))
+            region = {"left": 0, "top": 0, "width": 8, "height": 8}
+            expected = {
+                "cast_charge", "cast_ui", "shake_prompt", "bite_indicator",
+                "reel_minigame", "progress_empty", "progress_filled",
+                "catch_result", "failure_result", "unknown_state",
+            }
+            self.assertEqual(set(SAMPLE_LABELS), expected)
+            for label in sorted(expected):
+                image_path, metadata_path = store.save_sample(image, label, region)
+                self.assertTrue(image_path.is_file())
+                metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+                self.assertEqual(metadata["label"], label)
+
     def test_rejects_unknown_label_and_invalid_region(self):
         with tempfile.TemporaryDirectory() as folder:
             store = CaptureDataset(Path(folder))
