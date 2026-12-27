@@ -10,4 +10,4 @@ This module adds deterministic, unit-tested planning logic only. It does not cla
 - Weather: require consecutive confident screen-derived readings.
 - Reconnect: opt-in, bounded exponential backoff and a maximum attempt count.
 
-The UI/game adapter still needs to supply verified visible readings and call the spending/item transaction guard before each paid or consuming action. Until that integration and live Fisch validation exist, these are planning primitives, not completed game automations.
+The UI/game adapter still needs to supply verified visible readings and call `authorize_planned_transaction` immediately before each paid or consuming action. This shared gate now requires both a READY planner decision and the feature's explicit enablement, known currency/item costs, configured per-action and session limits, and confirmation policy. The gate is unit-tested, but no optional feature is promoted to a working game automation until its adapter actually calls the gate, visibly verifies the result, accounts for confirmed usage, and passes live Fisch validation. These remain planning primitives, not completed game automations.
