@@ -447,9 +447,15 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 self.fishing_page_profile_selector.pack(side="right")
                 self.fishing_page_profile_selector.bind(
                     "<<ComboboxSelected>>", self._select_fishing_page_profile)
-                ttk.Button(live_card, text="OPEN ROD CALIBRATION",
+                diagnostics_actions = tk.Frame(live_card, bg="#211a2d")
+                diagnostics_actions.pack(fill="x", pady=(9, 0))
+                ttk.Button(diagnostics_actions, text="OPEN ROD CALIBRATION",
                            command=lambda: self.pages.select(self.rod_profiles_page)).pack(
-                               anchor="w", pady=(9, 0))
+                               side="left")
+                ttk.Button(diagnostics_actions, text="TEST CURRENT DETECTORS",
+                           style="Quiet.TButton",
+                           command=self._test_current_frame).pack(
+                               side="left", padx=(8, 0))
             for key, label, detail, available in entries:
                 card = tk.Frame(page, bg="#171321", padx=17, pady=15)
                 card.pack(fill="x", pady=(0, 10))
