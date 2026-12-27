@@ -42,3 +42,48 @@ button:focus-visible{outline:2px solid #c18bff;outline-offset:2px}
 .rod-select select{width:100%;height:38px;border:1px solid #49306f;border-radius:8px;background:#1b1034;color:#f5efff;padding:0 12px;font:700 11px Figtree;outline:none;cursor:pointer}
 .rod-select select:focus{border-color:#a855f7;box-shadow:0 0 0 2px #8b5cf633}
 .rod-select select:disabled{opacity:.6;cursor:not-allowed}
+
+/* Exact 1672x941 dashboard composition. All coordinates below are design-canvas pixels. */
+#scale-root{display:block;position:absolute;width:1672px;height:941px;overflow:hidden}
+.sidebar{position:absolute;left:0;top:0;width:285px;height:887px;flex:none;padding:0;overflow:visible}
+.brand{position:absolute;left:30px;top:8px;width:225px;height:250px;padding:0;margin:0;display:block}
+.brand-logo{position:absolute;left:0;top:0;width:225px;height:250px;object-fit:fill}
+.nav{position:absolute;left:18px;right:18px;top:282px;gap:8px}
+.nav-item{height:48px}
+.nav-icon{width:24px;height:24px;flex:0 0 24px;fill:currentColor;color:#a86aff}
+.nav-icon use{fill:currentColor}
+.sidebar-bottom{position:absolute;left:18px;right:18px;bottom:37px;height:61px;margin:0}
+.version-card{inset:0;height:61px}
+.mountains{position:absolute;left:3px;top:832px;width:280px;height:52px;object-fit:fill;opacity:1;pointer-events:none}
+.main{position:absolute;left:285px;top:0;width:1387px;height:887px;display:block;overflow:hidden}
+.titlebar{position:absolute;left:0;top:0;width:1387px;height:42px}
+.window-caption{display:none}
+.content{position:absolute;left:0;top:42px;width:1387px;height:845px;padding:0;display:block;overflow:hidden}
+.welcome{position:absolute;left:32px;top:22px;width:1323px;height:70px;min-height:0}
+.welcome-rule{position:absolute;left:32px;top:117px;width:1323px}
+#dashboard-page{position:absolute;inset:0}
+.stats-grid{position:absolute;left:32px;top:148px;width:1323px;height:111px;display:grid;grid-template-columns:305px 305px 305px 325px;gap:11px}
+.stat-card{height:111px;width:auto}
+.dashboard-row{position:absolute;left:32px;top:286px;width:1327px;height:325px;min-height:325px;grid-template-columns:917px 388px;gap:22px}
+.fishing-panel,.detector-panel{height:325px}
+.fishing-body{display:block;height:247px}
+.fishing-art{position:absolute;left:3px;top:92px;width:255px;height:229px;background:none;mask-image:none;overflow:visible}
+.fishing-art img{display:block;width:255px;height:229px;object-fit:fill;position:absolute;left:0;top:0}
+.fishing-art span{display:none}
+.fishing-controls{position:absolute;left:259px;top:132px;width:255px;gap:21px}
+.start-button{width:255px;height:71px;flex:none}
+.stop-button{width:255px;height:61px;flex:none}
+.rod-select{position:absolute;right:0;top:18px;width:190px;height:220px}
+.bottom-grid{position:absolute;left:32px;top:631px;width:1328px;height:188px;min-height:188px;grid-template-columns:427px 440px 418px;gap:21px}
+.quick-panel,.activity-panel{height:181px}
+.promo-panel{height:188px}
+.promo-mascot{position:absolute;left:3px;top:9px;width:192px;height:177px;object-fit:fill}
+.promo-copy{position:relative;margin-left:190px;padding-left:8px}
+.promo-crown{font-size:0;width:22px;height:22px}
+.promo-crown:before{content:"";display:block;width:22px;height:22px;background:url("../assets/tabler-filled.svg#crown") center/contain no-repeat}
+.footer{position:absolute;left:0;top:887px;width:1672px;height:54px;flex:none}
+.heading-icon svg,.stat-symbol svg,.promo-copy button svg{width:22px;height:22px;fill:currentColor;display:block}
+.heading-icon svg{width:21px;height:21px}
+.stat-symbol svg{width:27px;height:27px}
+.promo-copy button{display:flex;align-items:center;gap:7px}
+.promo-copy button svg{width:15px;height:15px}

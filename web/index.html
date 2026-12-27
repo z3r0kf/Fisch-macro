@@ -13,31 +13,28 @@
   <div id="scale-root">
     <aside class="sidebar">
       <div class="brand">
-        <img class="mascot" src="../assets/zero-client-monkey.svg" alt="Zero Client monkey mascot">
-        <div class="wordmark"><span>ZERO</span><b>CLIENT</b></div>
-        <div class="brand-sub">F I S C H &nbsp; W O R K S P A C E</div>
+        <img class="brand-logo" id="brand-logo" src="../assets/logo.png" width="225" height="250" alt="Zero Client logo">
       </div>
-      <div class="nav-label">MENU</div>
       <nav class="nav">
-        <button class="nav-item active" data-page="dashboard"><span class="nav-icon">⌂</span>Dashboard</button>
-        <button class="nav-item" data-page="fishing"><span class="nav-icon">♧</span>Auto Fishing</button>
-        <button class="nav-item" data-page="automations"><span class="nav-icon">⚙</span>Automations <i id="automation-count">0</i></button>
-        <button class="nav-item" data-page="settings"><span class="nav-icon">☷</span>Settings</button>
-        <button class="nav-item" data-page="statistics"><span class="nav-icon">▥</span>Statistics</button>
-        <button class="nav-item" data-page="logs"><span class="nav-icon">▤</span>Logs</button>
-        <button class="nav-item" data-page="rods"><span class="nav-icon">⌁</span>Rod Profiles</button>
-        <button class="nav-item" data-page="support"><span class="nav-icon">?</span>Support</button>
+        <button class="nav-item active" data-page="dashboard"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#home-2"></use></svg>Dashboard</button>
+        <button class="nav-item" data-page="fishing"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#fish"></use></svg>Auto Fishing</button>
+        <button class="nav-item" data-page="automations"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#settings"></use></svg>Automations <i id="automation-count">0</i></button>
+        <button class="nav-item" data-page="settings"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#adjustments"></use></svg>Settings</button>
+        <button class="nav-item" data-page="statistics"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#chart-bar"></use></svg>Statistics</button>
+        <button class="nav-item" data-page="logs"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#file-text"></use></svg>Logs</button>
+        <button class="nav-item" data-page="rods"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#fish-hook"></use></svg>Rod Profiles</button>
+        <button class="nav-item" data-page="support"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#help-circle"></use></svg>Support</button>
       </nav>
       <div class="sidebar-bottom">
         <button class="version-card" id="updates-button">
-          <span class="crown">♛</span><span><strong>Zero Client</strong><small id="version-status">Check for updates</small></span><span class="chevron">›</span>
+          <svg class="crown" aria-hidden="true"><use href="../assets/tabler-filled.svg#crown"></use></svg><span><strong>Zero Client</strong><small id="version-status">Check for updates</small></span><span class="chevron">›</span>
         </button>
-        <div class="mountains" aria-hidden="true"></div>
+        <img class="mountains" id="mountains-art" src="../assets/mountains.png" width="280" height="52" alt="">
       </div>
     </aside>
     <main class="main">
       <header class="titlebar" id="titlebar">
-        <div class="window-caption">ZERO CLIENT <span>•</span> FISCH WORKSPACE</div>
+        <div class="window-caption" aria-hidden="true"></div>
         <div class="window-actions">
           <button aria-label="Minimise" id="minimise">−</button>
           <button aria-label="Maximise" id="maximise">□</button>
@@ -57,19 +54,19 @@
         </section>
         <div class="welcome-rule"></div>
         <div id="dashboard-page"><section class="stats-grid">
-          <button class="stat-card" data-page="statistics"><span class="stat-symbol">♧</span><span class="stat-value" id="fish-count">—</span><span class="stat-label">Catches Today</span><span class="stat-trend">↗</span></button>
-          <div class="stat-card"><span class="stat-symbol">◷</span><span class="stat-value" id="session-time">00:00:00</span><span class="stat-label">Session Time</span></div>
-          <button class="stat-card" data-page="statistics"><span class="stat-symbol">▥</span><span class="stat-value" id="success-rate">—</span><span class="stat-label">Success Rate</span></button>
-          <button class="stat-card" data-page="statistics"><span class="stat-symbol">✦</span><span class="stat-value" id="rank-level">Level 1</span><span class="stat-label">Zero Rank</span><span class="stat-trend">›</span></button>
+          <button class="stat-card" data-page="statistics"><span class="stat-symbol"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#fish-hook"></use></svg></span><span class="stat-value" id="fish-count">—</span><span class="stat-label">Catches Today</span><span class="stat-trend">↗</span></button>
+          <div class="stat-card"><span class="stat-symbol"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#clock"></use></svg></span><span class="stat-value" id="session-time">00:00:00</span><span class="stat-label">Session Time</span></div>
+          <button class="stat-card" data-page="statistics"><span class="stat-symbol"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#chart-bar"></use></svg></span><span class="stat-value" id="success-rate">—</span><span class="stat-label">Success Rate</span></button>
+          <button class="stat-card" data-page="statistics"><span class="stat-symbol"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#award"></use></svg></span><span class="stat-value" id="rank-level">Level 1</span><span class="stat-label">Zero Rank</span><span class="stat-trend">›</span></button>
         </section>
         <section class="dashboard-row">
           <article class="panel fishing-panel">
             <div class="panel-heading">
-              <div class="heading-icon">♧</div><div><h2>Auto Fishing</h2><p>Sit back, relax and let Zero Client do the work!</p></div>
+              <div class="heading-icon"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#fish-hook"></use></svg></div><div><h2>Auto Fishing</h2><p>Sit back, relax and let Zero Client do the work!</p></div>
               <span class="state-pill" id="fishing-state"><i></i> Idle</span>
             </div>
             <div class="fishing-body">
-              <div class="fishing-art"><span>FISHING SCENE ARTWORK<br>ASSET NOT YET INCLUDED</span></div>
+              <div class="fishing-art"><img id="fishing-scene-art" src="../assets/fishing-scene.png" width="255" height="229" alt=""></div>
               <div class="fishing-controls">
                 <button class="start-button" id="start-fishing"><span>▶</span> Start Fishing</button>
                 <button class="stop-button" id="stop-fishing" disabled><span>■</span> Stop Fishing</button>
@@ -89,7 +86,7 @@
           </article>
           <article class="panel detector-panel">
             <div class="panel-heading detector-heading">
-              <div class="heading-icon">◎</div><div><h2>Detector Status</h2><p>Live system diagnostics</p></div>
+              <div class="heading-icon"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#target"></use></svg></div><div><h2>Detector Status</h2><p>Live system diagnostics</p></div>
               <span class="check-pill" id="detector-summary">Check Setup</span>
             </div>
             <div class="detector-layout">
@@ -121,8 +118,8 @@
             <div id="activity-list"></div>
           </article>
           <article class="promo-panel">
-            <div class="promo-crown">♛</div><img src="../assets/zero-client-monkey.svg" alt="" class="promo-mascot">
-            <div class="promo-copy"><h2>Zero Client</h2><p>The ultimate Fisch macro experience.</p><button id="discord-button">◉ &nbsp; Join our Discord</button></div>
+            <div class="promo-crown">♛</div><img src="../assets/mascot.png" width="192" height="177" alt="" class="promo-mascot" id="promo-mascot">
+            <div class="promo-copy"><h2>Zero Client</h2><p>The ultimate Fisch macro experience.</p><button id="discord-button"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#brand-discord"></use></svg> Join our Discord</button></div>
           </article>
         </section></div>
       <section id="page-view" class="page-view" hidden></section>
