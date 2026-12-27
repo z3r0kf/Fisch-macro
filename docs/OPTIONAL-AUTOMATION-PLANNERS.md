@@ -23,3 +23,15 @@ The combined authorization call also requires the caller to pass the current `Au
 Automated tests cover disabled/paused state, unknown costs, missing confirmation, failed foreground checks, unverified results, interrupted actions, and session-budget exhaustion.
 
 This is an execution primitive, not a finished Aquarium/Totem/Potion/Appraiser game adapter. Each feature still needs its own screen recognizer, state revalidation, action mapping, visible success/failure templates, and live Fisch tests. Keep those UI toggles unavailable until the entire feature-specific path is implemented.
+
+
+## Feature-specific adapters
+
+`fisch_optional_automations.FischOptionalAutomationAdapters` now provides protected execution paths for:
+- Aquarium feeding: hourly due-time check and one already-owned food item; no automatic food purchases.
+- Totem use: one explicitly selected allowlisted totem, with visible weather/day-night/inventory conditions and a one-item transaction budget.
+- Potion use: one allowlisted potion already in inventory, with active-duration detection; purchases are rejected.
+- Fish Appraiser: stable selected-fish identity, known fee, explicit goal status, attempt cap and currency cap.
+- Treasure Appraiser: known target/result/fee, attempt cap and currency cap; stop immediately when the target is reached.
+
+These wrappers use the shared visible transaction executor and are covered by deterministic tests. They are not yet live UI/game adapters: their observation, input and result-verification callbacks must be supplied by dedicated calibrated screen recognition. Until those callbacks exist and pass live tests, the associated UI actions must remain locked.
