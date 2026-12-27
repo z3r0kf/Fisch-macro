@@ -1,0 +1,140 @@
+# Zero Client — master completion checklist
+
+This is the working source of truth for finishing the client. Items are checked only when code, automated tests, and (where relevant) real Windows/Fisch evidence exist. A green unit-test run is not proof of live-game accuracy. Work through sections in order; after each section, run its tests, review edge cases, and revisit it during the final audit.
+
+Status key: [x] implemented and covered by current automated tests; [~] partially implemented / experimental; [ ] outstanding.
+
+## A. Project foundation and release hygiene
+- [x] Windows build pipeline and installer smoke-test path exist.
+- [x] Python unit-test workflow exists.
+- [x] Rod regression workflow exists.
+- [ ] Confirm a fresh CI run against the latest branch head after every change batch.
+- [ ] Run the complete test suite on a clean Windows 10/11 environment.
+- [ ] Verify clean install, upgrade, repair, uninstall and reinstall.
+- [ ] Verify app launch from paths with spaces, Unicode characters and non-default drive letters.
+- [ ] Pin or deliberately bound every runtime/build dependency; audit licences and supply-chain risk.
+- [ ] Audit logs, settings, crash reports and exported diagnostics for secrets and unintended screen-content capture.
+- [ ] Add a repeatable release versioning and signed-artifact process; document SmartScreen/antivirus expectations honestly.
+- [ ] Verify update checks, rate limits, invalid metadata, integrity verification and explicit user approval before updating.
+
+## B. Application experience and navigation
+- [~] Original purple/black visual identity and smiling sunglasses monkey mascot.
+- [~] Dashboard, Automations, Capture, Settings, Statistics, Logs and Rod Profiles navigation.
+- [~] Right-side settings drawer and global automation controls.
+- [ ] Complete the requested Dashboard, Auto Fishing, Auto Aquarium, Auto Totems, Auto Potions, Fish Appraisal, Treasure Appraisal, Weather, Disconnect/Reconnect, Capture/Calibration, Rod Profiles, Statistics, Logs and Settings information architecture.
+- [ ] Add consistent page headers, empty states, loading states, disabled reasons, error states and success feedback.
+- [ ] Make layout responsive at minimum supported window size and common display scaling.
+- [ ] Verify keyboard navigation, focus indicators, screen-reader labels and sensible tab order.
+- [ ] Verify all feature toggles show saved preference separately from active/running/paused state.
+- [ ] Ensure every automation is OFF on fresh install and never auto-starts after restart.
+- [ ] Add searchable, filterable logs with safe export and clear retention controls.
+- [ ] Add settings/profile import and export with schema versioning and validation.
+- [ ] Add in-app capability matrix that never labels research-only/experimental features as supported.
+
+## C. Capture, calibration and visual recognition
+- [~] Monitor capture, selected region preview and labelled local sample capture.
+- [~] Per-rod normalized regions, HSV calibration and image templates.
+- [~] Calibration/template caching and capture-dimension mismatch rejection.
+- [ ] Validate monitor enumeration and negative coordinates on multi-monitor Windows setups.
+- [ ] Validate mixed-DPI displays, Windows scaling, windowed/fullscreen and Roblox resizing.
+- [ ] Implement robust Roblox Player window detection and capture target binding.
+- [ ] Detect stale/frozen frames, occlusion, minimization, loading screens and capture permission failures.
+- [ ] Provide calibration wizard with guided screenshots for cast, shake, bite, minigame, progress, catch and rod identity.
+- [ ] Provide clear sample quality feedback and reject low-detail, clipped, stale or inconsistent samples.
+- [ ] Build a labelled capture corpus across supported resolutions/scales and current Fisch UI versions.
+- [ ] Measure precision, recall, false-positive rate and false-negative rate per detector and publish thresholds.
+- [ ] Add replay-driven regression tests for every detector and UI variation.
+- [ ] Ensure no gameplay input is sent on low confidence, stale capture, unknown UI or changed capture geometry.
+
+## D. Safe input, hotkeys and lifecycle
+- [~] OS-level input controller, Roblox foreground guard, focus-loss stop and heartbeat watchdog.
+- [~] Emergency stop and held-input cleanup covered by unit tests.
+- [ ] Verify F6 start/stop, F7 emergency stop, Pause All and configurable feature hotkeys on real Windows.
+- [ ] Detect and prevent hotkey conflicts with each other and common system/application shortcuts.
+- [ ] Confirm hotkeys do not leak into Fisch or other foreground applications.
+- [ ] Prove release of every held input on stop, pause, focus loss, exception, window close, shutdown and watchdog trip.
+- [ ] If input release fails, remain disarmed and show a persistent actionable warning.
+- [ ] Add manual takeover detection and ensure automation yields immediately.
+- [ ] Stress-test rapid start/stop, repeated stop, pause/resume and close during every state.
+- [ ] Verify no duplicate worker threads, timers, hooks or background processes remain after close.
+- [ ] Confirm emergency stop always outranks all other actions and cannot be disabled by a profile.
+
+## E. Standard-rod Auto Fishing — release blocker
+- [~] Guarded fishing state machine, profile-aware optional shake stage and standard reel controller.
+- [~] Cast timing, shake, bite, minigame, reel, progress and catch-result concepts represented in engine/tests.
+- [x] Effective lure-speed profile metadata is validated and persisted.
+- [x] At 100% or higher effective lure speed, derived workflow skips shake; unknown values preserve the conservative explicit setting.
+- [x] Rod profile editor exposes effective lure speed, with blank meaning unknown.
+- [x] State-machine factory uses the derived shake requirement.
+- [ ] Verify cast hold/release timing against live Fisch cast meter over repeated trials.
+- [ ] Verify shake prompt detection, prompt relocation, duplicate-click suppression and prompt disappearance confirmation.
+- [ ] Verify bite detection independently of shake prompt disappearance.
+- [ ] Verify minigame entry detection and avoid premature reel actions.
+- [ ] Verify rectangle movement direction, speed and response curve from live observations; calibrate rather than hardcode.
+- [ ] Verify progress meter fill direction and robustly detect full/empty states.
+- [ ] Verify catch confirmation independently of minigame disappearance.
+- [ ] Never recast until catch is positively confirmed and post-catch UI is clear.
+- [ ] Test recovery from missed cast, missed bite, interrupted minigame, line snap, lag, server teleport and transient overlays.
+- [ ] Test long unattended sessions for drift, repeated false triggers and resource leaks.
+- [ ] Complete a documented live trial matrix with catch success, missed-catch and false-action rates.
+- [ ] Keep Auto Fishing disabled by default and clearly experimental until live gates pass.
+
+## F. Rod profiles, stats and custom minigames
+- [~] Profile CRUD, local persistence, manual selection and screen-template rod identification.
+- [~] Research catalogue and passive trackers for selected rods.
+- [ ] Audit every catalogue entry against current Fisch Wiki and current ExoPanda public documentation; record source/date/game version.
+- [ ] Add profile fields for relevant rod stats, bait, enchantments and temporary buffs without inventing unknown values.
+- [ ] Make effective lure-speed calculation transparent and distinguish user-entered effective value from calculated base stats.
+- [ ] Recalibrate when rod, bait, enchantment, buff, UI scale or game update changes.
+- [ ] Implement and replay-test each supported custom minigame as its own handler.
+- [ ] Keep every unimplemented custom rod explicitly unsupported; never silently route it to standard reel logic.
+- [ ] Implement capture/label/export workflow so users can contribute samples without uploading private account data.
+- [ ] Add tests for rod identification ambiguity, stale samples, near-identical rods and changed hotbar slots.
+- [ ] Validate passive timing and progress modifiers against current game behaviour; do not let unverified passive guesses alter inputs.
+
+## G. Optional automations — implement only after safe UI recognition
+- [~] Aquarium hourly reminder only; no game input and no automatic reward claiming.
+- [ ] Auto Aquarium visible-state workflow, per-food allow-list, spend cap, hourly cooldown, stock verification and safe stop.
+- [ ] Preserve manual reward claiming unless a separately validated and explicitly enabled workflow is approved.
+- [ ] Auto Totems day/night state recognition, allow-listed totems, per-session/day budget, cooldown and confirmation.
+- [ ] Auto Potions with allow-listed items, duration/stack checks, spend limits and no unintended duplicate consumption.
+- [ ] Fish Appraisal only if visible dialogue, selected fish identity, fee and result can be read reliably without memory access.
+- [ ] Require explicit appraisal goals, selected slot, maximum spend, maximum attempts and stop on identity/slot change.
+- [ ] Treasure Appraisal with independent detection, target rules, cost caps and stop conditions.
+- [ ] Weather recognition with confidence and source/time display; no action on uncertain weather.
+- [ ] Disconnect detection and alert; reconnect disabled by default and only to a user-configured destination.
+- [ ] Ensure features with irreversible spending/consumption have explicit opt-in and hard caps.
+- [ ] Ensure optional automation dependencies never silently enable another feature.
+
+## H. Notifications, statistics and diagnostics
+- [~] Session statistics and local logging.
+- [ ] Verify counters across crash, interrupted session, app restart and corrupted storage.
+- [ ] Add independently switchable catch, rare-catch, hourly summary and disconnect notification categories if selected for scope.
+- [ ] Discord webhook test, rate-limit handling, retry policy, secret masking and user-controlled deletion.
+- [ ] Add diagnostics for detector confidence, state transitions, input ownership and stop reasons without storing unnecessary screenshots.
+- [ ] Export a redacted support bundle and let user preview contents before sharing.
+
+## I. Fisch/game-policy and privacy safeguards
+- [x] Screen-only design: no process-memory reading, injection, hooks, patching, exploit APIs or anti-cheat evasion.
+- [ ] Recheck current Roblox/Fisch rules before public release and document the user's responsibility to comply.
+- [ ] Review all third-party references and ensure independent implementation; no proprietary ExoPanda source, assets, branding or copied UI.
+- [ ] Make screen capture scope and local sample storage clear to the user.
+- [ ] Provide delete-all-local-captures and clear-settings controls.
+- [ ] Never collect Roblox credentials, session cookies or account tokens.
+
+## J. Final verification and release decision
+- [ ] Re-read every section A–I and challenge every checked item against evidence.
+- [ ] Run full unit and integration tests on the final commit.
+- [ ] Run Windows build, installer, launch, update and uninstall smoke tests on the final commit.
+- [ ] Complete manual UI/accessibility and multi-monitor/DPI test pass.
+- [ ] Complete repeated live Fisch tests for each feature marked supported.
+- [ ] Publish a feature-by-feature capability matrix: Supported, Experimental, Unsupported.
+- [ ] Publish known issues, limitations, supported environment and rollback instructions.
+- [ ] Build and verify release artifacts and hashes.
+- [ ] Do not declare Zero Client finished while any release-blocking item remains unchecked.
+
+## Current working slice
+- [x] Found and fixed a profile factory inconsistency: the state-machine factory now uses the derived effective-lure-speed shake rule, not the raw checkbox alone.
+- [x] Added effective lure speed to the Rod Profiles editor; blank is treated as unknown, numeric values accept an optional percent sign, and profile validation remains authoritative.
+- [x] Added regression assertions for state-machine construction at known 100% and unknown lure speed.
+- [ ] Verify this latest change batch in fresh GitHub Actions.
