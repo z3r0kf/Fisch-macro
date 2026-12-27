@@ -53,6 +53,12 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [ ] Measure precision, recall, false-positive rate and false-negative rate per detector and publish thresholds.
 - [ ] Add replay-driven regression tests for every detector and UI variation.
 - [~] Cast-meter absence now has a short 0.30s render grace; if calibrated cast geometry is still not confidently detected, the engine releases the held input and enters recovery instead of blind-holding. Automated regression added; live timing still needs Fisch trials.
+- [~] Cast calibration now requires a measured upward crossing into the green target before perfect-cast release; cast-meter absence has a bounded render grace and fails safe. Automated direction/timing regressions added; live movement/timing trials remain outstanding.
+- [~] Shake detection requires stable prompt bounds, tolerates small template-box jitter, suppresses duplicate clicks, and rearms only after confirmed disappearance or a clearly relocated prompt. Flicker/jitter regressions added; live prompt relocation trials remain outstanding.
+- [x] Bite recognition is independent of shake-prompt disappearance; shake-stage evidence is reset before a fresh consecutive-frame bite confirmation. Regression covers prompt disappearance without a bite.
+- [~] Standard reel detection now measures horizontal X intervals of the white control bar and fish marker (rather than their vertical thickness); documented Fisch PC control direction is hold-right/release-left. Horizontal-geometry and controller regressions added; live response/direction verification remains outstanding.
+- [~] Progress completion is not treated as catch confirmation. Full progress waits for the explicit catch-result template and fails closed if it never appears; zero progress is treated as a likely line snap and recovery waits for the minigame/result UI to clear. Regressions added.
+- [~] Missed-bite and timed-out stages use bounded recovery; a line snap can recover only after UI-clear confirmation; interrupted reel UI without reliable catch/line-snap evidence disarms rather than risking a blind recast. Live lag/interruption/line-snap trials remain outstanding.
 - [ ] Extend the same low-confidence/stale/unknown-UI gate audit to every stage and verify no gameplay input is sent after stale capture or changed geometry.
 
 ## D. Safe input, hotkeys and lifecycle
