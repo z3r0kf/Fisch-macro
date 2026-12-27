@@ -309,15 +309,15 @@ class FischAutomationEngine:
     def _enter_error(self, reason: str) -> None:
         self.rod_runtime.stop()
         self.passive_snapshot = self.rod_runtime.snapshot
-        try:
-            self.cast_controller.cancel()
-            self.reel_controller.stop()
-        except Exception:
-            pass
-        try:
-            self.inputs.disarm()
-        except Exception:
-            pass
+        # Cleanup operations are independent: a cast-controller failure
+        # must never prevent the reel controller or input adapter from being
+        # asked to release their own state.
+        for cleanup in (self.cast_controller.cancel, self.reel_controller.stop,
+                        self.inputs.disarm):
+            try:
+                cleanup()
+            except Exception:
+                pass
         previous = self.machine.state
         if previous not in {FishingState.ERROR, FishingState.STOPPED, FishingState.IDLE}:
             try:
@@ -423,6 +423,11 @@ class FischAutomationEngine:
             elif self.state == FishingState.SHAKING:
                 if self.bite_gate.update(signals.bite):
                     self.shake_controller.reset()
+                    # The bite is deliberately checked in two stages around
+                    # optional shake handling. Reset temporal evidence here so
+                    # the dedicated bite gate requires fresh consecutive frames
+                    # rather than inheriting the shake-stage confirmation.
+                    self.bite_gate.reset()
                     self._transition(FishingState.DETECTING_BITE, "bite indicator confirmed after shake stage")
                 elif self.auto_shake_enabled:
                     self.shake_controller.update(signals.shake)
