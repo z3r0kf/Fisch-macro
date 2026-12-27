@@ -31,3 +31,10 @@ A detector profile is saved locally through `RodMechanicCalibrationStore`. The R
 `evaluate_rod_mechanic_replay` routes the new detector families through labelled replay. Mastery labels are ignored by base-profile scoring instead of being counted as negative samples. The UI reports precision, recall, false positives, misses, detector errors and sample counts. The baseline is 20 positive and 20 negative samples; it is not a release accuracy threshold.
 
 A profile remains unavailable to automatic input until it has a dedicated handler, input-bridge tests, sufficient positive/negative replay, and live-game validation on the target Windows setup.
+
+
+## Variant and mastery isolation
+
+The capture flow writes the active rod profile name, exact variant string and mastery boolean into each sample's metadata. Replay can filter on all three. Custom detector evaluators refuse to score a dataset unless the rod, variant and mastery flags exactly match the saved calibration. Calibration profiles are stored in separate local directories for each variant and mastery state. This prevents a mastery layout from being silently counted as a negative example for a base detector.
+
+MiguRod's Shift/mastery label is scored only in a mastery-unlocked replay. Base MiguRod evaluation ignores that mastery-only label. Other mastery labels remain excluded until a dedicated mastery detector has been implemented and independently validated.
