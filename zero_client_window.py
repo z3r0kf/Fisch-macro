@@ -7,7 +7,7 @@ executable path and top-level window geometry.
 from __future__ import annotations
 
 from dataclasses import dataclass
-import os
+import ntpath
 import sys
 
 
@@ -55,7 +55,7 @@ def region_intersects_window(region: dict[str, int], window: WindowTarget) -> bo
 
 def _is_roblox_candidate(executable: str, title: str) -> bool:
     return (
-        os.path.basename(executable).casefold() == "robloxplayerbeta.exe"
+        ntpath.basename(executable).casefold() == "robloxplayerbeta.exe"
         and isinstance(title, str) and "roblox" in title.casefold()
     )
 
