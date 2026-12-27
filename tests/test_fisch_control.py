@@ -151,6 +151,25 @@ class ControlTests(unittest.TestCase):
         result = cast.update(BarReading(.12, .10, .15, .99))
         self.assertEqual(result.status, "released")
 
+    def test_perfect_cast_requires_upward_crossing_into_green_zone(self):
+        cast = CastChargeController(self.inputs, clock=self.clock, perfect_cast_enabled=True)
+        cast.start()
+        # An in-zone frame alone is insufficient without measured movement.
+        self.assertEqual(cast.update(BarReading(.12, .10, .15, .99)).status, "charging")
+        # Movement downward/out of the zone still must not release.
+        self.assertEqual(cast.update(BarReading(.20, .10, .15, .99)).status, "charging")
+        # The next upward crossing is the valid release event.
+        self.assertEqual(cast.update(BarReading(.12, .10, .15, .99)).status, "released")
+        self.assertEqual(self.backend.events, ["press_left", "release_left"])
+
+    def test_shake_prompt_box_jitter_does_not_create_duplicate_click(self):
+        shake = ShakePromptController(self.inputs, stable_frames=2, disappearance_frames=2)
+        self.assertFalse(shake.update(ShakePromptDetection(True, (10, 20, 30, 40), .99, "a")))
+        self.assertTrue(shake.update(ShakePromptDetection(True, (12, 19, 31, 41), .99, "jitter")))
+        self.assertFalse(shake.update(ShakePromptDetection(True, (11, 21, 30, 39), .99, "jitter")))
+        self.assertFalse(shake.update(ShakePromptDetection(True, (10, 20, 30, 40), .99, "same")))
+        self.assertEqual(self.backend.events, [("click_at", 21, 30)])
+
     def test_cast_timeout_releases_button(self):
         cast=CastChargeController(self.inputs, clock=self.clock, timeout_seconds=.5)
         cast.start()
