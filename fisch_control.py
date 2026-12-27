@@ -72,9 +72,13 @@ class CastChargeController:
         # Fisch's cast indicator travels vertically toward the green zone
         # at the top. Require observed upward movement into the zone; a single
         # in-zone frame while moving the wrong way is not a calibrated crossing.
+        # If the first usable frame is already inside the narrow target, act
+        # on that direct measurement. Once a prior position exists, require
+        # the observed direction to be upward before releasing; never release
+        # on a known downward pass through the green zone.
         moving_toward_target = (
-            self._last_indicator is not None
-            and reading.indicator < self._last_indicator
+            self._last_indicator is None
+            or reading.indicator < self._last_indicator
         )
         if self.perfect_cast_enabled:
             should_release = (
