@@ -1,0 +1,157 @@
+"""Safe discovery of the visible Roblox Player window on Windows.
+
+This module uses documented Win32 window/process APIs only. It does not inspect
+Roblox memory, inject code, or interact with the game process beyond reading its
+executable path and top-level window geometry.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+import sys
+
+
+@dataclass(frozen=True)
+class WindowTarget:
+    hwnd: int
+    process_id: int
+    title: str
+    executable: str
+    left: int
+    top: int
+    right: int
+    bottom: int
+    minimized: bool = False
+
+    @property
+    def width(self) -> int:
+        return max(0, self.right - self.left)
+
+    @property
+    def height(self) -> int:
+        return max(0, self.bottom - self.top)
+
+    @property
+    def usable(self) -> bool:
+        return not self.minimized and self.width > 0 and self.height > 0
+
+
+def region_intersects_window(region: dict[str, int], window: WindowTarget) -> bool:
+    """Return whether a screen-coordinate capture region overlaps the window."""
+    try:
+        left, top = region["left"], region["top"]
+        width, height = region["width"], region["height"]
+    except (KeyError, TypeError):
+        return False
+    if any(type(value) is not int for value in (left, top, width, height)):
+        return False
+    if width <= 0 or height <= 0 or not window.usable:
+        return False
+    return (
+        left < window.right and left + width > window.left
+        and top < window.bottom and top + height > window.top
+    )
+
+
+def _is_roblox_candidate(executable: str, title: str) -> bool:
+    return (
+        os.path.basename(executable).casefold() == "robloxplayerbeta.exe"
+        and isinstance(title, str) and "roblox" in title.casefold()
+    )
+
+
+def discover_roblox_window() -> WindowTarget | None:
+    """Find the largest visible, non-minimized Roblox Player top-level window.
+
+    Returns None on non-Windows systems or when no eligible window is present.
+    """
+    if sys.platform != "win32":
+        return None
+
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    enum_windows = user32.EnumWindows
+    enum_windows.argtypes = [wintypes.WNDENUMPROC, wintypes.LPARAM]
+    enum_windows.restype = wintypes.BOOL
+    get_text_length = user32.GetWindowTextLengthW
+    get_text_length.argtypes = [wintypes.HWND]
+    get_text_length.restype = ctypes.c_int
+    get_text = user32.GetWindowTextW
+    get_text.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    get_text.restype = ctypes.c_int
+    get_rect = user32.GetWindowRect
+    get_rect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    get_rect.restype = wintypes.BOOL
+    get_pid = user32.GetWindowThreadProcessId
+    get_pid.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    get_pid.restype = wintypes.DWORD
+    is_visible = user32.IsWindowVisible
+    is_visible.argtypes = [wintypes.HWND]
+    is_visible.restype = wintypes.BOOL
+    is_iconic = user32.IsIconic
+    is_iconic.argtypes = [wintypes.HWND]
+    is_iconic.restype = wintypes.BOOL
+
+    open_process = kernel32.OpenProcess
+    open_process.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    open_process.restype = wintypes.HANDLE
+    query_image = kernel32.QueryFullProcessImageNameW
+    query_image.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+                            ctypes.POINTER(wintypes.DWORD)]
+    query_image.restype = wintypes.BOOL
+    close_handle = kernel32.CloseHandle
+    close_handle.argtypes = [wintypes.HANDLE]
+    close_handle.restype = wintypes.BOOL
+
+    candidates: list[WindowTarget] = []
+    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+
+    @wintypes.WNDENUMPROC
+    def visit(hwnd, _lparam):
+        if not is_visible(hwnd):
+            return True
+        length = get_text_length(hwnd)
+        if length <= 0:
+            return True
+        title_buffer = ctypes.create_unicode_buffer(min(length + 1, 1024))
+        get_text(hwnd, title_buffer, len(title_buffer))
+        title = title_buffer.value
+        if "roblox" not in title.casefold():
+            return True
+        pid = wintypes.DWORD()
+        get_pid(hwnd, ctypes.byref(pid))
+        if not pid.value:
+            return True
+        handle = open_process(PROCESS_QUERY_LIMITED_INFORMATION, False, pid.value)
+        if not handle:
+            return True
+        try:
+            path_buffer = ctypes.create_unicode_buffer(32768)
+            path_length = wintypes.DWORD(len(path_buffer))
+            if not query_image(handle, 0, path_buffer, ctypes.byref(path_length)):
+                return True
+            executable = path_buffer.value
+        finally:
+            close_handle(handle)
+        if not _is_roblox_candidate(executable, title):
+            return True
+        rect = wintypes.RECT()
+        if not get_rect(hwnd, ctypes.byref(rect)):
+            return True
+        minimized = bool(is_iconic(hwnd))
+        candidate = WindowTarget(
+            int(hwnd), int(pid.value), title, executable,
+            int(rect.left), int(rect.top), int(rect.right), int(rect.bottom),
+            minimized,
+        )
+        if candidate.usable:
+            candidates.append(candidate)
+        return True
+
+    enum_windows(visit, 0)
+    if not candidates:
+        return None
+    return max(candidates, key=lambda item: item.width * item.height)
