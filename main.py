@@ -777,9 +777,16 @@ class ZeroClient(ZeroClientEnhancements):
             return
         try:
             _, region = self._read_region()
+            active_name = getattr(self, "active_rod_profile_name", None)
+            active_profile = next(
+                (item for item in getattr(self, "rod_profiles", [])
+                 if item.name.casefold() == str(active_name).casefold()),
+                None)
             image_path, _ = self.capture_dataset.save_sample(
                 self.last_frame, self.sample_label_var.get(), region,
-                profile_name=getattr(self, "active_rod_profile_name", None))
+                profile_name=active_name,
+                profile_variant=(active_profile.variant_name if active_profile is not None else ""),
+                mastery_unlocked=(active_profile.mastery_unlocked if active_profile is not None else False))
             self.sample_count_label.configure(
                 text=f"{self.capture_dataset.count()} local samples saved")
             self.status.configure(text=f"Calibration sample saved locally: {image_path}")
