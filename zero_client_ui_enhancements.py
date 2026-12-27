@@ -580,8 +580,16 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                                 "Select or create a rod profile before evaluating captures.",
                                 parent=self.root)
             return
+        active_profile = next(
+            (item for item in getattr(self, "rod_profiles", [])
+             if item.name.casefold() == self.active_rod_profile_name.casefold()),
+            None)
         replay = CaptureReplay(
-            self.capture_dataset.root, profile_name=self.active_rod_profile_name)
+            self.capture_dataset.root,
+            profile_name=self.active_rod_profile_name,
+            profile_variant=(active_profile.variant_name if active_profile is not None else ""),
+            mastery_unlocked=(active_profile.mastery_unlocked if active_profile is not None else False),
+        )
         if len(replay) == 0:
             detail = "No valid labelled captures were found. Save examples from the Capture page first."
             if replay.issues:
