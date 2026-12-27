@@ -41,9 +41,39 @@ class EvaluationResult:
         return self.true_negative / denominator if denominator else None
 
     @property
+    def false_positive_rate(self):
+        """Share of actual negative frames incorrectly detected as positive."""
+        denominator = self.true_negative + self.false_positive
+        return self.false_positive / denominator if denominator else None
+
+    @property
+    def false_negative_rate(self):
+        """Share of actual positive frames missed by the detector."""
+        denominator = self.true_positive + self.false_negative
+        return self.false_negative / denominator if denominator else None
+
+    @property
     def accuracy(self):
         return ((self.true_positive + self.true_negative) / self.evaluated
                 if self.evaluated else None)
+
+    def as_dict(self) -> dict[str, int | float | None]:
+        """Return a stable, JSON-serializable summary with rates as fractions."""
+        return {
+            "true_positive": self.true_positive,
+            "false_positive": self.false_positive,
+            "true_negative": self.true_negative,
+            "false_negative": self.false_negative,
+            "skipped": self.skipped,
+            "errors": self.errors,
+            "evaluated": self.evaluated,
+            "precision": self.precision,
+            "recall": self.recall,
+            "specificity": self.specificity,
+            "false_positive_rate": self.false_positive_rate,
+            "false_negative_rate": self.false_negative_rate,
+            "accuracy": self.accuracy,
+        }
 
 
 def evaluate_replay(
