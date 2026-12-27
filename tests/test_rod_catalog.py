@@ -65,7 +65,8 @@ class RodCatalogueTests(unittest.TestCase):
         self.assertEqual(report["MiguRod"]["status"], "research_only")
         self.assertFalse(report["MiguRod"]["available"])
         self.assertTrue(report["Standard Rod"]["available"])
-        self.assertIn("integrated standard fishing engine",
+        self.assertEqual(report["Standard Rod"]["status"], "experimental")
+        self.assertIn("experimental until repeated live-game validation",
                       report["Standard Rod"]["reason"])
 
 
