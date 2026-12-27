@@ -52,7 +52,8 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [ ] Build a labelled capture corpus across supported resolutions/scales and current Fisch UI versions.
 - [ ] Measure precision, recall, false-positive rate and false-negative rate per detector and publish thresholds.
 - [ ] Add replay-driven regression tests for every detector and UI variation.
-- [ ] Ensure no gameplay input is sent on low confidence, stale capture, unknown UI or changed capture geometry.
+- [~] Cast-meter absence now has a short 0.30s render grace; if calibrated cast geometry is still not confidently detected, the engine releases the held input and enters recovery instead of blind-holding. Automated regression added; live timing still needs Fisch trials.
+- [ ] Extend the same low-confidence/stale/unknown-UI gate audit to every stage and verify no gameplay input is sent after stale capture or changed geometry.
 
 ## D. Safe input, hotkeys and lifecycle
 - [~] OS-level input controller, Roblox foreground guard, focus-loss stop and heartbeat watchdog.
