@@ -64,7 +64,7 @@ class VisionPrimitiveTests(unittest.TestCase):
         self.assertFalse(strict.matches(6, 200, 200))
         self.assertTrue(tolerant.matches(6, 200, 200))
         wrapped = HSVRange(2, 8, saturation_min=0, value_min=0, hue_tolerance=5)
-        self.assertTrue(wrapped.matches(177, 200, 200))
+        self.assertTrue(wrapped.matches(255, 200, 200))
 
     def test_hue_tolerance_is_bounded(self):
         with self.assertRaises(ValueError):
