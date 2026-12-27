@@ -773,6 +773,23 @@ class ZeroClient(ZeroClientEnhancements):
                 )
                 return
             self._unreleased_input_controller = None
+        runtime = getattr(self, "_unreleased_automation_runtime", None)
+        if runtime is not None:
+            runtime_thread = getattr(runtime, "_thread", None)
+            if (runtime_thread is not None
+                    and runtime_thread is not threading.current_thread()
+                    and runtime_thread.is_alive()):
+                runtime_thread.join(timeout=1.0)
+                if runtime_thread.is_alive():
+                    self.closing = False
+                    messagebox.showwarning(
+                        "Fishing worker still stopping",
+                        "The fishing control worker has not exited yet. Zero Client will stay open "
+                        "until that worker has stopped. Try closing again shortly.",
+                        parent=self.root,
+                    )
+                    return
+            self._unreleased_automation_runtime = None
         worker = getattr(self, "worker", None)
         if (worker is not None and worker is not threading.current_thread()
                 and worker.is_alive()):
