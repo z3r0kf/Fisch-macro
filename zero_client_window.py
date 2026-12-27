@@ -22,6 +22,7 @@ class WindowTarget:
     right: int
     bottom: int
     minimized: bool = False
+    dpi: int | None = None
 
     @property
     def width(self) -> int:
@@ -34,6 +35,13 @@ class WindowTarget:
     @property
     def usable(self) -> bool:
         return not self.minimized and self.width > 0 and self.height > 0
+
+    @property
+    def scale_percent(self) -> int | None:
+        if self.dpi is None:
+            return None
+        from zero_client_dpi import dpi_scale_percent
+        return dpi_scale_percent(self.dpi)
 
 
 def region_intersects_window(region: dict[str, int], window: WindowTarget) -> bool:
@@ -142,10 +150,11 @@ def discover_roblox_window() -> WindowTarget | None:
         if not get_rect(hwnd, ctypes.byref(rect)):
             return True
         minimized = bool(is_iconic(hwnd))
+        from zero_client_dpi import get_window_dpi
         candidate = WindowTarget(
             int(hwnd), int(pid.value), title, executable,
             int(rect.left), int(rect.top), int(rect.right), int(rect.bottom),
-            minimized,
+            minimized, get_window_dpi(int(hwnd)),
         )
         if candidate.usable:
             candidates.append(candidate)
