@@ -71,11 +71,11 @@ class CaptureDataset:
             "region": {key: values[key] for key in sorted(required)},
             "storage": "local_only",
             "capture_id": stamp,
-            "sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(),
             "profile_name": profile_name.strip() if profile_name is not None else None,
         }
         try:
             image.save(image_temp, format="PNG")
+            metadata["sha256"] = hashlib.sha256(image_temp.read_bytes()).hexdigest()
             image_temp.replace(image_path)
             metadata_temp.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
             metadata_temp.replace(metadata_path)
