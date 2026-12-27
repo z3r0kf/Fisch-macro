@@ -149,7 +149,6 @@ class WindowsManualInputMonitor:
     @staticmethod
     def mouse_event_is_manual(message: int, flags: int) -> bool:
         return (message in (
-            WindowsManualInputMonitor.WM_MOUSEMOVE,
             WindowsManualInputMonitor.WM_LBUTTONDOWN,
             WindowsManualInputMonitor.WM_RBUTTONDOWN,
             WindowsManualInputMonitor.WM_MBUTTONDOWN,
