@@ -20,6 +20,7 @@ from zero_client_ui_enhancements import ZeroClientEnhancements
 from zero_client_features import Keybinds
 from zero_client_capture import CaptureDataset, SAMPLE_LABELS
 from zero_client_window import discover_roblox_window, region_intersects_window
+from zero_client_dpi import enable_windows_dpi_awareness
 from zero_client_capture_health import CaptureHealthMonitor
 
 try:
@@ -874,18 +875,6 @@ class ZeroClient(ZeroClientEnhancements):
         self.stats.stop()
         self.logger.info("Zero Client closed")
         self.root.destroy()
-
-
-def enable_windows_dpi_awareness() -> None:
-    """Keep MSS capture pixels and Pynput screen coordinates in the same space."""
-    try:
-        # Per-monitor awareness is preferred on Windows 10/11.
-        ctypes.windll.shcore.SetProcessDpiAwareness(2)
-    except Exception:
-        try:
-            ctypes.windll.user32.SetProcessDPIAware()
-        except Exception:
-            pass
 
 
 def main() -> None:
