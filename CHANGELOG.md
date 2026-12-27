@@ -7,6 +7,7 @@
 - Automation enable and Pause All setters now require actual booleans instead of coercing arbitrary truthy values.
 - Added a read-only log viewer with bounded tail reads (maximum 2,000 lines / 1 MB), case-insensitive text search and exact severity filtering.
 - Added regression tests for settings freshness, strict boolean controls, log tail bounds, timestamped severity parsing and invalid filters.
+- Extended the Windows desktop shell smoke test to assert the diagnostics viewer is present and read-only.
 
 ### Verification
 - Settings-hardening unit and rod regression workflows passed.
