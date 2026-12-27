@@ -334,3 +334,53 @@ class DualMarkerHandler(_SignalHandler):
         self.handled.add(event_id)
         return HandlerUpdate(True, "One shared control target covers both verified markers.",
                              (HandlerAction("align_control", event_id, target_x=target),))
+
+
+class SplitBarHandler(_SignalHandler):
+    """Keep the visible fish marker inside Verdant Oath's calibrated green zone."""
+    handler_kind = HandlerKind.SPLIT_BAR
+
+    def update(self, frame, signals):
+        invalid = self._accept(signals)
+        if invalid:
+            return HandlerUpdate(False, invalid)
+        control, fish = signals.get("control"), signals.get("fish")
+        if not isinstance(control, dict) or not isinstance(fish, dict):
+            return HandlerUpdate(False, "Split-bar fish or safe-zone observation is missing.")
+        left, right = control.get("left"), control.get("right")
+        fish_id, x, confidence = fish.get("id"), fish.get("x"), fish.get("confidence")
+        if (not self._number(left) or not self._number(right) or left >= right
+                or not self._identifier(fish_id) or not self._number(x)
+                or isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+                or confidence < self.minimum_confidence):
+            return HandlerUpdate(False, "Split-bar geometry or fish confidence is invalid.")
+        if left <= x <= right:
+            return HandlerUpdate(True, "Fish is inside the calibrated green safe zone.")
+        target = min(max(x, (right-left)/2), 1-(right-left)/2)
+        return HandlerUpdate(True, "Align toward the fish inside the calibrated safe zone.",
+                             (HandlerAction("align_control", str(fish_id), target_x=target),))
+
+
+class ReversingControlHandler(_SignalHandler):
+    """Align to the visible fish using a separately detected reversal state."""
+    handler_kind = HandlerKind.REVERSING_CONTROL
+
+    def update(self, frame, signals):
+        invalid = self._accept(signals)
+        if invalid:
+            return HandlerUpdate(False, invalid)
+        fish, control = signals.get("fish"), signals.get("control")
+        reversed_state = signals.get("control_reversed")
+        if (not isinstance(fish, dict) or not isinstance(control, dict)
+                or type(reversed_state) is not bool):
+            return HandlerUpdate(False, "Dreambreaker fish, control or reversal state is unknown.")
+        fish_id, x, confidence = fish.get("id"), fish.get("x"), fish.get("confidence")
+        left, right = control.get("left"), control.get("right")
+        if (not self._identifier(fish_id) or not self._number(x)
+                or isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+                or confidence < self.minimum_confidence or not self._number(left)
+                or not self._number(right) or left >= right):
+            return HandlerUpdate(False, "Dreambreaker visible control geometry is invalid.")
+        target = min(max(x, (right-left)/2), 1-(right-left)/2)
+        return HandlerUpdate(True, "Visible fish alignment uses the detected control direction.",
+                             (HandlerAction("align_control", str(fish_id), target_x=target),))
