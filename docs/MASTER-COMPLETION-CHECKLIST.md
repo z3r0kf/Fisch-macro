@@ -37,6 +37,17 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [ ] Add settings/profile import and export with schema versioning and validation.
 - [ ] Add in-app capability matrix that never labels research-only/experimental features as supported.
 
+## Detector evidence release gate — 27 December 2026
+
+- [x] Add `fisch_release_gates.py` to grade replay evaluation reports against explicit precision, recall, false-positive-rate and minimum sample-count thresholds.
+- [x] Distinguish `passed`, `failed` and `insufficient_evidence`; missing positive/negative coverage, undefined metrics and detector exceptions cannot silently pass.
+- [x] Add regression tests for threshold failures, false positives, missed detections, evaluation errors, invalid settings and mixed/empty evidence summaries.
+- [ ] Collect a representative, labelled local capture corpus for every production detector and rod/resolution profile.
+- [ ] Run the release gate against that corpus; tune thresholds only with documented evidence, not to make a failing detector appear green.
+- [ ] Keep all detectors and fishing automation experimental until replay evidence and separate live Windows/Fisch validation both pass.
+
+Default replay acceptance targets: precision >= 0.98, recall >= 0.95, false-positive rate <= 0.01, at least 30 positive and 100 negative samples per detector, and zero evaluation errors. These are conservative starting release targets, not claims that current detectors meet them. The replay gate does not establish live-game accuracy.
+
 ## C. Capture, calibration and visual recognition
 - [~] Monitor capture, selected region preview and labelled local sample capture.
 - [x] Add strict local capture-dataset validation, atomic image/metadata writes and rollback on partial failure; region coordinates are explicitly treated as screen coordinates.
