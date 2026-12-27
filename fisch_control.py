@@ -154,6 +154,14 @@ class ReelController:
         self.minimum_progress_confidence = minimum_progress_confidence
         self.clock = clock
         self.started_at: float | None = None
+        # Verify the observed control-bar response after issuing input. If
+        # holding repeatedly moves the bar opposite to the documented
+        # direction, fail closed rather than silently fighting the controls.
+        self._last_center: float | None = None
+        self._last_hold: bool | None = None
+        self._opposite_motion_frames = 0
+        self._direction_mismatch_frames = 2
+        self._movement_epsilon = 0.003
         self.controller = RectangleController(
             hold_direction=hold_direction,
             minimum_confidence=minimum_confidence,
@@ -162,6 +170,9 @@ class ReelController:
     def start(self) -> None:
         self.started_at = self.clock()
         self.controller.reset()
+        self._last_center = None
+        self._last_hold = None
+        self._opposite_motion_frames = 0
         self.inputs.release_all()
 
     def update(self, reading: RectangleReading, *,
@@ -200,6 +211,32 @@ class ReelController:
                        f"{self.unlock_progress_threshold:.0%} progress"),
                 reading.overlap_ratio,
             )
+        # Compare the current measured bar centre with the previous frame
+        # after a hold command. A repeated, confident movement in the opposite
+        # direction means this rod/UI/input mapping is not behaving as expected.
+        if (self._last_center is not None and self._last_hold is True
+                and reading.confidence >= self.controller.minimum_confidence):
+            movement = reading.rectangle_center - self._last_center
+            expected_sign = self.controller.hold_direction
+            if movement * expected_sign < -self._movement_epsilon:
+                self._opposite_motion_frames += 1
+            elif movement * expected_sign > self._movement_epsilon:
+                self._opposite_motion_frames = 0
+            if self._opposite_motion_frames >= self._direction_mismatch_frames:
+                self.inputs.release_left()
+                self.inputs.release_space()
+                self._last_hold = None
+                self._last_center = reading.rectangle_center
+                self.inputs.tick()
+                return ControlDecision(
+                    None,
+                    "reel input direction mismatch: observed bar movement contradicts "
+                    "the configured hold direction; inputs released and calibration required",
+                    reading.overlap_ratio,
+                )
+        else:
+            self._opposite_motion_frames = 0
+
         decision = self.controller.decide(reading)
         if decision.hold is None:
             self.inputs.release_left()
@@ -214,18 +251,28 @@ class ReelController:
         else:
             self.inputs.release_left()
             self.inputs.release_space()
+        self._last_center = reading.rectangle_center
+        self._last_hold = decision.hold
+        if decision.hold is not True:
+            self._opposite_motion_frames = 0
         self.inputs.tick()
         return decision
 
     def pause(self) -> None:
         """Release active reel inputs while preserving the startup-lock clock."""
         self.controller.reset()
+        self._last_center = None
+        self._last_hold = None
+        self._opposite_motion_frames = 0
         self.inputs.release_left()
         self.inputs.release_space()
 
     def stop(self) -> None:
         self.controller.reset()
         self.started_at = None
+        self._last_center = None
+        self._last_hold = None
+        self._opposite_motion_frames = 0
         self.inputs.release_all()
 
 
