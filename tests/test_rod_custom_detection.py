@@ -20,9 +20,9 @@ REGION = NormalizedRegion(0, 0, 1, 1)
 
 
 class CustomRodVisualDetectorTests(unittest.TestCase):
-    def calibration(self, name, secondary=None, hit_line=None):
+    def calibration(self, name, secondary=None, hit_line=None, tertiary=None):
         return CustomRodVisualCalibration(
-            name, REGION, RED, secondary_color=secondary, hit_line_y=hit_line,
+            name, REGION, RED, secondary_color=secondary, tertiary_color=tertiary, hit_line_y=hit_line,
             minimum_component_area=4, minimum_confidence=0.97,
         )
 
@@ -33,13 +33,22 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
             ((110, 70, 119, 79), (0, 255, 255)),
         ])
         result = detect_custom_rod_signals(
-            image, self.calibration("Tranquility", hit_line=0.5),
+            image, self.calibration("Tranquility", hit_line=0.5, tertiary=GREEN),
             sequence=3, captured_at=10.0, now=10.05,
         )
         self.assertEqual(result["sequence"], 3)
         self.assertEqual([n["lane"] for n in result["notes"]], [0, 1, 2])
         self.assertEqual(result["hit_line_y"], 0.5)
+        self.assertFalse(result["fake_progress"])
         self.assertLessEqual(result["age_seconds"], 0.25)
+
+
+    def test_tranquility_fails_closed_without_decoy_calibration(self):
+        image = frame_with_blocks([((10, 10, 19, 19), (0, 255, 255))])
+        with self.assertRaisesRegex(ValueError, "fake-progress/decoy colour"):
+            detect_custom_rod_signals(
+                image, self.calibration("Tranquility", hit_line=0.5),
+                sequence=1, captured_at=1.0, now=1.01)
 
     def test_migu_requires_distinct_slash_and_control_calibration(self):
         image = frame_with_blocks([
@@ -80,7 +89,7 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
 
     def test_stale_and_future_frames_are_rejected(self):
         image = frame_with_blocks([((10, 10, 19, 19), (0, 255, 255))])
-        calibration = self.calibration("Tranquility", hit_line=0.5)
+        calibration = self.calibration("Tranquility", hit_line=0.5, tertiary=GREEN)
         with self.assertRaisesRegex(ValueError, "stale"):
             detect_custom_rod_signals(image, calibration, sequence=1,
                                       captured_at=1.0, now=1.3)
