@@ -42,8 +42,6 @@ class CaptureDataset:
         width, height = values["width"], values["height"]
         if left < 0 or top < 0 or width <= 0 or height <= 0:
             raise ValueError("Capture region coordinates must be non-negative and dimensions positive.")
-        if left + width > image_width or top + height > image_height:
-            raise ValueError("Capture region must fit entirely inside the captured image.")
         safe_label = re.sub(r"[^a-z0-9_-]", "", label.lower())
         folder = self.root / safe_label
         folder.mkdir(parents=True, exist_ok=True)
