@@ -22,9 +22,17 @@ class CaptureDataset:
     def __init__(self, root: Path | None = None):
         self.root = Path(root) if root is not None else Path.home() / ".zero-client" / "captures"
 
-    def save_sample(self, image, label: str, region: Mapping[str, int]) -> tuple[Path, Path]:
+    def save_sample(
+        self, image, label: str, region: Mapping[str, int], *,
+        profile_name: str | None = None,
+    ) -> tuple[Path, Path]:
         if label not in SAMPLE_LABELS:
             raise ValueError("Choose a supported capture label.")
+        if profile_name is not None and (
+                not isinstance(profile_name, str) or not profile_name.strip()
+                or len(profile_name) > 64
+                or any(ord(char) < 32 for char in profile_name)):
+            raise ValueError("Profile name must be non-empty printable text up to 64 characters.")
         if not isinstance(image, PILImage.Image):
             raise TypeError("Capture sample must be a Pillow image.")
         image_width, image_height = image.size
@@ -59,6 +67,7 @@ class CaptureDataset:
             "image_size": [image_width, image_height],
             "region": {key: values[key] for key in sorted(required)},
             "storage": "local_only",
+            "profile_name": profile_name.strip() if profile_name is not None else None,
         }
         try:
             image.save(image_temp, format="PNG")
