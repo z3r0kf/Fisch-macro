@@ -1071,21 +1071,21 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 runtime.stop()
             except Exception as exc:
                 cleanup_warnings.append(str(exc) or type(exc).__name__)
-                if hasattr(self, "logger"):
+                if getattr(self, "logger", None) is not None:
                     self.logger.error("Fisch worker shutdown warning: %s", exc)
         elif engine is not None:
             try:
                 engine.stop()
             except Exception as exc:
                 cleanup_warnings.append(str(exc) or type(exc).__name__)
-                if hasattr(self, "logger"):
+                if getattr(self, "logger", None) is not None:
                     self.logger.error("Fisch engine shutdown warning: %s", exc)
         if inputs is not None:
             try:
                 inputs.close()
             except Exception as exc:
                 cleanup_warnings.append(str(exc) or type(exc).__name__)
-                if hasattr(self, "logger"):
+                if getattr(self, "logger", None) is not None:
                     self.logger.error("Input controller shutdown warning: %s", exc)
         if engine is not None:
             self.last_fishing_metrics_summary = engine.metrics.summary()
