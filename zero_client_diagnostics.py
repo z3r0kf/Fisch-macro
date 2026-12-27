@@ -47,7 +47,7 @@ def filter_log_lines(
     for line in lines:
         if not isinstance(line, str):
             continue
-        parts = line.split(maxsplit=2)
+        parts = line.split(maxsplit=3)
         # The application formatter emits date, time, level, then message.
         # Also accept compact test/legacy lines containing only level + message.
         observed_level = (parts[2].upper() if len(parts) >= 3 else
