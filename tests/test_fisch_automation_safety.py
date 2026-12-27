@@ -128,5 +128,63 @@ class CostProtectionTests(unittest.TestCase):
             self.assertFalse(store.load().budgets["auto_aquarium"].enabled)
 
 
+
+    def test_planned_transaction_requires_ready_plan_and_budgets(self):
+        settings = CostProtectionSettings()
+        budget = settings.budgets["auto_totems"]
+        budget.enabled = True
+        budget.require_confirmation = False
+        budget.max_currency_per_action = 50
+        budget.max_currency_per_session = 100
+        blocked_plan = PlanDecision(PlanStatus.UNKNOWN, "Weather is uncertain.")
+        blocked = authorize_planned_transaction(
+            settings, "auto_totems", blocked_plan,
+            automation_enabled=True, currency_cost=10, item_count=0, confirmed=True,
+        )
+        self.assertEqual(blocked.status, TransactionStatus.BLOCKED_BY_PLAN)
+        ready_plan = PlanDecision(PlanStatus.READY, "Visible conditions match.")
+        allowed = authorize_planned_transaction(
+            settings, "auto_totems", ready_plan,
+            automation_enabled=True, currency_cost=10, item_count=0, confirmed=True,
+        )
+        self.assertTrue(allowed.allowed)
+
+    def test_planned_transaction_requires_current_feature_toggle(self):
+        settings = CostProtectionSettings()
+        budget = settings.budgets["auto_totems"]
+        budget.enabled = True
+        budget.require_confirmation = False
+        budget.max_items_per_action = 1
+        budget.max_items_per_session = 2
+        ready = PlanDecision(PlanStatus.READY, "Visible conditions match.")
+        result = authorize_planned_transaction(
+            settings, "auto_totems", ready,
+            automation_enabled=False, currency_cost=0, item_count=1, confirmed=True,
+        )
+        self.assertEqual(result.status, TransactionStatus.DISABLED)
+        invalid = authorize_planned_transaction(
+            settings, "auto_totems", ready,
+            automation_enabled="true", currency_cost=0, item_count=1, confirmed=True,
+        )
+        self.assertEqual(invalid.status, TransactionStatus.DISABLED)
+
+    def test_planned_transaction_still_requires_confirmation_and_known_costs(self):
+        settings = CostProtectionSettings()
+        budget = settings.budgets["auto_potions"]
+        budget.enabled = True
+        budget.max_items_per_action = 2
+        budget.max_items_per_session = 5
+        ready = PlanDecision(PlanStatus.READY, "Potion is allowlisted.")
+        result = authorize_planned_transaction(
+            settings, "auto_potions", ready,
+            automation_enabled=True, currency_cost=0, item_count=1, confirmed=False,
+        )
+        self.assertEqual(result.status, TransactionStatus.CONFIRMATION_REQUIRED)
+        unknown_cost = authorize_planned_transaction(
+            settings, "auto_potions", ready,
+            automation_enabled=True, currency_cost=None, item_count=1, confirmed=True,
+        )
+        self.assertEqual(unknown_cost.status, TransactionStatus.INVALID_COST)
+
 if ( __name__ == "__main__"):
     unittest.main()
