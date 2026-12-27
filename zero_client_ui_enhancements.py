@@ -102,8 +102,10 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         dashboard_fishing_head.pack(fill="x")
         tk.Label(dashboard_fishing_head, text="AUTO FISHING", bg="#171321",
                  fg="#b58cff", font=("Segoe UI", 9, "bold")).pack(side="left")
-        ttk.Button(dashboard_fishing_head, text="OPEN AUTOMATIONS",
-                   command=lambda: self.pages.select(self.automations_container)).pack(side="right")
+        ttk.Button(dashboard_fishing_head, text="OPEN AUTO FISHING",
+                   command=lambda: self.pages.select(
+                       getattr(self, "automation_detail_pages", {}).get(
+                           "Auto Fishing", self.automations_container))).pack(side="right")
         self.dashboard_fishing_status = tk.Label(
             dashboard_fishing,
             text="OFF · Screen monitoring does not start fishing by itself.",
@@ -1201,6 +1203,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         cleanup_warnings = []
         if engine is not None:
             self.last_fishing_metrics_summary = engine.metrics.summary()
+            self._last_engine_catch_count = engine.metrics.catches_confirmed
             if self.fishing_stats_summary is not None:
                 self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
         self.automation_engine = None
