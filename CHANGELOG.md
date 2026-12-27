@@ -11,7 +11,8 @@
 
 ### Verification
 - Settings-hardening unit and rod regression workflows passed.
-- The latest diagnostics regression workflows are running; Windows installer validation remains pending.
+- The first full-suite run caught a timestamp parsing edge case in severity filtering (242/243 tests passed); the parser now splits date, time, level and message separately, and the fix is awaiting CI rerun.
+- Windows installer validation remains pending.
 - No live Fisch gameplay validation is claimed.
 
 ## 2026-12-27 — Rod profile editor and workflow consistency
