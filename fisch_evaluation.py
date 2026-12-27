@@ -269,8 +269,9 @@ def evaluate_custom_rod_replay(
 
     if not isinstance(replay, CaptureReplay):
         raise TypeError("replay must be a CaptureReplay")
-    if replay.profile_name is not None and (
-            replay.profile_name.casefold() != calibration.rod_name.casefold()):
+    if replay.profile_name is None:
+        raise ValueError("custom rod replay must be filtered to the calibrated rod profile")
+    if replay.profile_name.casefold() != calibration.rod_name.casefold():
         raise ValueError("capture replay profile does not match custom rod calibration")
 
     rod = calibration.rod_name.casefold()
