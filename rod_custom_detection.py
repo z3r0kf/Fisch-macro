@@ -149,30 +149,34 @@ def detect_custom_rod_signals(frame: Image.Image, calibration: CustomRodVisualCa
         if calibration.secondary_color is None:
             raise ValueError("Requiem requires a separately calibrated safe-window colour")
         _, secondary = _components(frame, calibration, calibration.secondary_color)
-        if len(primary) != 1 or len(secondary) != 1:
-            raise ValueError("Requiem fish/window observations are missing or ambiguous")
-        fish, window = primary[0], secondary[0]
-        fish_x = fish.centroid_x / crop.width
-        inside = window.left / crop.width <= fish_x <= window.right / crop.width
-        event = f"rhythm-{round(window.left)}-{round(window.right)}"
-        confidence = min(fish.confidence, window.confidence)
+        if len(primary) > 1 or len(secondary) > 1:
+            raise ValueError("Requiem fish/window observations are ambiguous")
+        fish = primary[0] if primary else None
+        window = secondary[0] if secondary else None
+        fish_x = fish.centroid_x / crop.width if fish is not None else None
+        inside = (fish is not None and window is not None
+                  and window.left / crop.width <= fish_x <= window.right / crop.width)
+        event = (f"rhythm-{round(window.left)}-{round(window.right)}"
+                 if window is not None else f"no-window-{sequence}")
+        confidence = min([item.confidence for item in (fish, window) if item is not None], default=1.0)
         return {**_meta(sequence, captured_at, now, confidence),
-                "safe_input_window_id": event, "fish_inside_control": inside,
-                "safe_input_window": True}
+                "safe_input_window_id": event, "fish_inside_control": bool(inside),
+                "safe_input_window": window is not None}
     if name == "oppressor":
         if calibration.secondary_color is None:
             raise ValueError("Oppressor requires a separately calibrated control-bar colour")
         _, bars = _components(frame, calibration, calibration.secondary_color)
-        if len(primary) != 1 or len(bars) != 1:
-            raise ValueError("Oppressor projectile/control observations are missing or ambiguous")
-        projectile, bar = primary[0], bars[0]
-        confidence = min(projectile.confidence, bar.confidence)
+        if len(primary) > 1 or len(bars) != 1:
+            raise ValueError("Oppressor projectile/control observations are ambiguous")
+        bar = bars[0]
+        projectile = primary[0] if primary else None
+        confidence = min(projectile.confidence, bar.confidence) if projectile is not None else bar.confidence
         return {**_meta(sequence, captured_at, now, confidence),
-                "projectile": {
+                "projectile": ({
                     "id": f"projectile-{round(projectile.centroid_x)}-{round(projectile.centroid_y)}",
                     "landing_x": projectile.centroid_x / crop.width,
                     "glowing": True, "confidence": projectile.confidence,
-                },
+                } if projectile is not None else None),
                 "control": {"left": bar.left / crop.width, "right": bar.right / crop.width}}
     raise ValueError(f"no dedicated visual detector exists for {calibration.rod_name!r}")
 
