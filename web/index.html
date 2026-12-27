@@ -127,6 +127,19 @@
       <footer class="footer"><div><i class="dot purple"></i><span id="footer-status">Zero Client is ready!</span></div><div class="footer-right"><span>⌁ &nbsp; <b id="performance-status">Waiting for capture</b></span><i class="footer-divider"></i><span>♥ &nbsp; Made with ❤️ by Z3R0F</span></div></footer>
     </main>
   </div>
+  <div id="calibration-modal" class="calibration-modal" hidden>
+    <section class="calibration-dialog" role="dialog" aria-modal="true" aria-labelledby="calibration-title">
+      <header><div><h2 id="calibration-title">Screen Calibration</h2><p id="calibration-summary">Select a saved rod profile and a live frame.</p></div><button id="calibration-close" class="secondary">Close</button></header>
+      <div class="calibration-toolbar">
+        <label>Region / template <select id="calibration-stage"><option value="cast">Cast</option><option value="shake">Shake</option><option value="bite">Bite</option><option value="reel">Reel</option><option value="progress">Progress</option><option value="catch">Catch result</option><option value="failure">Failure result</option><option value="rod_identity">Rod identity</option></select></label>
+        <label>Colour sample <select id="calibration-colour"><option value="cast_target">Cast target</option><option value="cast_indicator">Cast indicator</option><option value="reel_rectangle">Reel rectangle</option><option value="reel_target">Reel target</option><option value="progress_fill">Progress fill</option></select></label>
+      </div>
+      <p class="muted-note">Drag a tight rectangle over the live capture. Save a region for search bounds, a template for visual matching, or a colour sample for HSV detection. This calibration screen sends no game input.</p>
+      <div class="calibration-frame-wrap"><canvas id="calibration-canvas"></canvas></div>
+      <div id="calibration-status" class="calibration-status">Waiting for capture.</div>
+      <footer><button id="calibration-save-region" class="primary">Save Region</button><button id="calibration-save-template" class="secondary">Save Template</button><button id="calibration-save-colour" class="secondary">Save Colour</button><button id="calibration-clear-region" class="danger">Clear Region</button></footer>
+    </section>
+  </div>
   <div id="toast" role="status"></div>
   <script src="app.js"></script>
 </body>

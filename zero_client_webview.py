@@ -20,6 +20,16 @@ class ZeroClientBridge:
     def __init__(self, backend, window=None):
         self.backend = backend
         self.window = window
+        self._calibration_lock = threading.RLock()
+        from zero_client_calibration_service import CalibrationWorkspaceService
+        self.calibration_service = CalibrationWorkspaceService(
+            calibration_store=backend.calibration_store,
+            template_store=backend.template_store,
+            frame_provider=lambda: getattr(backend, "last_frame", None),
+            rod_provider=lambda: next((p for p in backend.rod_profiles
+                                       if p.name == backend.active_rod_profile_name), None),
+            busy_provider=lambda: getattr(backend, "automation_runtime", None) is not None,
+        )
 
     def _on_tk(self, callback, timeout=12):
         result = {}
@@ -282,15 +292,67 @@ class ZeroClientBridge:
         return self._on_tk(clear)
 
     def test_detectors(self):
-        def run():
-            if getattr(self.backend, "last_frame", None) is None:
-                raise RuntimeError("No live frame is available. Start screen monitoring before testing detectors.")
-            tester = getattr(self.backend, "_test_current_frame", None)
-            if not callable(tester):
-                raise RuntimeError("The detector test workflow is not available in this build.")
-            tester()
-            return "Detector replay opened using the latest captured frame."
-        return self._on_tk(run, timeout=20)
+        try:
+            with self._calibration_lock:
+                state = self.calibration_service.snapshot()
+                rod = next((p for p in self.backend.rod_profiles
+                            if p.name == self.backend.active_rod_profile_name), None)
+                frame = getattr(self.backend, "last_frame", None)
+                if frame is None or rod is None:
+                    raise RuntimeError("A live captured frame and saved rod profile are required.")
+                profile, detectors = self.backend.calibration_store.load(rod.name)
+                from fisch_frame_analyzer import FischFrameAnalyzer
+                signals = FischFrameAnalyzer(profile, detectors, self.backend.template_store).detect(frame.copy())
+                checks = {
+                    "cast": signals.cast.reading is not None,
+                    "bite": bool(signals.bite.detected),
+                    "reel": signals.reel.reading is not None,
+                    "catch": bool(signals.catch.detected),
+                    "failure": bool(signals.failure.detected),
+                    "shake": bool(signals.shake.detected) if profile.shake_required else None,
+                    "progress": signals.progress.progress is not None,
+                }
+                return {"ok": True, "value": {"rod": rod.name, "checks": checks,
+                        "readOnly": True, "message": "Read-only detector replay; no game inputs were sent."}}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def get_calibration_state(self):
+        try:
+            with self._calibration_lock:
+                state = self.calibration_service.snapshot()
+                state["preview"] = self._preview_data(getattr(self.backend, "last_frame", None))
+                return {"ok": True, "value": state}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def save_calibration_region(self, stage, rect):
+        try:
+            with self._calibration_lock:
+                return {"ok": True, "value": self.calibration_service.save_region(stage, rect)}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def save_calibration_template(self, stage, rect):
+        try:
+            with self._calibration_lock:
+                return {"ok": True, "value": self.calibration_service.save_template(stage, rect)}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def save_calibration_colour(self, detector, rect):
+        try:
+            with self._calibration_lock:
+                return {"ok": True, "value": self.calibration_service.save_colour(detector, rect)}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def clear_calibration_region(self, stage):
+        try:
+            with self._calibration_lock:
+                return {"ok": True, "value": self.calibration_service.clear_region(stage)}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     def save_rod_profile(self, payload):
         def save():
@@ -379,8 +441,7 @@ class ZeroClientBridge:
         return self._on_tk(self.backend._open_rod_profiles_manager)
 
     def open_calibration(self):
-        action = getattr(self.backend, "_open_rod_setup_wizard", self.backend._open_rod_profiles_manager)
-        return self._on_tk(action, timeout=20)
+        return self.get_calibration_state()
 
     def check_updates(self):
         return self._on_tk(self.backend._check_updates, timeout=20)

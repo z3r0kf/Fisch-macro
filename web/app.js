@@ -21,9 +21,9 @@ $("updates-button").addEventListener("click",async()=>{const r=await callApi("ch
 $("minimise").addEventListener("click",()=>callApi("minimize"));
 $("maximise").addEventListener("click",()=>callApi("toggle_maximize"));
 $("close").addEventListener("click",()=>callApi("close"));
-document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.action;if(a==="settings")setPage("settings");else if(a==="logs")setPage("logs");else if(a==="calibrate")callApi("open_calibration");else if(a==="test")runDetectorTest();}));
+document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.action;if(a==="settings")setPage("settings");else if(a==="logs")setPage("logs");else if(a==="calibrate")openCalibration();else if(a==="test")runDetectorTest();}));
 $("test-detectors").addEventListener("click",runDetectorTest);
-async function runDetectorTest(){const r=await callApi("test_detectors");if(r?.ok)toast(typeof r.value==="string"?r.value:"Detector test started.");}
+async function runDetectorTest(){const r=await callApi("test_detectors");if(r?.ok){const c=r.value?.checks||{};toast("Read-only replay: "+Object.entries(c).map(([k,v])=>k+" "+(v===null?"not required":v?"detected":"not detected")).join(" · "));}}
 function renderRodSelect(){
  const select=$("rod-select");if(!select||!workspace)return;
  const profiles=workspace.profiles||[],signature=profiles.map(p=>p.name).join("|")+"::"+workspace.activeRod;
@@ -145,3 +145,41 @@ function editProfile(profile){
  const shake=confirm("Does this rod require shake prompts? Choose OK for yes, Cancel for no.");
  callApi("save_rod_profile",{name,shake_required:shake,minigame_type:family,minigame_name:minigame||"",lure_speed_percent:speed===""?null:Number(speed),variant_name:variant,mastery_unlocked:!!p.mastery_unlocked}).then(async r=>{if(r?.ok){await refresh();toast("Rod profile saved.");}});
 }
+
+/* Browser-owned calibration workspace: all drawing and selection stay in pywebview's web UI. */
+let calibrationImage=null, calibrationSelection=null, calibrationDrag=null;
+const calibrationStages=["cast","shake","bite","reel","progress","catch","failure","rod_identity"];
+function calibrationRect(){
+ const canvas=$("calibration-canvas"),r=calibrationSelection;
+ if(!r||!canvas.width||!canvas.height)return null;
+ const x=Math.min(r.x0,r.x1),y=Math.min(r.y0,r.y1),right=Math.max(r.x0,r.x1),bottom=Math.max(r.y0,r.y1);
+ if(right-x<2||bottom-y<2)return null;
+ return {x:x/canvas.width,y:y/canvas.height,width:(right-x)/canvas.width,height:(bottom-y)/canvas.height};
+}
+async function openCalibration(){
+ const result=await callApi("open_calibration");if(!result?.ok)return;
+ const s=result.value;if(!s.preview){toast("Start screen monitoring before calibrating.");return;}
+ $("calibration-modal").hidden=false;
+ $("calibration-summary").textContent=s.rod+" · "+s.frameWidth+" × "+s.frameHeight+" · "+(s.ready?"Calibration complete":"Setup incomplete");
+ $("calibration-status").textContent="Missing regions: "+s.missingRegions.join(", ")+" · colours: "+s.missingColours.join(", ")+" · templates: "+s.missingTemplates.join(", ");
+ const canvas=$("calibration-canvas"),ctx=canvas.getContext("2d"),img=new Image();
+ img.onload=()=>{canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;calibrationImage=img;calibrationSelection=null;ctx.drawImage(img,0,0);drawCalibrationSelection();};
+ img.src=s.preview;
+}
+function drawCalibrationSelection(){const canvas=$("calibration-canvas"),ctx=canvas.getContext("2d");if(!calibrationImage)return;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(calibrationImage,0,0);if(calibrationSelection){const r=calibrationSelection;ctx.strokeStyle="#c084fc";ctx.lineWidth=Math.max(2,canvas.width/700);ctx.fillStyle="rgba(168,85,247,.14)";ctx.fillRect(r.x0,r.y0,r.x1-r.x0,r.y1-r.y0);ctx.strokeRect(r.x0,r.y0,r.x1-r.x0,r.y1-r.y0);}}
+function calibrationPoint(e){const c=$("calibration-canvas"),r=c.getBoundingClientRect();return {x:Math.max(0,Math.min(c.width,(e.clientX-r.left)*c.width/r.width)),y:Math.max(0,Math.min(c.height,(e.clientY-r.top)*c.height/r.height))};}
+$("calibration-canvas").addEventListener("pointerdown",e=>{if(!calibrationImage)return;const p=calibrationPoint(e);calibrationDrag=p;calibrationSelection={x0:p.x,y0:p.y,x1:p.x,y1:p.y};$("calibration-canvas").setPointerCapture(e.pointerId);drawCalibrationSelection();});
+$("calibration-canvas").addEventListener("pointermove",e=>{if(!calibrationDrag)return;const p=calibrationPoint(e);calibrationSelection.x1=p.x;calibrationSelection.y1=p.y;drawCalibrationSelection();});
+$("calibration-canvas").addEventListener("pointerup",()=>{calibrationDrag=null;});
+$("calibration-close").onclick=()=>{$("calibration-modal").hidden=true;};
+async function saveCalibration(action){
+ const rect=calibrationRect();if(!rect){toast("Drag a selection on the captured frame first.");return;}
+ const stage=$("calibration-stage").value;
+ const method=action==="region"?"save_calibration_region":action==="template"?"save_calibration_template":"save_calibration_colour";
+ const args=action==="colour"?[$("calibration-colour").value,rect]:[stage,rect];
+ const result=await callApi(method,...args);if(result?.ok){const s=result.value;$("calibration-summary").textContent=s.rod+" · "+s.frameWidth+" × "+s.frameHeight+" · "+(s.ready?"Calibration complete":"Setup incomplete");$("calibration-status").textContent="Saved "+action+". Missing regions: "+s.missingRegions.join(", ")+" · colours: "+s.missingColours.join(", ")+" · templates: "+s.missingTemplates.join(", ");toast("Calibration "+action+" saved.");await refresh();}
+}
+$("calibration-save-region").onclick=()=>saveCalibration("region");
+$("calibration-save-template").onclick=()=>saveCalibration("template");
+$("calibration-save-colour").onclick=()=>saveCalibration("colour");
+$("calibration-clear-region").onclick=async()=>{const r=await callApi("clear_calibration_region",$("calibration-stage").value);if(r?.ok){toast("Calibration region cleared.");$("calibration-status").textContent="Region cleared.";await refresh();}};
