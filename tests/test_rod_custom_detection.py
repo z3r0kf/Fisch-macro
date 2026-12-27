@@ -16,6 +16,7 @@ def frame_with_blocks(blocks, size=(160, 100)):
 
 RED = HSVRange(0, 0, saturation_min=180, value_min=180)
 GREEN = HSVRange(70, 100, saturation_min=180, value_min=180)
+BLUE = HSVRange(145, 175, saturation_min=180, value_min=180)
 REGION = NormalizedRegion(0, 0, 1, 1)
 
 
@@ -57,11 +58,23 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
             ((65, 60, 94, 69), (85, 255, 255)),
         ])
         result = detect_custom_rod_signals(
-            image, self.calibration("MiguRod", GREEN),
+            image, self.calibration("MiguRod", GREEN, tertiary=BLUE),
             sequence=1, captured_at=1.0, now=1.01,
         )
         self.assertEqual(len(result["slashes"]), 2)
         self.assertLess(result["control"]["left"], result["control"]["right"])
+
+
+    def test_migu_mastery_indicator_is_explicitly_reported(self):
+        image = frame_with_blocks([
+            ((20, 20, 29, 29), (0, 255, 255)),
+            ((65, 60, 94, 69), (85, 255, 255)),
+            ((120, 10, 129, 19), (160, 255, 255)),
+        ])
+        result = detect_custom_rod_signals(
+            image, self.calibration("MiguRod", GREEN, tertiary=BLUE),
+            sequence=2, captured_at=1.0, now=1.01)
+        self.assertTrue(result["mastery_required"])
 
     def test_requiem_requires_one_visible_fish_and_safe_window(self):
         image = frame_with_blocks([
@@ -109,7 +122,7 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
         image = Image.new("RGB", (160, 100))
         with self.assertRaisesRegex(ValueError, "control-bar colour"):
             detect_custom_rod_signals(
-                image, self.calibration("MiguRod"),
+                image, self.calibration("MiguRod", GREEN),
                 sequence=1, captured_at=1.0, now=1.01,
             )
 
