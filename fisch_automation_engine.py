@@ -108,6 +108,7 @@ class FischAutomationEngine:
         perfect_cast_enabled: bool = True,
         shake_stable_frames: int | None = None,
         reel_minimum_confidence: float | None = None,
+        reel_response_timeout: float = 0.35,
     ):
         if profile.minigame_type != "standard":
             raise ValueError(

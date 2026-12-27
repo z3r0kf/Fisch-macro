@@ -32,8 +32,8 @@ class HSVRange:
             raise ValueError("value_min cannot exceed value_max.")
 
     def matches(self, hue: int, saturation: int, value: int) -> bool:
-        low = (self.hue_min - self.hue_tolerance) % 180
-        high = (self.hue_max + self.hue_tolerance) % 180
+        low = (self.hue_min - self.hue_tolerance) % 256
+        high = (self.hue_max + self.hue_tolerance) % 256
         hue_match = low <= hue <= high if low <= high else hue >= low or hue <= high
         return (
             hue_match
