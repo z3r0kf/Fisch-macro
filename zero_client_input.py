@@ -140,7 +140,7 @@ class WindowsManualInputMonitor:
 
     @staticmethod
     def keyboard_event_is_manual(message: int, flags: int, virtual_key: int,
-                                 ignored_virtual_keys=()) -> bool:
+                                 ignored_virtual_keys=(0x75, 0x76, 0x77, 0x78, 0x79, 0x7A)) -> bool:
         return (message in (WindowsManualInputMonitor.WM_KEYDOWN,
                             WindowsManualInputMonitor.WM_SYSKEYDOWN)
                 and not (flags & WindowsManualInputMonitor.LLKHF_INJECTED)
