@@ -129,6 +129,26 @@ class AutomationEngineTests(unittest.TestCase):
             perfect_cast_enabled=perfect_cast_enabled,
         )
 
+    def test_profile_thresholds_configure_temporal_stability_gates(self):
+        thresholds = DetectorThresholds(
+            shake_confidence=0.91, bite_confidence=0.92,
+            reel_confidence=0.93, catch_confidence=0.94,
+            stable_frames=4,
+        )
+        calibration = FischCalibration(
+            "Test Rod", shake_required=True,
+            regions=self.calibration.regions,
+            thresholds=thresholds, capture_size=(100, 80))
+        engine = self.make_engine([], calibration=calibration)
+        self.assertEqual(engine.shake_controller.stable_frames, 4)
+        self.assertEqual(engine.shake_controller.minimum_confidence, 0.91)
+        self.assertEqual(engine.bite_gate.required_frames, 4)
+        self.assertEqual(engine.bite_gate.minimum_confidence, 0.92)
+        self.assertEqual(engine.minigame_gate.required_frames, 4)
+        self.assertEqual(engine.minigame_gate.minimum_confidence, 0.93)
+        self.assertEqual(engine.catch_gate.required_frames, 4)
+        self.assertEqual(engine.catch_gate.minimum_confidence, 0.94)
+
     def test_saved_automation_modes_are_applied_to_controllers(self):
         engine = self.make_engine(
             [], auto_shake_enabled=False, auto_reel_enabled=False,
