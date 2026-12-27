@@ -147,18 +147,19 @@ class MiguSlashHandler(_SignalHandler):
             key = str(slash_id)
             if key in self.handled:
                 continue
-            if left <= x <= right:
-                candidates = []
-                left_center = x - half_width - 0.03
-                right_center = x + half_width + 0.03
-                if half_width <= left_center <= 1.0 - half_width:
-                    candidates.append(left_center)
-                if half_width <= right_center <= 1.0 - half_width:
-                    candidates.append(right_center)
-                if not candidates:
-                    return HandlerUpdate(False, "No safe control-bar position exists around the detected slash.")
-                target = max(candidates, key=lambda center: abs(center - x))
-                actions.append(HandlerAction("align_control", key, target_x=target))
+            if not left <= x <= right:
+                continue
+            candidates = []
+            left_center = x - half_width - 0.03
+            right_center = x + half_width + 0.03
+            if half_width <= left_center <= 1.0 - half_width:
+                candidates.append(left_center)
+            if half_width <= right_center <= 1.0 - half_width:
+                candidates.append(right_center)
+            if not candidates:
+                return HandlerUpdate(False, "No safe control-bar position exists around the detected slash.")
+            target = max(candidates, key=lambda center: abs(center - x))
+            actions.append(HandlerAction("align_control", key, target_x=target))
             self.handled.add(key)
         return HandlerUpdate(True, "Calibrated Migu slash zones evaluated.", tuple(actions))
 
@@ -210,8 +211,8 @@ class OppressorParryHandler(_SignalHandler):
         key = str(projectile_id)
         if key in self.handled or not glowing:
             return HandlerUpdate(True, "No new glowing Oppressor projectile to parry.")
-        self.handled.add(key)
         if left <= landing <= right:
+            self.handled.add(key)
             return HandlerUpdate(True, "Projectile is inside the control bar; parry window is visible.",
                                  (HandlerAction("special_tap", key, key="right"),))
         target = min(max(landing, (right - left) / 2.0), 1.0 - (right - left) / 2.0)
