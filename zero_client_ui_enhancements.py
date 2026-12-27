@@ -541,6 +541,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         """Run the production calibrated detector over local labelled captures."""
         from fisch_evaluation import evaluate_calibrated_replay
         from fisch_replay import CaptureReplay
+        from fisch_calibration_quality import assess_calibration_quality
 
         if not getattr(self, "active_rod_profile_name", ""):
             messagebox.showinfo("Capture evaluation",
@@ -558,6 +559,8 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         try:
             calibration, detector_bundle = self.calibration_store.load(
                 self.active_rod_profile_name)
+            quality = assess_calibration_quality(
+                calibration, detector_bundle, self.template_store)
             reports = evaluate_calibrated_replay(
                 replay, calibration, detector_bundle, self.template_store,
                 min_positive_samples=20, min_negative_samples=20,
@@ -577,8 +580,13 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             f"Rod profile: {self.active_rod_profile_name}",
             f"Valid frames: {len(replay)} · Invalid samples skipped: {len(replay.issues)}",
             "Minimum coverage: 20 positive and 20 negative frames per detector.",
+            "Calibration quality: " + ("READY FOR REPLAY REVIEW" if quality.ready else "NOT READY"),
             "These are local replay measurements, not proof of live-game accuracy.",
             "",
+        ]
+        lines.extend("Calibration issue: " + issue for issue in quality.errors)
+        lines.extend("Calibration warning: " + warning for warning in quality.warnings)
+        lines.append("")
         ]
         for label, report in sorted(reports.items()):
             result = report.result
