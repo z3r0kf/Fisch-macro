@@ -3,6 +3,7 @@ import unittest
 from rod_custom_handlers import (
     MiguSlashHandler, OppressorParryHandler, RequiemRhythmHandler,
     TranquilityLaneHandler, OrderedSequenceHandler, DualMarkerHandler,
+    SplitBarHandler, ReversingControlHandler,
 )
 
 
@@ -101,6 +102,26 @@ class CustomRodHandlerTests(unittest.TestCase):
             1, projectile={"id":"p","landing_x":0.5,"glowing":True,"confidence":0.99},
             control={"left":0.4,"right":0.6}))
         self.assertEqual(result.actions[0].key, "e")
+
+    def test_verdant_split_bar_aligns_only_outside_green_zone(self):
+        handler = SplitBarHandler(); handler.start()
+        inside = handler.update(None, signals(1, control={"left":0.4,"right":0.6},
+            fish={"id":"f1","x":0.5,"confidence":0.99}))
+        outside = handler.update(None, signals(2, control={"left":0.4,"right":0.6},
+            fish={"id":"f2","x":0.8,"confidence":0.99}))
+        self.assertEqual(inside.actions, ())
+        self.assertEqual(outside.actions[0].kind, "align_control")
+
+    def test_dreambreaker_requires_explicit_reversal_state(self):
+        handler = ReversingControlHandler(); handler.start()
+        result = handler.update(None, signals(1, control_reversed=True,
+            control={"left":0.4,"right":0.6},
+            fish={"id":"f1","x":0.8,"confidence":0.99}))
+        self.assertEqual(result.actions[0].target_x, 0.8)
+        missing = handler.update(None, signals(2, control={"left":0.4,"right":0.6},
+            fish={"id":"f2","x":0.8,"confidence":0.99}))
+        self.assertFalse(missing.safe)
+        self.assertEqual(missing.actions, ())
 
     def test_migu_mastery_followup_fails_closed_until_detector_exists(self):
         handler = MiguSlashHandler(); handler.start()
