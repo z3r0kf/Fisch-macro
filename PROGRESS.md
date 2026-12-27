@@ -260,3 +260,13 @@
 - The Windows workflow passing is CI evidence; it does not prove the app has been run on the user's desktop or in live Fisch.
 - `reference.png` was not found in the branch tree or main branch tree when checked. Asset creation and pixel comparison remain blocked until the image is actually committed/uploaded to the repository or attached to this conversation.
 - Discord invite remains unset; latest user message contained the placeholder `[YOUR LINK, or "none yet"]`, not a usable invite URL.
+
+
+## Additional implementation work — 2026-12-27 (verification pending)
+- Added persistent caught/lost outcome records to `SessionStats`, including local-day buckets, event IDs for duplicate suppression, lifetime totals, and success-rate calculation.
+- Added unit tests for caught/lost persistence, duplicate event suppression, zero-outcome success rate, and invalid outcome rejection.
+- Connected stable explicit failure-result detections from the fishing engine to loss recording; catch records continue to come only from explicit calibrated catch-result confirmation.
+- Exposed daily catch/loss totals, lifetime totals, success rate, and the three newest outcome events through the pywebview bridge; dashboard now renders those real values rather than hardcoded dashes.
+- These additions remain **unchecked** until the corresponding current-commit workflows finish successfully. They do not yet prove real detector accuracy; that remains **test in Roblox**.
+- Current latest commit at time of update: `c4ed317f45af0f84354c803457583ac5c88c27f2`.
+- Latest CI runs for that commit: Zero Client tests, rod regressions, and Windows installer workflow are queued/in progress.
