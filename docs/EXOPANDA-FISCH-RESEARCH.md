@@ -118,3 +118,14 @@ Engineering changes from this cross-check:
 - Added a small, source-verified potion-duration catalogue for the clearly documented Luck Potion tiers, Lure Speed Potion tiers and Glitched Potion. Unknown potion variants return no duration and cannot be auto-refreshed.
 - Added a fail-closed aquarium reward-claim policy: reward claiming remains manual, matching the documented behaviour of the reference macro and avoiding accidental reward collection.
 - Added unit tests for both policies. These tests validate decision logic only; they do not claim the in-game potion or aquarium UI is integrated.
+
+
+## Custom-rod handler research cross-check (27 December 2026)
+
+The current Fisch Wiki descriptions used to define the first signal-driven Zero Client handler primitives are:
+- Tranquility replaces the standard reel with a four-lane falling-note rhythm minigame: https://fisch.wiki/wiki/tranquility-rod/
+- MiguRod presents warning markers before several slash cuts and can punish control-bar overlap: https://fisch.wiki/wiki/migurod/
+- Requiem rewards measured input start/end edges but excessive input spam can snap the reel: https://fisch.wiki/wiki/requiem/
+- Oppressor requires the control bar to cover a glowing projectile landing point before the special parry action: https://fisch.wiki/wiki/oppressor/
+
+These pages ground the handler signal shapes only. The new handler classes do not claim to recognise those cues from screenshots yet, and their action intents are not wired to production game input. Each remains unsupported until per-rod detector calibration, input timing tests and live-game validation pass. No Memory Reading mode is added.
