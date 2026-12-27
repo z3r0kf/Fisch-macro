@@ -43,7 +43,9 @@ class CalibrationTests(unittest.TestCase):
     def test_round_trip_and_store(self):
         profile = FischCalibration(
             "Example Rod", shake_required=False,
-            regions=RegionSet(cast=NormalizedRegion(.1, .2, .3, .4)),
+            regions=RegionSet(
+                cast=NormalizedRegion(.1, .2, .3, .4),
+                failure=NormalizedRegion(.6, .6, .2, .1)),
             ui_scale_percent=100, capture_size=(1920, 1080),
         )
         detectors = FischCalibrationBundle(cast_target=HSVRange(60, 150))
