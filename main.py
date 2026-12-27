@@ -753,6 +753,26 @@ class ZeroClient(ZeroClientEnhancements):
             return
         self.closing = True
         self._stop()
+        # Never exit the process while the input adapter still owns a key or
+        # mouse button whose release could not be confirmed. A daemon watchdog
+        # cannot protect the user after the application process has exited.
+        controller = getattr(self, "_unreleased_input_controller", None)
+        if controller is not None:
+            try:
+                controller.close()
+            except Exception:
+                pass
+            if getattr(controller, "held_inputs", frozenset()):
+                self.closing = False
+                messagebox.showwarning(
+                    "Input release not confirmed",
+                    "Zero Client could not confirm that every automated input was released. "
+                    "The application will stay open and keep retrying. Keep Roblox focused, "
+                    "check that the mouse button and keys are released, then close Zero Client again.",
+                    parent=self.root,
+                )
+                return
+            self._unreleased_input_controller = None
         if hasattr(self, "_set_aquarium_reminder"):
             self._set_aquarium_reminder(False)
         if keyboard is not None:
