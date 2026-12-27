@@ -120,7 +120,7 @@ class CustomRodVisualDetectorTests(unittest.TestCase):
 
     def test_migu_requires_second_calibrated_colour(self):
         image = Image.new("RGB", (160, 100))
-        with self.assertRaisesRegex(ValueError, "control-bar colour"):
+        with self.assertRaisesRegex(ValueError, "mastery/Shift indicator colour"):
             detect_custom_rod_signals(
                 image, self.calibration("MiguRod", GREEN),
                 sequence=1, captured_at=1.0, now=1.01,
