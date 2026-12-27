@@ -57,6 +57,7 @@ class ZeroClientBridge:
                 "sessionSeconds": 0,  # Fishing-only timer is added with the fishing-page integration.\n                "lifetimeCatches": catches,\n                "autoReel": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_reel", False)),\n                "autoShake": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_shake", False)),
                 "rod": str(getattr(self.backend, "active_rod_profile_name", "Default")),
                 "captureReady": bool(getattr(self.backend, "last_frame", None) is not None),
+                "preview": self._preview_data(getattr(self.backend, "last_frame", None)),
                 "detectors": ["untested"] * 5,
                 "username": "Z3R0F",
             }
