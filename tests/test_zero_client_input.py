@@ -252,6 +252,21 @@ class SafeInputTests(unittest.TestCase):
         self.assertFalse(is_manual(0x0201, 0x01))  # SendInput click
         self.assertFalse(is_manual(0x0202, 0))  # button-up
 
+    def test_controller_fails_closed_when_manual_takeover_monitor_cannot_start(self):
+        class BrokenMonitor(FakeManualMonitor):
+            def start(self):
+                raise RuntimeError("hook installation denied")
+        monitor = BrokenMonitor()
+        controller = SafeInputController(
+            self.backend, focus_check=lambda: True, manual_input_monitor=monitor)
+        try:
+            with self.assertRaisesRegex(RuntimeError, "hook installation denied"):
+                controller.arm()
+            self.assertFalse(controller.armed)
+            self.assertEqual(self.backend.events, [])
+        finally:
+            controller.close()
+
     def test_manual_takeover_releases_inputs_and_disarms_controller(self):
         monitor = FakeManualMonitor()
         controller = SafeInputController(
