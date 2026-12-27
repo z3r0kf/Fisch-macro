@@ -13,7 +13,7 @@ from fisch_calibration import FischCalibration, FischCalibrationBundle
 from fisch_detection import (
     BarDetection, ProgressDetection, ReelDetection, ShakePromptDetection,
     TemplateDetection, detect_cast_bar, detect_reel_controls,
-    detect_vertical_progress,
+    detect_horizontal_progress,
 )
 from fisch_template_analyzer import FischTemplateAnalyzer
 from fisch_templates import FischTemplateStore
@@ -121,7 +121,7 @@ class FischFrameAnalyzer:
 
         if "progress" in requested and regions.progress is not None:
             if self.detectors.progress_fill is not None:
-                progress = detect_vertical_progress(
+                progress = detect_horizontal_progress(
                     frame, regions.progress,
                     fill_color=self.detectors.progress_fill,
                     minimum_confidence=thresholds.progress_confidence,
