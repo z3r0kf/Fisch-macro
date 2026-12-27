@@ -123,10 +123,15 @@ class ZeroClientBridge:
             prefs = getattr(self.backend, "automation_prefs", None)
             if prefs is None or not hasattr(prefs, key):
                 raise RuntimeError("Automation preferences are unavailable.")
-            setattr(prefs, key, bool(enabled))
-            save = getattr(prefs, "save", None)
-            if callable(save):
-                save()
+            prefs.set_enabled(key, bool(enabled))
+            self.backend.feature_store.save(prefs, self.backend.keybinds)
+            engine = getattr(self.backend, "automation_engine", None)
+            runtime = getattr(self.backend, "automation_runtime", None)
+            if engine is not None:
+                if key == "auto_reel":
+                    (runtime or engine).set_auto_reel_enabled(bool(enabled))
+                elif key == "auto_shake":
+                    (runtime or engine).set_auto_shake_enabled(bool(enabled))
             return bool(getattr(prefs, key))
         return self._on_tk(update)
 
@@ -150,6 +155,12 @@ class ZeroClientBridge:
             return {"ok": False, "error": "Discord invite is not configured yet."}
         webbrowser.open(DISCORD_URL)
         return {"ok": True}
+
+    def move_window(self, x, y):
+        if self.window:
+            self.window.move(int(x), int(y))
+            return {"ok": True}
+        return {"ok": False, "error": "Window is not ready."}
 
     def minimize(self):
         if self.window:
