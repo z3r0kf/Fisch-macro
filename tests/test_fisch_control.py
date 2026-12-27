@@ -33,6 +33,30 @@ class ControlTests(unittest.TestCase):
     def tearDown(self):
         self.inputs.close()
 
+    def test_cast_controller_rejects_invalid_toggle_and_numeric_configuration(self):
+        invalid = (
+            {"perfect_cast_enabled": "false"},
+            {"timeout_seconds": True},
+            {"timeout_seconds": float("nan")},
+            {"minimum_confidence": True},
+            {"non_perfect_margin": float("inf")},
+        )
+        for kwargs in invalid:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    CastChargeController(self.inputs, clock=self.clock, **kwargs)
+
+    def test_shake_controller_rejects_boolean_or_invalid_thresholds(self):
+        for kwargs in (
+            {"stable_frames": True},
+            {"minimum_confidence": True},
+            {"minimum_confidence": float("nan")},
+            {"disappearance_frames": True},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    ShakePromptController(self.inputs, **kwargs)
+
     def test_shake_prompt_clicks_once_after_stable_detection(self):
         shake = ShakePromptController(self.inputs, stable_frames=2)
         detection = ShakePromptDetection(True, (100, 200, 140, 240), .99, "match")
