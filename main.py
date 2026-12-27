@@ -817,6 +817,15 @@ class ZeroClient(ZeroClientEnhancements):
             return
         self.closing = True
         self._stop()
+        # Preserve an in-progress live test if the user closes the desktop app.
+        validation = getattr(self, "live_validation_session", None)
+        if validation is not None:
+            try:
+                path = self.live_validation_store.save(validation)
+                self.logger.info("Live validation record autosaved on close: %s", path)
+                self.live_validation_session = None
+            except Exception as exc:
+                self.logger.error("Could not autosave live validation record on close: %s", exc)
         # Never exit the process while the input adapter still owns a key or
         # mouse button whose release could not be confirmed. A daemon watchdog
         # cannot protect the user after the application process has exited.
