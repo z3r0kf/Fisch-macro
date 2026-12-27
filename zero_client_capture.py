@@ -13,7 +13,10 @@ from PIL import Image as PILImage
 SAMPLE_LABELS = (
     "cast_charge", "cast_ui", "shake_prompt", "bite_indicator",
     "reel_minigame", "progress_empty", "progress_filled",
-    "catch_result", "failure_result", "unknown_state",
+    "catch_result", "failure_result",
+    "tranquility_notes", "tranquility_decoy",
+    "migu_slash", "migu_mastery", "requiem_safe_window", "oppressor_projectile",
+    "unknown_state",
 )
 
 
