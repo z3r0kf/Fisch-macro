@@ -64,7 +64,7 @@ class RodProfile:
     def create_state_machine(self):
         """Build the guarded workflow machine using this profile's shake rule."""
         from fisch_fishing_core import FishingStateMachine
-        return FishingStateMachine(shake_required=self.shake_required)
+        return FishingStateMachine(shake_required=self.requires_shake)
 
 
 class RodProfileStore:
