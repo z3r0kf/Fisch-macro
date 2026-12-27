@@ -89,3 +89,6 @@ The capture dataset now accepts the complete standard-fishing label set: `cast_c
 4. Choose **EVALUATE SAMPLES** on the Capture page. The report runs the production calibrated frame analyser over the local dataset and reports per-detector precision, recall, false positives, misses and detector errors.
 5. The UI requires at least 20 positive and 20 negative frames per detector before showing minimum sample coverage met. This is only a baseline; use varied sessions, UI scales and game states before treating results as representative.
 6. Captures remain local. Do not share screenshots containing account names, chat, private messages or other personal information.
+
+
+Capture samples are now tagged with the active rod profile. Calibrated replay evaluation filters to that exact profile; older samples without a profile tag are intentionally excluded from profile-specific reports and should be recaptured. Do not combine samples captured with different rods, screen regions, UI scales or calibration versions.
