@@ -172,7 +172,7 @@ def detect_reel_controls(
     return ReelDetection(reading, confidence, "reel controls detected")
 
 
-def detect_vertical_progress(
+def detect_horizontal_progress(
     frame: Image.Image,
     region: NormalizedRegion,
     *,
@@ -180,7 +180,13 @@ def detect_vertical_progress(
     min_area: int = 4,
     minimum_confidence: float = 0.65,
 ) -> ProgressDetection:
-    """Measure a bottom-up progress fill inside a tightly calibrated progress ROI."""
+    """Measure Fisch's left-to-right progress line inside its calibrated ROI.
+
+    The standard reel UI places a thin progress line beneath the horizontal
+    fishing track. Its filled length grows from left to right; using the
+    component's X extent avoids mistaking the line's vertical thickness for
+    progress.
+    """
     crop = region.crop(frame)
     components = _components(crop, fill_color, min_area)
     fill = _unambiguous_largest(components)
@@ -189,10 +195,23 @@ def detect_vertical_progress(
     confidence = fill.confidence
     if confidence < minimum_confidence:
         return ProgressDetection(None, confidence, "progress confidence is below threshold")
-    # The calibrated ROI must tightly enclose the full empty-to-full progress track.
-    progress = max(0.0, min(1.0, (crop.height - fill.top) / crop.height))
-    return ProgressDetection(progress, confidence, "vertical progress detected")
+    progress = max(0.0, min(1.0, fill.right / crop.width))
+    return ProgressDetection(progress, confidence, "horizontal progress detected")
 
+
+def detect_vertical_progress(
+    frame: Image.Image,
+    region: NormalizedRegion,
+    *,
+    fill_color: HSVRange,
+    min_area: int = 4,
+    minimum_confidence: float = 0.65,
+) -> ProgressDetection:
+    """Compatibility wrapper; standard Fisch progress is horizontal."""
+    return detect_horizontal_progress(
+        frame, region, fill_color=fill_color, min_area=min_area,
+        minimum_confidence=minimum_confidence,
+    )
 
 
 @dataclass(frozen=True)
