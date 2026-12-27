@@ -9,7 +9,7 @@ from fisch_replay import CaptureReplay
 
 
 class CaptureReplayTests(unittest.TestCase):
-    def _save(self, root: Path, name: str, label: str, captured_at: str):
+    def _save(self, root: Path, name: str, label: str, captured_at: str, profile_name=None):
         folder = root / label
         folder.mkdir(parents=True, exist_ok=True)
         image_name = name + ".png"
@@ -21,6 +21,7 @@ class CaptureReplayTests(unittest.TestCase):
             "image_size": [12, 8],
             "region": {"left": 10, "top": 20, "width": 12, "height": 8},
             "storage": "local_only",
+            "profile_name": profile_name,
         }
         (folder / (name + ".json")).write_text(json.dumps(metadata), encoding="utf-8")
 
@@ -112,6 +113,22 @@ class CaptureReplayTests(unittest.TestCase):
             replay = CaptureReplay(root)
             self.assertEqual(len(replay), 0)
             self.assertIn("image_size", replay.issues[0].reason)
+
+
+    def test_replay_can_isolate_samples_for_one_rod_profile(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self._save(root, "rod-a", "bite_indicator", "2026-12-27T12:00:00Z", "Rod A")
+            self._save(root, "rod-b", "bite_indicator", "2026-12-27T12:01:00Z", "Rod B")
+            self._save(root, "legacy", "bite_indicator", "2026-12-27T12:02:00Z")
+            replay = CaptureReplay(root, profile_name="Rod A")
+            frames = list(replay.frames())
+            self.assertEqual(len(frames), 1)
+            self.assertEqual(frames[0].metadata_path.stem, "rod-a")
+
+    def test_replay_profile_filter_rejects_blank_profile_name(self):
+        with self.assertRaises(ValueError):
+            CaptureReplay(Path("/missing"), profile_name=" ")
 
 if __name__ == "__main__":
     unittest.main()
