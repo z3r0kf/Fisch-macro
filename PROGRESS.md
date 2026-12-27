@@ -334,3 +334,8 @@
 - Awaiting current-commit CI verification.
 
 - Auto Cast now updates the live runtime controller immediately when toggled; log export now uses a native Save As dialog rather than relying on browser download behaviour.
+
+
+## Frontend syntax validation — 2026-12-27
+- Added `node --check web/app.js` to both the cross-platform unit-test workflow and the Windows build workflow so JavaScript syntax is verified on every CI run, not just Python compilation.
+- The latest branch's Python and rod-regression workflows are green; the newest Windows build is queued. The next run will also check the web UI JavaScript.

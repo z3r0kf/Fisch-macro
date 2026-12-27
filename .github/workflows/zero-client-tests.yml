@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Validate web UI JavaScript syntax
+        run: node --check web/app.js
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
