@@ -64,5 +64,45 @@ class CalibrationQualityTests(unittest.TestCase):
             self.assertTrue(any("Custom minigame" in item for item in report.errors))
 
 
+    def test_malformed_confidence_thresholds_fail_calibration_quality(self):
+        from types import SimpleNamespace
+        from math import nan
+        with tempfile.TemporaryDirectory() as directory:
+            store = FischTemplateStore(Path(directory))
+            for stage in ("cast", "shake", "bite", "reel", "progress", "catch", "failure"):
+                image = Image.new("RGB", (20, 20), "black")
+                image.putpixel((0, 0), (255, 255, 255))
+                store.save("Quality Rod", stage, image)
+            for invalid in (True, nan, -0.1, 1.1, "0.95"):
+                with self.subTest(value=invalid):
+                    profile = self.make_profile()
+                    profile = FischCalibration(
+                        profile.rod_name, shake_required=True, regions=profile.regions,
+                        capture_size=profile.capture_size,
+                        thresholds=SimpleNamespace(cast_confidence=invalid),
+                    )
+                    report = assess_calibration_quality(profile, self.make_detectors(), store)
+                    self.assertFalse(report.ready)
+                    self.assertTrue(any("cast_confidence must be a finite" in item
+                                        for item in report.errors))
+
+    def test_low_but_valid_confidence_threshold_is_a_warning_not_an_error(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as directory:
+            store = FischTemplateStore(Path(directory))
+            for stage in ("cast", "shake", "bite", "reel", "progress", "catch", "failure"):
+                image = Image.new("RGB", (20, 20), "black")
+                image.putpixel((0, 0), (255, 255, 255))
+                store.save("Quality Rod", stage, image)
+            profile = self.make_profile()
+            profile = FischCalibration(
+                profile.rod_name, shake_required=True, regions=profile.regions,
+                capture_size=profile.capture_size,
+                thresholds=SimpleNamespace(cast_confidence=0.85),
+            )
+            report = assess_calibration_quality(profile, self.make_detectors(), store)
+            self.assertTrue(report.ready, report.errors)
+            self.assertTrue(any("cast_confidence" in item for item in report.warnings))
+
 if __name__ == "__main__":
     unittest.main()
