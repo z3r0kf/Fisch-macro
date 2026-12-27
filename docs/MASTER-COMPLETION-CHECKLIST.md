@@ -8,8 +8,8 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Windows build pipeline and installer smoke-test path exist.
 - [x] Python unit-test workflow exists.
 - [x] Rod regression workflow exists.
-- [~] Confirm fresh CI runs for each change batch; rod regressions passed on the diagnostics batch. The full suite exposed one timestamped log-level parsing bug (242/243 tests passed); a fix is committed and awaits its rerun.
-- [ ] Confirm the complete release-validation workflow on the latest branch head; the Windows installer workflow has been cancelled on earlier rapid pushes and is still required.
+- [x] Confirm fresh CI on the latest branch head: full unit suite, rod regression suite, Windows executable build, installer smoke install and uninstall all passed on commit `49ecc1b6c01fd7e1f30080bf25ee6f2103e2630e`.
+- [ ] Repeat the clean Windows 10/11 install and lifecycle checks on a user-controlled machine; CI runner success is not a substitute for real desktop testing.
 - [ ] Run the complete test suite on a clean Windows 10/11 environment.
 - [ ] Verify clean install, upgrade, repair, uninstall and reinstall.
 - [ ] Verify app launch from paths with spaces, Unicode characters and non-default drive letters.
@@ -35,7 +35,9 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 
 ## C. Capture, calibration and visual recognition
 - [~] Monitor capture, selected region preview and labelled local sample capture.
+- [x] Add strict local capture-dataset validation, atomic image/metadata writes and rollback on partial failure; region coordinates are explicitly treated as screen coordinates.
 - [~] Per-rod normalized regions, HSV calibration and image templates.
+- [x] Feed each rod calibration's confidence and stable-frame thresholds into shake, bite, minigame and catch confirmation gates.
 - [~] Calibration/template caching and capture-dimension mismatch rejection.
 - [ ] Validate monitor enumeration and negative coordinates on multi-monitor Windows setups.
 - [ ] Validate mixed-DPI displays, Windows scaling, windowed/fullscreen and Roblox resizing.
@@ -50,6 +52,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 
 ## D. Safe input, hotkeys and lifecycle
 - [~] OS-level input controller, Roblox foreground guard, focus-loss stop and heartbeat watchdog.
+- [x] Timestamp queued frames and stop/disarm if the worker receives a stale or time-inconsistent frame; stale screenshots are never used to drive another game input.
 - [~] Emergency stop and held-input cleanup covered by unit tests.
 - [ ] Verify F6 start/stop, F7 emergency stop, Pause All and configurable feature hotkeys on real Windows.
 - [ ] Detect and prevent hotkey conflicts with each other and common system/application shortcuts.
@@ -144,4 +147,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Found and fixed a profile factory inconsistency: the state-machine factory now uses the derived effective-lure-speed shake rule, not the raw checkbox alone.
 - [x] Added effective lure speed to the Rod Profiles editor; blank is treated as unknown, numeric values accept an optional percent sign, and profile validation remains authoritative.
 - [x] Added regression assertions for state-machine construction at known 100% and unknown lure speed.
-- [ ] Verify this latest change batch in fresh GitHub Actions.
+- [x] Verify capture dataset, calibration threshold propagation, effective shake requirement and stale-frame fail-safe in fresh GitHub Actions.
+- [x] Correct the Miku's Melody regression sequence to exercise both distinct bite-confirmation stages and the three-frame minigame stability gate.
+- [x] Latest CI evidence: 252 unit tests passed; rod regression workflow passed; Windows executable and installer built; silent install and uninstall smoke tests passed; artifact `ZeroClient-Windows` uploaded.
+- [ ] Complete manual live Fisch validation; CI does not prove game-screen detector accuracy.
