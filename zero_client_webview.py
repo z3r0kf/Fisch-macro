@@ -76,6 +76,7 @@ class ZeroClientBridge:
                 "lifetimeCatches": catches,
                 "lifetimeLosses": losses,
                 "successRate": success_rate,
+                "recentOutcomes": list(reversed(data.get("outcome_events", [])[-3:])),
                 "autoReel": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_reel", False)),
                 "autoShake": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_shake", False)),
                 "rod": str(getattr(self.backend, "active_rod_profile_name", "Default")),
