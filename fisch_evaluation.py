@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Callable, FrozenSet, Mapping
 
 from fisch_replay import CaptureReplay, ReplayFrame
@@ -245,6 +246,82 @@ def evaluate_calibrated_replay(
         return detect
 
     detector_map = {label: make_detector(label) for label in selected}
+    return evaluate_detector_suite(
+        replay, detector_map,
+        min_positive_samples=min_positive_samples,
+        min_negative_samples=min_negative_samples,
+    )
+
+
+def evaluate_custom_rod_replay(
+    replay: CaptureReplay,
+    calibration,
+    *,
+    min_positive_samples: int = 1,
+    min_negative_samples: int = 1,
+) -> dict[str, DetectorEvaluation]:
+    """Evaluate dedicated custom-rod screen signals against user-labelled replay.
+
+    The replay must be isolated to the calibrated rod profile. Detector
+    exceptions and ambiguous frames are counted as errors, not negatives.
+    """
+    from rod_custom_detection import detect_custom_rod_signals
+
+    if not isinstance(replay, CaptureReplay):
+        raise TypeError("replay must be a CaptureReplay")
+    if replay.profile_name is not None and (
+            replay.profile_name.casefold() != calibration.rod_name.casefold()):
+        raise ValueError("capture replay profile does not match custom rod calibration")
+
+    rod = calibration.rod_name.casefold()
+    if rod == "tranquility":
+        positive_labels = ("tranquility_notes", "tranquility_decoy")
+        def predictions(signals):
+            return {
+                "tranquility_notes": bool(signals["notes"]),
+                "tranquility_decoy": signals["fake_progress"],
+            }
+    elif rod == "migurod":
+        positive_labels = ("migu_slash", "migu_mastery")
+        def predictions(signals):
+            return {
+                "migu_slash": bool(signals["slashes"]),
+                "migu_mastery": signals["mastery_required"],
+            }
+    elif rod == "requiem":
+        positive_labels = ("requiem_safe_window",)
+        def predictions(signals):
+            return {"requiem_safe_window": signals["safe_input_window"]}
+    elif rod == "oppressor":
+        positive_labels = ("oppressor_projectile",)
+        def predictions(signals):
+            return {"oppressor_projectile": signals["projectile"] is not None}
+    else:
+        raise ValueError(f"no custom detector replay evaluator for {calibration.rod_name!r}")
+
+    frames = list(replay.frames())
+    sequence_by_path = {str(frame.image_path): index for index, frame in enumerate(frames)}
+    cache: dict[int, dict] = {}
+
+    def signals_for(frame: ReplayFrame) -> dict:
+        key = id(frame)
+        if key not in cache:
+            timestamp = datetime.fromisoformat(frame.captured_at.replace("Z", "+00:00"))
+            if timestamp.tzinfo is None:
+                raise ValueError("capture timestamp must include a timezone")
+            captured_at = timestamp.astimezone(timezone.utc).timestamp()
+            cache[key] = detect_custom_rod_signals(
+                frame.image, calibration,
+                sequence=sequence_by_path[str(frame.image_path)],
+                captured_at=captured_at, now=captured_at + 0.01,
+            )
+        return cache[key]
+
+    detector_map = {}
+    for label in positive_labels:
+        detector_map[label] = (
+            lambda frame, name=label: predictions(signals_for(frame))[name]
+        )
     return evaluate_detector_suite(
         replay, detector_map,
         min_positive_samples=min_positive_samples,
