@@ -21,6 +21,8 @@ class InputBackend(Protocol):
     def press_space(self) -> None: ...
     def release_space(self) -> None: ...
     def click_at(self, x: int, y: int) -> None: ...
+    def press_key(self, key: str) -> None: ...
+    def release_key(self, key: str) -> None: ...
 
 
 class PynputBackend:
@@ -33,6 +35,11 @@ class PynputBackend:
         self._mouse = MouseController()
         self._space = Key.space
         self._left = Button.left
+        self._key_map = {
+            "space": Key.space, "left": Key.left, "right": Key.right,
+            "up": Key.up, "down": Key.down, "shift": Key.shift,
+            "enter": Key.enter, "esc": Key.esc,
+        }
 
     def press_left(self) -> None:
         self._mouse.press(self._left)
@@ -45,6 +52,14 @@ class PynputBackend:
 
     def release_space(self) -> None:
         self._keyboard.release(self._space)
+
+    def press_key(self, key: str) -> None:
+        value = self._key_map.get(key, key)
+        self._keyboard.press(value)
+
+    def release_key(self, key: str) -> None:
+        value = self._key_map.get(key, key)
+        self._keyboard.release(value)
 
     def click_at(self, x: int, y: int) -> None:
         self._mouse.position = (x, y)
@@ -406,9 +421,31 @@ class SafeInputController:
     def _release(self, name: str) -> None:
         if name not in self._held:
             return
-        getattr(self.backend, "release_" + name)()
+        if name.startswith("key:"):
+            self.backend.release_key(name[4:])
+        else:
+            getattr(self.backend, "release_" + name)()
         self._held.discard(name)
         self._last_heartbeat.pop(name, None)
+
+    def tap_key(self, key: str) -> None:
+        """Issue one guarded, synchronous key tap from a strict key allowlist."""
+        if not isinstance(key, str):
+            raise ValueError("key must be a string")
+        normalized = key.strip().casefold()
+        if (not normalized or len(normalized) > 16
+                or not (normalized in {"space", "left", "right", "up", "down",
+                                      "shift", "enter", "esc"}
+                        or (len(normalized) == 1 and normalized.isalpha()))):
+            raise ValueError("key is not in the supported safe-input allowlist")
+        name = "key:" + normalized
+        self._press(name)
+        try:
+            self._release(name)
+        except Exception:
+            with self._lock:
+                self._armed = False
+            raise
 
     def hold_left(self) -> None:
         self._press("left")
