@@ -8,7 +8,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Windows build pipeline and installer smoke-test path exist.
 - [x] Python unit-test workflow exists.
 - [x] Rod regression workflow exists.
-- [x] Confirm fresh CI on the latest code-bearing commit: 261 unit tests, rod regression suites (31 + 23 tests), Windows executable build, installer smoke install and uninstall all passed on commit `361c629b56f674d36fe3535a31ce40449e44da4b`.
+- [x] Confirm fresh CI on current commit `f8ebcb9a477b4eaaf5f4bbc7e168005709ec130c`: 281 unit tests (1 skipped), 26 fishing-engine regression tests, rod regression workflow, Windows executable build and installer smoke checks all passed on 2026-12-27. Artifact SHA-256: `790b74670535d33b7b36d298fd9fa00ef97f0961d47e9776094fd17f527e0ebc`.
 - [ ] Repeat the clean Windows 10/11 install and lifecycle checks on a user-controlled machine; CI runner success is not a substitute for real desktop testing.
 - [ ] Run the complete test suite on a clean Windows 10/11 environment.
 - [ ] Verify clean install, upgrade, repair, uninstall and reinstall.
