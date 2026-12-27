@@ -99,6 +99,41 @@ class FischRuntimeTests(unittest.TestCase):
         finally:
             runtime.stop()
 
+    def test_stale_frame_stops_automation_without_processing_it(self):
+        class Clock:
+            def __init__(self): self.now = 0.0
+            def __call__(self): return self.now
+
+        clock = Clock()
+        engine = FakeEngine(delay=0.5)
+        runtime = FischAutomationRuntime(engine, max_frame_age_seconds=0.2, clock=clock)
+        runtime.start()
+        try:
+            runtime.submit_frame("in-flight")
+            self.assertTrue(engine.entered.wait(0.5))
+            runtime.submit_frame("stale-queued")
+            clock.now = 1.0
+            engine.release.set()
+            deadline = time.monotonic() + 1.0
+            snapshot = None
+            while time.monotonic() < deadline and snapshot is None:
+                snapshot = runtime.poll_latest()
+                time.sleep(0.01)
+            self.assertIsNotNone(snapshot)
+            self.assertIn("stale screen frame", snapshot.update.reason)
+            self.assertEqual(engine.frames, ["in-flight"])
+            self.assertTrue(engine.stop_called)
+            self.assertFalse(runtime.running)
+        finally:
+            if not runtime._closed:
+                runtime.stop()
+
+    def test_invalid_stale_frame_limit_is_rejected(self):
+        for value in (0, -1, float("inf"), float("nan"), True, "1"):
+            with self.subTest(value=value):
+                with self.assertRaises((TypeError, ValueError)):
+                    FischAutomationRuntime(FakeEngine(), max_frame_age_seconds=value)
+
     def test_preference_updates_are_serialized_through_runtime(self):
         engine = FakeEngine()
         runtime = FischAutomationRuntime(engine)
