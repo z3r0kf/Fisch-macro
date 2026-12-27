@@ -38,7 +38,7 @@ def capture_coverage_report(
             "ready_for_replay_gate": enough,
             "status": "ready" if enough else "insufficient_evidence",
         }
-    profile_counts = Counter(
+    label_folder_counts = Counter(
         str(frame.metadata_path.parent.name) for frame in frames
     )
     return {
@@ -48,7 +48,7 @@ def capture_coverage_report(
         "unknown_samples_ignored": counts["unknown_state"],
         "invalid_samples": len(replay.issues),
         "label_counts": {label: counts[label] for label in SAMPLE_LABELS},
-        "profile_folder_counts": dict(sorted(profile_counts.items())),
+        "label_folder_counts": dict(sorted(label_folder_counts.items())),
         "all_detectors_have_minimum_coverage": bool(detectors) and all(
             item["ready_for_replay_gate"] for item in detectors.values()
         ),
