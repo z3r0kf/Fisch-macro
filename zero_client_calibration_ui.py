@@ -127,7 +127,7 @@ class CalibrationToolsMixin:
                     text="Current active profile: " + self.active_rod_profile_name))
             elif step[0] == 1:
                 tk.Label(body,
-                    text="Start the screen monitor first. Select each stage, mark the smallest stable region containing that UI element, then capture a visual template from a frame where it is visible. For the progress stage, capture the empty progress track before it fills; Zero Client uses this to distinguish a true zero-progress/line-snap state from a missed colour detection. Standard rods need cast, shake (unless skipped), bite, reel, progress, catch and failure-result templates.",
+                    text="Start the screen monitor first. Select each stage, mark the smallest stable region containing that UI element, then capture a visual template from a frame where it is visible. For progress, capture the empty track before it fills. For failure, capture the 'It got away' / line-snap result message. Zero Client uses these to distinguish an empty meter and a failed reel from missed detections or a successful catch, and waits for the result UI to clear before recasting.",
                     bg="#0b0a12", fg="#9ba8b8", wraplength=590, justify="left",
                     font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 12))
                 active_profile = next(
