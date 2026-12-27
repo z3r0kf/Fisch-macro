@@ -19,6 +19,10 @@ The Windows build and deterministic tests verify the software logic, not live-ga
 ## Before opening Fisch
 
 - [ ] Use the Roblox Player application, not Roblox Studio. Zero Client's input guard rejects Studio.
+- [ ] Confirm Zero Client finds the Roblox Player window and refuses to start if it is absent, minimized or outside the selected capture region.
+- [ ] Move/resize/minimize/restore Roblox Player during monitoring; confirm capture stops and requires a fresh start when the bound window changes.
+- [ ] Leave the game screen unchanged for at least 3 seconds while Auto Fishing is active; confirm Auto Fishing stops safely while passive monitoring remains available.
+- [ ] Confirm the selected capture region remains correct on secondary monitors with negative coordinates and at the actual Windows display scale.
 - [ ] Keep Roblox on the monitor being captured. For the first test, use 100% Windows display scaling and a stable resolution.
 - [ ] Check the current Fisch/Roblox rules before using automation. Zero Client uses visible-screen detection and ordinary OS input; it does not read/write Roblox memory or evade anti-cheat.
 - [ ] Start Zero Client and use **START MONITOR** only. Do not arm Auto Fishing while calibrating.
