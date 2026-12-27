@@ -42,6 +42,21 @@ class CaptureCoverageTests(unittest.TestCase):
             self.assertTrue(bite["ready_for_replay_gate"])
             self.assertFalse(report["all_detectors_have_minimum_coverage"])
 
+    def test_replay_accepts_negative_monitor_coordinates(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.save(root, "bite_indicator", 1)
+            metadata_path = root / "bite_indicator" / "1.json"
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            metadata["region"]["left"] = -1920
+            metadata["region"]["top"] = -120
+            metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+            replay = CaptureReplay(root)
+            self.assertEqual(len(replay), 1)
+            frame = next(replay.frames())
+            self.assertEqual(frame.region["left"], -1920)
+            self.assertEqual(frame.region["top"], -120)
+
     def test_empty_dataset_never_claims_coverage(self):
         with tempfile.TemporaryDirectory() as temp:
             report = capture_coverage_report(CaptureReplay(Path(temp)))
