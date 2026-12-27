@@ -67,23 +67,59 @@ def create_logger():
 
 class SessionStats:
  def __init__(self):
-  self.data=SettingsStore._read(STATS_FILE,{"sessions":0,"monitor_seconds":0,"frames":0,"fish_catches":0,"last_session":None})
+  self.data=SettingsStore._read(STATS_FILE,{
+   "sessions":0,"monitor_seconds":0,"frames":0,"fish_catches":0,
+   "fish_losses":0,"daily_outcomes":{},"outcome_events":[],"last_session":None})
   self.data.setdefault("fish_catches",0)
-  self.started=None; self.session_catches=0; self._lock=threading.RLock()
+  self.data.setdefault("fish_losses",0)
+  self.data.setdefault("daily_outcomes",{})
+  self.data.setdefault("outcome_events",[])
+  self.started=None; self.session_catches=0; self.session_losses=0
+  self._lock=threading.RLock()
  def start(self):
   with self._lock:
    if self.started is not None: return
-   self.started=datetime.now(timezone.utc); self.session_catches=0
+   self.started=datetime.now(timezone.utc); self.session_catches=0; self.session_losses=0
    self.data["sessions"]=int(self.data.get("sessions",0))+1
    self.data["last_session"]=self.started.isoformat(); self._save_unlocked()
  def add_frame(self):
   with self._lock:
    self.data["frames"]=int(self.data.get("frames",0))+1
- def add_catch(self):
+ def record_outcome(self,outcome:str,event_id:str|None=None,occurred_at:datetime|None=None):
+  outcome=str(outcome).strip().lower()
+  if outcome not in {"caught","lost"}: raise ValueError("Outcome must be 'caught' or 'lost'.")
   with self._lock:
-   self.data["fish_catches"]=int(self.data.get("fish_catches",0))+1
-   self.session_catches+=1
+   if event_id:
+    known={str(item.get("event_id")) for item in self.data["outcome_events"] if item.get("event_id")}
+    if str(event_id) in known: return False
+   stamp=occurred_at or datetime.now().astimezone()
+   local_day=stamp.astimezone().date().isoformat() if stamp.tzinfo else stamp.date().isoformat()
+   daily=self.data["daily_outcomes"].setdefault(local_day,{"caught":0,"lost":0})
+   daily[outcome]=int(daily.get(outcome,0))+1
+   key="fish_catches" if outcome=="caught" else "fish_losses"
+   self.data[key]=int(self.data.get(key,0))+1
+   if outcome=="caught": self.session_catches+=1
+   else: self.session_losses+=1
+   self.data["outcome_events"].append({
+    "event_id":str(event_id) if event_id else None,
+    "outcome":outcome,"timestamp":stamp.isoformat(),"local_day":local_day})
+   self.data["outcome_events"]=self.data["outcome_events"][-2000:]
    self._save_unlocked()
+   return True
+ def add_catch(self):
+  return self.record_outcome("caught")
+ def add_loss(self):
+  return self.record_outcome("lost")
+ def today_outcomes(self,day=None):
+  with self._lock:
+   key=day or datetime.now().astimezone().date().isoformat()
+   value=self.data["daily_outcomes"].get(key,{})
+   return {"caught":int(value.get("caught",0)),"lost":int(value.get("lost",0))}
+ def success_rate(self):
+  with self._lock:
+   caught=int(self.data.get("fish_catches",0)); lost=int(self.data.get("fish_losses",0))
+   total=caught+lost
+   return (caught/total*100.0) if total else 0.0
  def stop(self):
   with self._lock:
    if self.started:
@@ -96,8 +132,9 @@ class SessionStats:
  def summary(self):
   with self._lock:
    seconds=int(self.data.get("monitor_seconds",0))
-   return f"Sessions: {self.data.get('sessions',0)}  |  Monitor time: {seconds//3600}h {(seconds%3600)//60}m  |  Frames: {self.data.get('frames',0)}  |  Fish catches: {self.data.get('fish_catches',0)} (this session: {self.session_catches})"
-
+   total=int(self.data.get("fish_catches",0))+int(self.data.get("fish_losses",0))
+   rate=(int(self.data.get("fish_catches",0))/total*100) if total else 0
+   return f"Sessions: {self.data.get('sessions',0)}  |  Monitor time: {seconds//3600}h {(seconds%3600)//60}m  |  Frames: {self.data.get('frames',0)}  |  Fish catches: {self.data.get('fish_catches',0)}  |  Lost: {self.data.get('fish_losses',0)}  |  Success: {rate:.1f}% (this session: {self.session_catches} caught, {self.session_losses} lost)"
 @dataclass(frozen=True)
 class GameModule:
  key:str
