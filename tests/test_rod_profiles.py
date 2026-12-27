@@ -56,8 +56,8 @@ class RodProfileTests(unittest.TestCase):
             ]
             store.save(profiles)
             self.assertEqual(store.load(), profiles)
-        self.assertEqual(store.load()[1].variant_name, "Night Form")
-        self.assertTrue(store.load()[1].mastery_unlocked)
+            self.assertEqual(store.load()[1].variant_name, "Night Form")
+            self.assertTrue(store.load()[1].mastery_unlocked)
 
     def test_rejects_non_boolean_shake_setting(self):
         with self.assertRaises(ValueError):
