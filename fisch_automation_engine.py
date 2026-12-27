@@ -175,13 +175,20 @@ class FischAutomationEngine:
         self.cast_controller = CastChargeController(
             inputs, clock=clock, timeout_seconds=self.timeouts.cast_charge,
             perfect_cast_enabled=self.perfect_cast_enabled)
+        # One calibration profile controls temporal stability consistently;
+        # signal-specific confidence thresholds remain independently tunable.
+        thresholds = calibration.thresholds
         self.shake_controller = ShakePromptController(
-            inputs, stable_frames=2, minimum_confidence=0.94,
+            inputs, stable_frames=thresholds.stable_frames,
+            minimum_confidence=thresholds.shake_confidence,
             screen_origin=screen_origin)
         self.reel_controller = ReelController(inputs, clock=clock)
-        self.bite_gate = TemplateStabilityGate(2, 0.94)
-        self.minigame_gate = TemplateStabilityGate(2, 0.94)
-        self.catch_gate = TemplateStabilityGate(2, 0.94)
+        self.bite_gate = TemplateStabilityGate(
+            thresholds.stable_frames, thresholds.bite_confidence)
+        self.minigame_gate = TemplateStabilityGate(
+            thresholds.stable_frames, thresholds.reel_confidence)
+        self.catch_gate = TemplateStabilityGate(
+            thresholds.stable_frames, thresholds.catch_confidence)
         self.state_started_at = clock()
         self.state_history: deque[FishingStateEvent] = deque(maxlen=500)
         self.metrics = FishingMetrics()
