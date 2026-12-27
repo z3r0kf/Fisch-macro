@@ -267,7 +267,7 @@ class AutomationEngineTests(unittest.TestCase):
         zero = ProgressDetection(0.0, .99, "empty progress")
         engine = self.make_engine([
             with_signals(minigame=minigame, progress=zero),
-            with_signals(minigame=minigame),
+            with_signals(progress_ui=td(True, (20, 70, 80, 76))),
             empty_signals(), empty_signals(),
         ])
         engine.start()
