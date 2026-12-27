@@ -85,6 +85,18 @@ class RodMechanicDetectionTests(unittest.TestCase):
                     "Lullaby", NormalizedRegion(0,0,1,1), RED, secondary_color=BLUE),
                 sequence=2, captured_at=10, now=10.01)
 
+    def test_lullaby_rejects_section_count_that_conflicts_with_variant(self):
+        frame = coloured_frame([
+            ((75, 30, 83, 38), (0, 255, 255)),
+            ((10, 70, 35, 78), (160, 255, 255)),
+        ])
+        calibration = RodMechanicCalibration(
+            "Lullaby", NormalizedRegion(0,0,1,1), RED,
+            secondary_color=BLUE, variant_name="Resistant Composition")
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            detect_rod_mechanic_signals(
+                frame, calibration, sequence=1, captured_at=10, now=10.01)
+
     def test_splitbranch_requires_and_detects_two_calibrated_choice_cards(self):
         left, right = icon(1), icon(2)
         frame = Image.new("RGB", (240, 160), "#101010")
