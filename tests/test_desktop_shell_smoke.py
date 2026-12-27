@@ -33,7 +33,7 @@ class DesktopShellSmokeTests(unittest.TestCase):
         try:
             app = ZeroClient(root)
             root.update_idletasks()
-            self.assertEqual(len(app.pages.tabs()), 14)
+            self.assertEqual(len(app.pages.tabs()), 16)
             self.assertEqual(
                 set(app.automation_detail_pages),
                 {
