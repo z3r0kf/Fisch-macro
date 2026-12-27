@@ -116,7 +116,12 @@ class BarReading:
 
 @dataclass(frozen=True)
 class RectangleReading:
-    """Normalized vertical bounds for the controlled rectangle and moving target."""
+    """Normalized horizontal bounds for the controlled rectangle and fish marker.
+
+    The legacy field names (top/bottom) are retained for profile/test
+    compatibility, but their values represent left/right fractions of the
+    calibrated horizontal reel track.
+    """
     rectangle_top: float
     rectangle_bottom: float
     target_top: float
@@ -158,7 +163,7 @@ class RectangleController:
     """Choose hold/release from measured positions; does not send inputs.
 
     hold_direction is +1 when holding moves the rectangle toward larger
-    normalized Y (down), and -1 when holding moves it toward smaller Y (up).
+    normalized X (right), and -1 when holding moves it toward smaller X (left).
     A small deadband avoids rapid toggling around the target centre.
     """
     def __init__(self, hold_direction: int = 1, deadband: float = 0.015,
@@ -190,10 +195,10 @@ class RectangleController:
             return ControlDecision(False, "overlap adequate; release and reassess",
                                    reading.overlap_ratio)
 
-        # To move toward a target below the rectangle (positive error), hold
-        # when holding moves toward larger Y. Reverse for the opposite direction.
-        move_toward_larger_y = error > 0
-        hold = move_toward_larger_y == (self.hold_direction == 1)
+        # To move toward a target to the right of the rectangle (positive
+        # error), hold when holding moves toward larger X. Reverse if calibrated.
+        move_toward_larger_x = error > 0
+        hold = move_toward_larger_x == (self.hold_direction == 1)
         self._last_decision = hold
         return ControlDecision(hold, "move toward target; re-evaluate next frame",
                                reading.overlap_ratio)
