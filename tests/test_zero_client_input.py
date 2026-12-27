@@ -246,7 +246,7 @@ class SafeInputTests(unittest.TestCase):
 
     def test_physical_mouse_event_filter_ignores_injected_events(self):
         is_manual = WindowsManualInputMonitor.mouse_event_is_manual
-        self.assertTrue(is_manual(0x0200, 0))  # physical mouse movement
+        self.assertFalse(is_manual(0x0200, 0))  # cursor movement alone is not takeover
         self.assertTrue(is_manual(0x0201, 0))  # physical left click
         self.assertFalse(is_manual(0x0200, 0x01))  # SendInput movement
         self.assertFalse(is_manual(0x0201, 0x01))  # SendInput click
