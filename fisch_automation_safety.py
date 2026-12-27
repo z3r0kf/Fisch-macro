@@ -27,6 +27,7 @@ class TransactionStatus(str, Enum):
     LIMIT_REACHED = "limit_reached"
     CONFIRMATION_REQUIRED = "confirmation_required"
     INVALID_COST = "invalid_cost"
+    BLOCKED_BY_PLAN = "blocked_by_plan"
 
 
 @dataclass(frozen=True)
@@ -142,6 +143,34 @@ class CostProtectionSettings:
         for budget in self.budgets.values():
             budget.currency_spent_session = 0
             budget.items_used_session = 0
+
+
+def authorize_planned_transaction(
+    settings: CostProtectionSettings,
+    feature: str,
+    plan_decision,
+    *,
+    currency_cost: int | None,
+    item_count: int | None,
+    confirmed: bool = False,
+) -> TransactionDecision:
+    """Join planner eligibility and transaction budgets at one fail-closed gate.
+
+    Optional automation adapters should call this immediately before each
+    purchase or item-consuming action. A planner's READY result is necessary
+    but never sufficient: feature enablement, explicit costs, per-action and
+    session limits, and confirmation are checked again here.
+    """
+    if getattr(plan_decision, "ready", False) is not True:
+        reason = getattr(plan_decision, "reason", "Planner did not approve this action.")
+        return TransactionDecision(
+            TransactionStatus.BLOCKED_BY_PLAN,
+            str(reason) if isinstance(reason, str) and reason else "Planner did not approve this action.",
+        )
+    return settings.authorize(
+        feature, currency_cost=currency_cost,
+        item_count=item_count, confirmed=confirmed,
+    )
 
 
 class CostProtectionStore:
