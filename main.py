@@ -75,8 +75,8 @@ class ZeroClient(ZeroClientEnhancements):
         self.window_target = None
         self.capture_health = CaptureHealthMonitor()
         root.title("Zero Client — Fisch")
-        root.geometry("790x660")
-        root.minsize(680, 570)
+        root.geometry("1240x860")
+        root.minsize(1040, 720)
         root.configure(bg=BG)
         self._build_styles()
         self._build_ui()
@@ -89,16 +89,52 @@ class ZeroClient(ZeroClientEnhancements):
         root.after(80, self._poll_frames)
 
     def _build_styles(self) -> None:
+        """Apply Zero Client's refreshed, high-contrast desktop design system."""
         style = ttk.Style()
         style.theme_use("clam")
-        style.configure("TButton", font=("Segoe UI", 9, "bold"),
-                        padding=(12, 9), background=PANEL2,
-                        foreground=TEXT, borderwidth=0)
-        style.map("TButton", background=[("active", "#344155")])
-        style.configure("TEntry", fieldbackground=PANEL2, foreground=TEXT,
-                        insertcolor=TEXT, padding=7)
-        style.configure("TLabel", background=BG, foreground=TEXT,
-                        font=("Segoe UI", 9))
+        style.configure(
+            "TButton", font=("Segoe UI Semibold", 9),
+            padding=(15, 10), background="#292039", foreground="#f5f1fb",
+            borderwidth=0, focusthickness=0, relief="flat")
+        style.map(
+            "TButton",
+            background=[("disabled", "#1b1723"), ("pressed", "#392a50"),
+                        ("active", "#493463")],
+            foreground=[("disabled", "#70697b"), ("active", "#ffffff")])
+        style.configure(
+            "Accent.TButton", font=("Segoe UI Semibold", 10),
+            padding=(18, 12), background="#8050d5", foreground="#ffffff",
+            borderwidth=0, focusthickness=0, relief="flat")
+        style.map("Accent.TButton",
+                  background=[("disabled", "#30263d"), ("pressed", "#6840ad"),
+                              ("active", "#9468e5")])
+        style.configure(
+            "Quiet.TButton", font=("Segoe UI", 9), padding=(12, 9),
+            background="#171321", foreground="#c9bddb", borderwidth=0)
+        style.map("Quiet.TButton", background=[("active", "#292039")])
+        style.configure(
+            "Nav.TButton", font=("Segoe UI Semibold", 9), anchor="w",
+            padding=(14, 11), background="#100d19", foreground="#a99eb9",
+            borderwidth=0, focusthickness=0)
+        style.map("Nav.TButton", background=[("active", "#282035")],
+                  foreground=[("active", "#ffffff")])
+        style.configure(
+            "TEntry", fieldbackground="#211a2d", foreground="#f5f1fb",
+            insertcolor="#ffffff", padding=(10, 9), borderwidth=1,
+            bordercolor="#3a3048")
+        style.configure(
+            "TCombobox", fieldbackground="#211a2d", foreground="#f5f1fb",
+            padding=(9, 8), arrowsize=13, borderwidth=0)
+        style.map("TCombobox",
+                  fieldbackground=[("readonly", "#211a2d"), ("active", "#30243f")],
+                  foreground=[("readonly", "#f5f1fb")])
+        style.configure("TCheckbutton", background="#171321",
+                        foreground="#eee8f7", font=("Segoe UI", 9), padding=5)
+        style.map("TCheckbutton", background=[("active", "#171321")],
+                  foreground=[("disabled", "#716a7c"), ("active", "#ffffff")])
+        style.configure("TScrollbar", background="#211a2d",
+                        troughcolor="#0b0a12", bordercolor="#0b0a12",
+                        arrowcolor="#b58cff")
         # Navigation is driven by the left rail; hide the duplicate notebook tab strip.
         style.layout("Zero.TNotebook", [("Notebook.client", {"sticky": "nswe"})])
 
@@ -147,13 +183,13 @@ class ZeroClient(ZeroClientEnhancements):
 
     def _build_ui(self) -> None:
         """Build an original, card-based dashboard with clear navigation."""
-        self.root.geometry("1040x760")
-        self.root.minsize(860, 650)
+        self.root.geometry("1240x860")
+        self.root.minsize(1040, 720)
 
         # App shell: slim navigation rail + content area.
         shell = tk.Frame(self.root, bg=BG)
         shell.pack(fill="both", expand=True)
-        sidebar = tk.Frame(shell, bg="#100d19", width=206)
+        sidebar = tk.Frame(shell, bg="#100d19", width=224)
         self.sidebar = sidebar
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
@@ -186,7 +222,7 @@ class ZeroClient(ZeroClientEnhancements):
         self.pages.add(self.dashboard_page, text="Dashboard")
         self.pages.add(self.capture_page, text="Capture")
         self.pages.add(self.settings_page, text="Settings")
-        self.pages.pack(fill="both", expand=True, padx=22, pady=(18, 8))
+        self.pages.pack(fill="both", expand=True, padx=28, pady=(24, 12))
 
         self.nav_frame = tk.Frame(sidebar, bg="#100d19")
         self.nav_frame.pack(fill="x")
