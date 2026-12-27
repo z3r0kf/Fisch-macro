@@ -36,6 +36,10 @@ class RodProfileTests(unittest.TestCase):
         self.assertFalse(RodProfile("Faster", lure_speed_percent=125.0).requires_shake)
         self.assertTrue(RodProfile("Nearly", lure_speed_percent=99.99).requires_shake)
         self.assertTrue(RodProfile("Unknown").requires_shake)
+        fast = RodProfile("Fast", shake_required=True, lure_speed_percent=100.0)
+        self.assertFalse(fast.create_state_machine().shake_required)
+        conservative = RodProfile("Unknown", shake_required=True)
+        self.assertTrue(conservative.create_state_machine().shake_required)
 
     def test_invalid_effective_lure_speed_is_rejected(self):
         for value in (float("nan"), float("inf"), True, "100", -1001, 10001):
