@@ -160,7 +160,7 @@ class MiguSlashHandler(_SignalHandler):
             candidates.add(min(max(x + half_width + self.clearance, half_width), 1.0 - half_width))
         safe = [
             candidate for candidate in candidates
-            if all(abs(candidate - x) > half_width + self.clearance for _, x in active)
+            if all(abs(candidate - x) >= half_width + self.clearance for _, x in active)
         ]
         if not safe:
             return HandlerUpdate(False, "No single control-bar position clears all visible Migu slash zones.")
