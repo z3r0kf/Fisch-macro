@@ -96,3 +96,30 @@ The capture dataset now accepts the complete standard-fishing label set: `cast_c
 
 
 Capture samples are now tagged with the active rod profile. Calibrated replay evaluation filters to that exact profile; older samples without a profile tag are intentionally excluded from profile-specific reports and should be recaptured. Do not combine samples captured with different rods, screen regions, UI scales or calibration versions.
+
+
+## Optional automation visible-state calibration
+
+The optional visual workflow layer is now implemented as a read-only, user-calibrated template suite in `fisch_optional_visuals.py`. It intentionally does not assume fixed screen coordinates, colours, button labels, costs or inventory values. Each feature requires its own captured templates and normalized regions:
+
+| Feature | Required visible checkpoints |
+|---|---|
+| Aquarium | panel, eligible item, success |
+| Totems | panel, eligible item, success |
+| Potions | panel, eligible item, success |
+| Fish appraisal | panel, selected target, fee visible, result |
+| Treasure appraisal | panel, fee visible, result |
+
+A workflow is not ready unless every pre-action checkpoint is detected. The post-action success/result checkpoint is separate and must be positively visible. These template detections are a foundation for calibration/replay; they do not yet parse currency, inventory counts, selected fish identity, mutation/weight or multiplier values. Those values must remain explicitly observed and validated by the transaction adapter before any spend. Do not wire a template match alone to a click or reroll.
+
+## Custom-rod labelled replay coverage
+
+The replay evaluator now routes Tranquility, MiguRod, Requiem, Oppressor, Verdant Oath and Dreambreaker through their existing screen-only detectors. Use a replay filtered to the exact rod profile. Detector exceptions are counted as errors, not negatives. Mastery labels remain separate; a label is not supported merely because it exists in the capture menu. Pinion's Aria, Lullaby, Stellarwave Melody, Bellona's War Axe, Halibut Harpoon, Splitbranch Twig, Castbound, Remembrance and Tryhard still need mechanic-specific detector implementations and labelled replay evidence before activation. Oppressor remains experimental and is not enabled as a supported fishing handler.
+
+## Expanded Windows regression matrix
+
+Automated geometry tests now include negative monitor coordinates, zero/inverted window dimensions, exact-edge non-overlap and DPI-awareness preference/fallback. Physical Windows validation must still be performed at 100%, 125%, 150% and 200% scaling; on mixed-DPI monitors; with Roblox moved between monitors; and through minimize/restore, maximize/restore, resize, alt-tab, display sleep/wake and shutdown while an input is held. CI cannot simulate these physical desktop conditions faithfully.
+
+## Final live validation record
+
+For each run, record: Zero Client commit, Windows build/artifact version, Windows scale and resolution, monitor arrangement, Roblox window size, rod and bait, shake requirement, calibration profile ID, number of casts, confirmed catches, false detections, missed detections, recovery events, focus-loss events and any manual intervention. Save representative positive and negative captures locally with labels. Do not upload screenshots containing private account details. A release candidate needs repeated safe catches and measured detector precision/recall on the actual machine; passing unit tests is not a substitute.
