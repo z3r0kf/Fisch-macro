@@ -90,6 +90,24 @@ class ShutdownStatusTests(unittest.TestCase):
         self.assertEqual(app.status.options["text"], warning)
         self.assertFalse(app.running)
 
+    def test_window_close_is_blocked_when_owned_input_release_is_unconfirmed(self):
+        app = object.__new__(main.ZeroClient)
+        inputs = FakeInputs(held=("left",))
+        app.closing = False
+        app._stop = lambda: None
+        app._unreleased_input_controller = inputs
+        app.root = type("Root", (), {"destroy": lambda self: setattr(self, "destroyed", True)})()
+        app.root.destroyed = False
+
+        from unittest.mock import patch
+        with patch.object(main.messagebox, "showwarning") as warning:
+            app.close()
+
+        self.assertFalse(app.closing)
+        self.assertFalse(app.root.destroyed)
+        self.assertTrue(inputs.close_called)
+        warning.assert_called_once()
+
     def test_confirmed_release_reports_success_without_false_warning(self):
         inputs = FakeInputs()
         app = self.make_app(inputs)
