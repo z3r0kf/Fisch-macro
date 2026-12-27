@@ -31,6 +31,7 @@ class CustomRodVisualCalibration:
     lane_keys: tuple[str, str, str, str] = ("a", "s", "k", "l")
     control_left_key: str = "left"
     control_right_key: str = "right"
+    rhythm_key: str = "space"
     special_key: str = "right"
 
     def __post_init__(self):
@@ -62,6 +63,7 @@ class CustomRodVisualCalibration:
             raise ValueError("four distinct non-empty lane keys are required")
         for name, key in (("control_left_key", self.control_left_key),
                           ("control_right_key", self.control_right_key),
+                          ("rhythm_key", self.rhythm_key),
                           ("special_key", self.special_key)):
             if not isinstance(key, str) or not key.strip():
                 raise ValueError(f"{name} must be non-empty text")
@@ -211,6 +213,7 @@ class CustomRodVisualCalibrationStore:
             "lane_keys": list(calibration.lane_keys),
             "control_left_key": calibration.control_left_key,
             "control_right_key": calibration.control_right_key,
+            "rhythm_key": calibration.rhythm_key,
             "special_key": calibration.special_key,
         }
         path = self._path(calibration.rod_name)
@@ -249,6 +252,7 @@ class CustomRodVisualCalibrationStore:
             lane_keys=tuple(payload.get("lane_keys", ("a", "s", "k", "l"))),
             control_left_key=payload.get("control_left_key", "left"),
             control_right_key=payload.get("control_right_key", "right"),
+            rhythm_key=payload.get("rhythm_key", "space"),
             special_key=payload.get("special_key", "right"),
         )
 
