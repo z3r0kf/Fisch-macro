@@ -20,9 +20,13 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 
 ## B. Application experience and navigation
 - [~] Original purple/black visual identity and smiling sunglasses monkey mascot.
-- [~] Dashboard, Automations, Capture, Settings, Statistics, Logs and Rod Profiles navigation.
-- [~] Right-side settings drawer and global automation controls.
-- [ ] Complete the requested Dashboard, Auto Fishing, Auto Aquarium, Auto Totems, Auto Potions, Fish Appraisal, Treasure Appraisal, Weather, Disconnect/Reconnect, Capture/Calibration, Rod Profiles, Statistics, Logs and Settings information architecture.
+- [~] Dashboard state cards for monitor, pixel activity, Auto Fishing runtime, active rod and confirmed catches; state is wired to monitor lifecycle and fishing runtime snapshots. Visual verification on a real Windows desktop remains outstanding.
+- [~] Dedicated navigation surfaces for Dashboard, Automations, Capture, Settings, Statistics, Logs, Rod Profiles, Auto Fishing, Auto Aquarium, Auto Totems, Auto Potions, Fish Appraisal, Treasure Appraisal, Weather, Disconnect & Reconnect, and Discord & Reports. Unfinished game-input features remain explicitly locked.
+- [~] Right-side settings/account drawer with Escape, close-button and outside-click dismissal, resize alignment, shared automation preferences and six editable/conflict-checked keybinds. Real Windows hotkey testing remains outstanding.
+- [~] Auto Fishing page with live runtime state, selected rod profile, confirmed-catch count, start/stop, emergency-stop, pause-all and calibration shortcuts.
+- [~] Rod profile selector synchronised across dashboard, Auto Fishing page and settings drawer; per-rod calibration wizard, regions, templates, HSV sampling and frame testing are integrated. Calibration accuracy still requires real-game trials.
+- [~] Statistics refresh from live monitor/fishing session counters; bounded searchable severity-filtered log viewer is integrated.
+- [ ] Complete real Windows desktop visual/accessibility/resizing validation for all new surfaces and verify every keybind physically.
 - [ ] Add consistent page headers, empty states, loading states, disabled reasons, error states and success feedback.
 - [ ] Make layout responsive at minimum supported window size and common display scaling.
 - [ ] Verify keyboard navigation, focus indicators, screen-reader labels and sensible tab order.
