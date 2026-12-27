@@ -35,6 +35,7 @@ class CustomRodVisualCalibration:
     special_key: str = "right"
     variant_name: str = ""
     mastery_unlocked: bool = False
+    progress_threshold: float | None = None
 
     def __post_init__(self):
         if not isinstance(self.rod_name, str) or not self.rod_name.strip():
@@ -59,6 +60,12 @@ class CustomRodVisualCalibration:
             raise ValueError("minimum_confidence must be finite and in [0.5, 1]")
         if type(self.minimum_component_area) is not int or self.minimum_component_area < 1:
             raise ValueError("minimum_component_area must be a positive integer")
+        if self.progress_threshold is not None and (
+                isinstance(self.progress_threshold, bool)
+                or not isinstance(self.progress_threshold, (int, float))
+                or not math.isfinite(self.progress_threshold)
+                or not 0.05 <= self.progress_threshold <= 0.95):
+            raise ValueError("progress_threshold must be finite and in [0.05, 0.95]")
         if self.hit_line_y is not None and (
                 isinstance(self.hit_line_y, bool)
                 or not isinstance(self.hit_line_y, (int, float))
@@ -169,6 +176,33 @@ def detect_custom_rod_signals(frame: Image.Image, calibration: CustomRodVisualCa
         return {**_meta(sequence, captured_at, now, confidence),
                 "safe_input_window_id": event, "fish_inside_control": bool(inside),
                 "safe_input_window": window is not None}
+    if name == "verdant oath":
+        if calibration.secondary_color is None:
+            raise ValueError("Verdant Oath requires a separately calibrated green safe-zone colour")
+        _, zones = _components(frame, calibration, calibration.secondary_color)
+        if len(primary) != 1 or len(zones) != 1:
+            raise ValueError("Verdant Oath requires exactly one fish marker and one green safe-zone detection")
+        fish, zone = primary[0], zones[0]
+        left, right = zone.left / crop.width, zone.right / crop.width
+        fish_x = fish.centroid_x / crop.width
+        if left >= right:
+            raise ValueError("Verdant Oath safe-zone geometry is invalid")
+        confidence = min(fish.confidence, zone.confidence)
+        return {**_meta(sequence, captured_at, now, confidence),
+                "control": {"left": left, "right": right},
+                "fish": {"id": f"fish-{round(fish.centroid_x)}", "x": fish_x,
+                         "confidence": fish.confidence},
+                "zone_confidence": zone.confidence}
+    if name == "dreambreaker":
+        if calibration.progress_threshold is None:
+            raise ValueError("Dreambreaker requires an explicitly calibrated reversal progress threshold")
+        if len(primary) != 1:
+            raise ValueError("Dreambreaker requires exactly one visible progress-fill component")
+        fill = primary[0]
+        progress = fill.width / crop.width
+        return {**_meta(sequence, captured_at, now, fill.confidence),
+                "progress": progress,
+                "control_reversed": progress >= calibration.progress_threshold}
     if name == "oppressor":
         if calibration.secondary_color is None:
             raise ValueError("Oppressor requires a separately calibrated control-bar colour")
@@ -226,6 +260,7 @@ class CustomRodVisualCalibrationStore:
             "rod_name": calibration.rod_name,
             "variant_name": calibration.variant_name,
             "mastery_unlocked": calibration.mastery_unlocked,
+            "progress_threshold": calibration.progress_threshold,
             "region": asdict(calibration.region),
             "primary_color": self._colour(calibration.primary_color),
             "secondary_color": self._colour(calibration.secondary_color),
@@ -269,6 +304,7 @@ class CustomRodVisualCalibrationStore:
             rod_name=payload["rod_name"],
             variant_name=payload.get("variant_name", ""),
             mastery_unlocked=payload.get("mastery_unlocked", False),
+            progress_threshold=payload.get("progress_threshold"),
             region=NormalizedRegion(**region),
             primary_color=colour("primary_color"),
             secondary_color=colour("secondary_color"),
