@@ -8,7 +8,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Windows build pipeline and installer smoke-test path exist.
 - [x] Python unit-test workflow exists.
 - [x] Rod regression workflow exists.
-- [~] Confirm fresh CI runs for each change batch; unit and rod regression workflows have passed on the settings-hardening batch, while the newest diagnostics batch is running.
+- [~] Confirm fresh CI runs for each change batch; rod regressions passed on the diagnostics batch. The full suite exposed one timestamped log-level parsing bug (242/243 tests passed); a fix is committed and awaits its rerun.
 - [ ] Confirm the complete release-validation workflow on the latest branch head; the Windows installer workflow has been cancelled on earlier rapid pushes and is still required.
 - [ ] Run the complete test suite on a clean Windows 10/11 environment.
 - [ ] Verify clean install, upgrade, repair, uninstall and reinstall.
