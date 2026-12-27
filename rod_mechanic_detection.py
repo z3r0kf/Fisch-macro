@@ -35,7 +35,7 @@ LULLABY_VARIANTS = {
 class RodMechanicCalibration:
     rod_name: str
     region: NormalizedRegion
-    primary_color: HSVRange
+    primary_color: HSVRange | None
     secondary_color: HSVRange | None = None
     tertiary_color: HSVRange | None = None
     hit_line_y: float | None = None
@@ -54,8 +54,11 @@ class RodMechanicCalibration:
             raise ValueError("rod_name is required")
         if not isinstance(self.region, NormalizedRegion):
             raise TypeError("region must be a NormalizedRegion")
-        if not isinstance(self.primary_color, HSVRange):
-            raise TypeError("primary_color must be an HSVRange")
+        template_only = self.rod_name.casefold() in {"stellarwave melody", "splitbranch twig"}
+        if self.primary_color is not None and not isinstance(self.primary_color, HSVRange):
+            raise TypeError("primary_color must be an HSVRange or None")
+        if self.primary_color is None and not template_only:
+            raise TypeError("colour-driven rod mechanics require a calibrated primary_color")
         for name in ("secondary_color", "tertiary_color"):
             value = getattr(self, name)
             if value is not None and not isinstance(value, HSVRange):
@@ -159,7 +162,10 @@ def detect_rod_mechanic_signals(
         raise TypeError("calibration must be RodMechanicCalibration")
     name = calibration.rod_name.casefold().replace("'", "")
     meta = _fresh(sequence, captured_at, now)
-    crop, primary = _components(frame, calibration, calibration.primary_color)
+    crop = calibration.region.crop(frame)
+    primary = []
+    if calibration.primary_color is not None:
+        _, primary = _components(frame, calibration, calibration.primary_color)
 
     if name in {"pinions aria", "pinion aria"}:
         if calibration.hit_line_y is None:
