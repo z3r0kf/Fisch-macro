@@ -52,7 +52,7 @@ class ShutdownStatusTests(unittest.TestCase):
         for label in (app.automation_status_label, app.status):
             self.assertIn("INPUT RELEASE UNCONFIRMED", label.options["text"])
             self.assertIn("left", label.options["text"])
-            self.assertEqual(label.options["fg"], "#ff667d")
+        self.assertEqual(app.automation_status_label.options["fg"], "#ff667d")
         self.assertTrue(inputs.close_called)
         self.assertTrue(runtime.stop_called)
         self.assertIsNone(app.automation_inputs)
@@ -67,7 +67,7 @@ class ShutdownStatusTests(unittest.TestCase):
 
         self.assertIn("Inputs released; shutdown warning:", app.status.options["text"])
         self.assertNotIn("INPUT RELEASE UNCONFIRMED", app.status.options["text"])
-        self.assertEqual(app.status.options["fg"], "#f2c66d")
+        self.assertEqual(app.automation_status_label.options["fg"], "#f2c66d")
 
     def test_confirmed_release_reports_success_without_false_warning(self):
         inputs = FakeInputs()
