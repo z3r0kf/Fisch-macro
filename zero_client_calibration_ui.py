@@ -676,6 +676,7 @@ class CalibrationToolsMixin:
 
         rod_var = field("Rod", self.active_rod_profile_name)
         variant_var = field("Variant / form", "")
+        hit_line_var = field("Hit line Y (0–1)", "0.5")
         mastery_var = tk.BooleanVar(value=False)
         mastery_row = tk.Frame(form, bg="#0b0a12")
         mastery_row.pack(fill="x", pady=4)
@@ -795,7 +796,7 @@ class CalibrationToolsMixin:
                     region=samples["region"], primary_color=samples["primary_color"],
                     secondary_color=samples["secondary_color"],
                     tertiary_color=samples["tertiary_color"],
-                    hit_line_y=0.5 if name == "Tranquility" else None)
+                    hit_line_y=(float(hit_line_var.get()) if name == "Tranquility" else None))
                 path = CustomRodVisualCalibrationStore().save(calibration)
             except Exception as exc:
                 messagebox.showerror("Custom calibration", str(exc), parent=window)
