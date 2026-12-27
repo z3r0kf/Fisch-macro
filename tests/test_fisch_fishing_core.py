@@ -67,7 +67,7 @@ class FishingCoreTests(unittest.TestCase):
         self.assertFalse(choose_cast_release(BarReading(.2, .1, .3, .4)))
 
     def test_detector_readings_reject_boolean_and_non_finite_values(self):
-        for value in (True, False, float("nan"), float("inf"), "0.5"):
+        for value in (True, False, float("nan"), float("inf"), "0.5", 10 ** 400):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     BarReading(value, .1, .3, .99)
