@@ -2,7 +2,7 @@ import unittest
 
 from rod_custom_handlers import (
     MiguSlashHandler, OppressorParryHandler, RequiemRhythmHandler,
-    TranquilityLaneHandler,
+    TranquilityLaneHandler, OrderedSequenceHandler, DualMarkerHandler,
 )
 
 
@@ -142,6 +142,48 @@ class CustomRodHandlerTests(unittest.TestCase):
         self.assertFalse(handler.update(None, signals(3, **{k:v for k,v in sample.items() if k not in {"confidence","age_seconds","sequence"}})).safe)
         handler.stop()
 
+
+
+    def test_ordered_sequence_taps_only_explicit_active_steps_once(self):
+        handler = OrderedSequenceHandler(); handler.start()
+        first = handler.update(None, signals(1, sequence_id="zodiac-1",
+            active_step={"id":"step-1","key":"q","active":True,"confidence":0.99}))
+        duplicate = handler.update(None, signals(2, sequence_id="zodiac-1",
+            active_step={"id":"step-1","key":"q","active":True,"confidence":0.99}))
+        inactive = handler.update(None, signals(3, sequence_id="zodiac-1",
+            active_step={"id":"step-2","key":"w","active":False,"confidence":0.99}))
+        self.assertEqual([(a.kind, a.key) for a in first.actions], [("key_tap", "q")])
+        self.assertEqual(duplicate.actions, ())
+        self.assertEqual(inactive.actions, ())
+
+    def test_ordered_sequence_rejects_low_confidence_steps(self):
+        handler = OrderedSequenceHandler(); handler.start()
+        result = handler.update(None, signals(1, sequence_id="zodiac-1",
+            active_step={"id":"step-1","key":"q","active":True,"confidence":0.6}))
+        self.assertFalse(result.safe)
+        self.assertEqual(result.actions, ())
+
+    def test_dual_marker_handler_centres_only_when_both_fit(self):
+        handler = DualMarkerHandler(); handler.start()
+        result = handler.update(None, signals(1, control={"left":0.35,"right":0.65},
+            markers=[{"id":"fish-a","x":0.46,"confidence":0.99},
+                     {"id":"fish-b","x":0.54,"confidence":0.99}]))
+        self.assertTrue(result.safe)
+        self.assertEqual(len(result.actions), 1)
+        self.assertEqual(result.actions[0].kind, "align_control")
+        self.assertAlmostEqual(result.actions[0].target_x, 0.5)
+        again = handler.update(None, signals(2, control={"left":0.35,"right":0.65},
+            markers=[{"id":"fish-a","x":0.46,"confidence":0.99},
+                     {"id":"fish-b","x":0.54,"confidence":0.99}]))
+        self.assertEqual(again.actions, ())
+
+    def test_dual_marker_handler_fails_closed_if_targets_cannot_fit(self):
+        handler = DualMarkerHandler(); handler.start()
+        result = handler.update(None, signals(1, control={"left":0.4,"right":0.6},
+            markers=[{"id":"fish-a","x":0.2,"confidence":0.99},
+                     {"id":"fish-b","x":0.8,"confidence":0.99}]))
+        self.assertFalse(result.safe)
+        self.assertEqual(result.actions, ())
 
 if __name__ == "__main__":
     unittest.main()
