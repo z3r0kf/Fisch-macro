@@ -17,7 +17,7 @@ $("start-fishing").addEventListener("click",async()=>{const r=await callApi("sta
 $("stop-fishing").addEventListener("click",async()=>{const r=await callApi("stop_fishing");if(r?.ok)toast("Fishing stopped; owned inputs have been released.");});
 $("connection").addEventListener("click",async()=>{const r=await callApi("rescan_roblox");if(r?.found){$("connection").innerHTML='<span class="dot green"></span><span>Connected</span><b>⌄</b>';toast("Roblox window detected.");}else{$("connection").innerHTML='<span class="dot red"></span><span>Not Found</span><b>⌄</b>';toast("Roblox Player window was not found.");}});
 $("fisch-button").addEventListener("click",()=>callApi("focus_roblox"));
-$("updates-button").addEventListener("click",async()=>{const r=await callApi("check_updates");if(r?.ok)$("version-status").textContent="Update check complete";});
+$("updates-button").addEventListener("click",async()=>{const r=await callApi("check_updates");if(r?.ok){$("version-status").textContent="Latest: "+r.value.tag;$("version-status").title=r.value.url;toast("Latest release checked: "+r.value.tag);}else{$("version-status").textContent="Update check failed";}});
 $("minimise").addEventListener("click",()=>callApi("minimize"));
 $("maximise").addEventListener("click",()=>callApi("toggle_maximize"));
 $("close").addEventListener("click",()=>callApi("close"));

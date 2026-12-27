@@ -31,6 +31,14 @@ class ZeroClientBridge:
             busy_provider=lambda: getattr(backend, "automation_runtime", None) is not None,
         )
 
+    def _direct(self, callback):
+        """Run thread-safe workspace/storage operations without scheduling Tk."""
+        try:
+            with self._calibration_lock:
+                return {"ok": True, "value": callback()}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc) or type(exc).__name__}
+
     def _on_tk(self, callback, timeout=12):
         result = {}
         done = threading.Event()
@@ -98,7 +106,7 @@ class ZeroClientBridge:
                 "detectors": ["untested"] * 5,
                 "username": "Z3R0F",
             }
-        result = self._on_tk(read)
+        result = self._direct(read)
         if not result["ok"]:
             return result
         try:
@@ -155,7 +163,7 @@ class ZeroClientBridge:
                 elif key == "perfect_cast":
                     (runtime or engine).set_perfect_cast_enabled(bool(enabled))
             return bool(getattr(prefs, key))
-        return self._on_tk(update)
+        return self._direct(update)
 
     def get_workspace_data(self):
         def read():
@@ -193,7 +201,7 @@ class ZeroClientBridge:
                 "sessions": int(data.get("sessions", 0) or 0),
                 "logs": log_text,
             }
-        return self._on_tk(read)
+        return self._direct(read)
 
     def update_setting(self, key, value):
         allowed = {"username", "always_on_top", "rod_hotbar_key",
@@ -230,7 +238,7 @@ class ZeroClientBridge:
             if hasattr(self.backend, "logger"):
                 self.backend.logger.info("Setting updated: %s", key)
             return value
-        return self._on_tk(save)
+        return self._direct(save)
 
     def update_keybinds(self, values):
         def save():
@@ -276,7 +284,7 @@ class ZeroClientBridge:
             LOG_FILE.write_text("", encoding="utf-8")
             self.backend.logger.info("Log history cleared from the Zero Client interface.")
             return True
-        return self._on_tk(clear)
+        return self._direct(clear)
 
     def test_detectors(self):
         try:
@@ -366,9 +374,8 @@ class ZeroClientBridge:
             self.backend.active_rod_profile_name = profile.name
             self.backend.rod_profile_selection_path.parent.mkdir(parents=True, exist_ok=True)
             self.backend.rod_profile_selection_path.write_text(profile.name, encoding="utf-8")
-            self.backend._refresh_rod_profile_controls()
             return {"profiles": [item.name for item in profiles], "active": profile.name}
-        return self._on_tk(save)
+        return self._direct(save)
 
     def duplicate_rod_profile(self, name):
         def duplicate():
@@ -385,9 +392,8 @@ class ZeroClientBridge:
             clone = dataclasses.replace(source, name=candidate)
             self.backend.rod_profiles.append(clone)
             self.backend.rod_profile_store.save(self.backend.rod_profiles)
-            self.backend._refresh_rod_profile_controls()
             return candidate
-        return self._on_tk(duplicate)
+        return self._direct(duplicate)
 
     def delete_rod_profile(self, name):
         def delete():
@@ -400,9 +406,8 @@ class ZeroClientBridge:
                 self.backend.active_rod_profile_name = profiles[0].name
                 self.backend.rod_profile_selection_path.write_text(
                     self.backend.active_rod_profile_name, encoding="utf-8")
-            self.backend._refresh_rod_profile_controls()
             return self.backend.active_rod_profile_name
-        return self._on_tk(delete)
+        return self._direct(delete)
 
     def select_rod_profile(self, name):
         def select():
@@ -414,24 +419,28 @@ class ZeroClientBridge:
             self.backend.active_rod_profile_name = profile.name
             self.backend.rod_profile_selection_path.parent.mkdir(parents=True, exist_ok=True)
             self.backend.rod_profile_selection_path.write_text(profile.name, encoding="utf-8")
-            self.backend._refresh_rod_profile_controls()
             return profile.name
-        return self._on_tk(select)
+        return self._direct(select)
 
     def open_statistics(self):
-        return self._on_tk(self.backend._show_stats)
+        return {"ok": True, "value": "statistics"}
 
     def open_logs(self):
-        return self._on_tk(self.backend._open_log)
+        return {"ok": True, "value": "logs"}
 
     def open_rod_profiles(self):
-        return self._on_tk(self.backend._open_rod_profiles_manager)
+        return {"ok": True, "value": "rods"}
 
     def open_calibration(self):
         return self.get_calibration_state()
 
     def check_updates(self):
-        return self._on_tk(self.backend._check_updates, timeout=20)
+        try:
+            from zero_client_core import check_latest_release
+            release = check_latest_release(timeout=8)
+            return {"ok": True, "value": {"tag": release["tag"], "url": release["url"]}}
+        except Exception as exc:
+            return {"ok": False, "error": "Update check failed: " + str(exc)}
 
     def open_discord(self):
         if not DISCORD_URL:
