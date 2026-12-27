@@ -1,5 +1,6 @@
 import unittest
 
+import main
 from zero_client_ui_enhancements import ZeroClientEnhancements
 
 
@@ -68,6 +69,26 @@ class ShutdownStatusTests(unittest.TestCase):
         self.assertIn("Inputs released; shutdown warning:", app.status.options["text"])
         self.assertNotIn("INPUT RELEASE UNCONFIRMED", app.status.options["text"])
         self.assertEqual(app.automation_status_label.options["fg"], "#f2c66d")
+
+    def test_emergency_stop_does_not_overwrite_input_release_warning(self):
+        app = object.__new__(main.ZeroClient)
+        warning = "STOPPED · INPUT RELEASE UNCONFIRMED (left). Verify controls."
+        app._stop_fisch_automation = lambda persist=True: setattr(
+            app, "_last_input_shutdown_status", warning)
+        app.running = True
+        app.stop_event = type("Event", (), {"set": lambda self: None})()
+        app.stats = type("Stats", (), {"stop": lambda self: None})()
+        app.logger = type("Logger", (), {"info": lambda self, message: None})()
+        app.start_button = FakeLabel()
+        app.activity = FakeLabel()
+        app.monitor_metric = FakeLabel()
+        app.sidebar_state = FakeLabel()
+        app.status = FakeLabel()
+
+        app._stop()
+
+        self.assertEqual(app.status.options["text"], warning)
+        self.assertFalse(app.running)
 
     def test_confirmed_release_reports_success_without_false_warning(self):
         inputs = FakeInputs()
