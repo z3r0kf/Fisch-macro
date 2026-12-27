@@ -134,7 +134,7 @@ class AutomationEngineTests(unittest.TestCase):
         thresholds = DetectorThresholds(
             shake_confidence=0.91, bite_confidence=0.92,
             reel_confidence=0.93, catch_confidence=0.94,
-            stable_frames=4,
+            failure_confidence=0.95, stable_frames=4,
         )
         calibration = FischCalibration(
             "Test Rod", shake_required=True,
@@ -149,6 +149,7 @@ class AutomationEngineTests(unittest.TestCase):
         self.assertEqual(engine.minigame_gate.minimum_confidence, 0.93)
         self.assertEqual(engine.catch_gate.required_frames, 4)
         self.assertEqual(engine.catch_gate.minimum_confidence, 0.94)
+        self.assertEqual(engine.failure_gate.minimum_confidence, 0.95)
 
     def test_saved_automation_modes_are_applied_to_controllers(self):
         engine = self.make_engine(
