@@ -29,6 +29,8 @@ class HandlerKind(str, Enum):
     MIGU_SLASHES = "migu_slashes"
     REQUIEM_RHYTHM = "requiem_rhythm"
     OPPRESSOR_PARRY = "oppressor_parry"
+    ORDERED_SEQUENCE = "ordered_sequence"
+    DUAL_MARKER = "dual_marker"
     CUSTOM_UNVERIFIED = "custom_unverified"
 
 
