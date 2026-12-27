@@ -6,6 +6,7 @@ from pathlib import Path
 from PIL import Image
 
 from fisch_replay import CaptureReplay
+from zero_client_capture import CaptureDataset
 
 
 class CaptureReplayTests(unittest.TestCase):
@@ -24,6 +25,18 @@ class CaptureReplayTests(unittest.TestCase):
             "profile_name": profile_name,
         }
         (folder / (name + ".json")).write_text(json.dumps(metadata), encoding="utf-8")
+
+
+    def test_replay_rejects_capture_whose_image_hash_no_longer_matches(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            image_path, _ = CaptureDataset(root).save_sample(
+                Image.new("RGB", (12, 8), "purple"), "bite_indicator",
+                {"left": 0, "top": 0, "width": 12, "height": 8})
+            image_path.write_bytes(b"tampered")
+            replay = CaptureReplay(root)
+            self.assertEqual(list(replay.frames()), [])
+            self.assertTrue(any("SHA-256" in issue.reason for issue in replay.issues))
 
     def test_loads_frames_in_capture_time_order(self):
         with tempfile.TemporaryDirectory() as temp:
