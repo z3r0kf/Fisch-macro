@@ -172,7 +172,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Standard-rod capability reporting now labels the integrated engine `experimental` until repeated live-game validation is complete.
 - [x] Cross-check all 16 Image/Color-mode and 6 Memory-only custom rod names from ExoPanda's public guide; keep every custom handler unavailable until an independent tested handler is registered.
 - [x] Prevent generic STANDARD or CUSTOM_UNVERIFIED registry entries from enabling unsupported rods; only dedicated custom handler kinds may be registered.
-- [x] Latest CI evidence on `361c629b56f674d36fe3535a31ce40449e44da4b`: 261 unit tests passed; rod regression suites passed (31 + 23 tests); Windows executable and installer built; silent install and uninstall smoke tests passed; artifact `ZeroClient-Windows` uploaded.
+- [x] Latest CI evidence on `6e5d4f182fa81758901274ad9a2527287920e1b3`: 298 unit tests passed (1 skipped); rod regression suites passed (32 + 35 tests); Windows executable and installer built; silent install and uninstall smoke tests passed; artifact `ZeroClient-Windows` uploaded.
 - [ ] Complete manual live Fisch validation; CI does not prove game-screen detector accuracy.
 
 ## Latest working slice (2026-12-27)
@@ -184,7 +184,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Require a fresh stable bite signal after the shake stage instead of reusing the shake-stage temporal gate count.
 - [x] Ensure one failing cleanup operation cannot skip subsequent reel/input cleanup.
 - [x] Reject generic standard/unverified rod handler registration so unsupported custom rods cannot be enabled by a catch-all handler.
-- [ ] Run the new tests and Windows low-level hook implementation in a fresh green CI run; physical hook behaviour still needs real Windows validation.
+- [x] Run the new tests and Windows low-level hook implementation in a fresh green CI run; physical hook behaviour still needs real Windows validation.
 - [ ] Verify close-window retry behaviour on a real Windows desktop with a deliberately failing/recovering input backend and blocked capture/fishing workers.
 
 - [x] Fail closed if Windows takeover hooks cannot be installed; automation does not arm without the monitor.
