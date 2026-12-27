@@ -159,4 +159,3 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Cross-check all 16 Image/Color-mode and 6 Memory-only custom rod names from ExoPanda's public guide; keep every custom handler unavailable until an independent tested handler is registered.
 - [x] Latest CI evidence on `361c629b56f674d36fe3535a31ce40449e44da4b`: 261 unit tests passed; rod regression suites passed (31 + 23 tests); Windows executable and installer built; silent install and uninstall smoke tests passed; artifact `ZeroClient-Windows` uploaded.
 - [ ] Complete manual live Fisch validation; CI does not prove game-screen detector accuracy.
-- [ ] Complete manual live Fisch validation; CI does not prove game-screen detector accuracy.
