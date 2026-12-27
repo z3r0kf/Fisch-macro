@@ -95,7 +95,7 @@
 - [ ] Missing/incomplete calibration produces clear error.
 - [ ] Stop Fishing works and releases owned inputs.
 - [ ] Stop button disabled while idle and enabled while running.
-- [ ] Rod Selection dropdown lists saved Rod Profiles.
+- [x] Rod Selection dropdown lists saved Rod Profiles.
 - [ ] All Rods selection works if supported by engine.
 - [ ] Auto Reel switch works and syncs with Automations page.
 - [ ] Auto Cast switch works and syncs with Automations page.
@@ -199,7 +199,7 @@
 - [ ] Store bar colours.
 - [ ] Store colour tolerance.
 - [ ] Store reel timing.
-- [ ] Profile selector updates Dashboard and fishing engine.
+- [x] Profile selector updates Dashboard and fishing engine (blocked while fishing is active).
 - [ ] Profile data survives restart.
 - [ ] Rod-specific mechanics are **test in Roblox**.
 
@@ -258,7 +258,7 @@
 - Rod regression tests run **52165768658**: success.
 - Artifact: `ZeroClient-Windows`, 81,568,409 bytes, expires 2027-03-27.
 - The Windows workflow passing is CI evidence; it does not prove the app has been run on the user's desktop or in live Fisch.
-- `reference.png` was not found in the branch tree or main branch tree when checked. Asset creation and pixel comparison remain blocked until the image is actually committed/uploaded to the repository or attached to this conversation.
+- The UI reference image was found in the user file Library as `Zero Client Fisch Dashboard.png` and inspected at 1672×941. It is not committed in the branch; four visual crops were prepared locally, but the PNG assets still need to be added under `/assets` and wired into the UI. No Fisch gameplay screenshots were found, so detector calibration still needs actual game captures.
 - Discord invite remains unset; latest user message contained the placeholder `[YOUR LINK, or "none yet"]`, not a usable invite URL.
 
 
@@ -325,3 +325,10 @@
 - Awaiting CI for this engine integration.
 
 - Windows CI exposed an incorrect text replacement that placed a fishing timer cleanup in UI initialisation. It has been moved into the actual stop path; the Windows build is being rerun on the corrected commit.
+
+
+## Dashboard rod selection — 2026-12-27
+- Replaced the non-functional "All Rods" button with a real dropdown populated from saved rod profiles.
+- Selecting a profile updates the persistent active profile and the fishing engine's next start; profile changes are rejected while the engine is running.
+- Dashboard dropdown options stay in sync with the Rod Profiles page and active profile after refresh.
+- Awaiting current-commit CI verification.

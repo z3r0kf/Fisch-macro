@@ -24,7 +24,16 @@ $("close").addEventListener("click",()=>callApi("close"));
 document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.action;if(a==="settings")setPage("settings");else if(a==="logs")setPage("logs");else if(a==="calibrate")callApi("open_calibration");else if(a==="test")runDetectorTest();}));
 $("test-detectors").addEventListener("click",runDetectorTest);
 async function runDetectorTest(){const r=await callApi("test_detectors");if(r?.ok)toast(typeof r.value==="string"?r.value:"Detector test started.");}
-$("rod-select-button").addEventListener("click",()=>setPage("rods"));
+function renderRodSelect(){
+ const select=$("rod-select");if(!select||!workspace)return;
+ const profiles=workspace.profiles||[],signature=profiles.map(p=>p.name).join("|")+"::"+workspace.activeRod;
+ if(select.dataset.signature===signature)return;
+ select.dataset.signature=signature;
+ select.innerHTML=profiles.length?profiles.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.name)+'</option>').join(""):'<option value="">No saved profiles</option>';
+ select.disabled=!profiles.length;
+ select.value=workspace.activeRod||profiles[0]?.name||"";
+}
+$("rod-select").addEventListener("change",async()=>{const name=$("rod-select").value;if(!name)return;const r=await callApi("select_rod_profile",name);if(r?.ok){workspace.activeRod=name;renderRodSelect();toast("Active rod profile changed.");}else renderRodSelect();});
 $("discord-button").addEventListener("click",()=>callApi("open_discord"));
 ["auto-reel","auto-cast","auto-shake"].forEach(id=>$(id).addEventListener("change",async()=>{const key=id==="auto-reel"?"auto_reel":id==="auto-shake"?"auto_shake":"perfect_cast";const r=await callApi("set_automation",key,$(id).checked);if(!r?.ok)$(id).checked=!$(id).checked;else if(workspace){workspace.automations[key]=$(id).checked;updateAutomationBadge();toast("Automation preference saved.");}}));
 function fmt(sec){sec=Math.max(0,Math.floor(sec));return [Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(v=>String(v).padStart(2,"0")).join(":");}
@@ -39,7 +48,7 @@ function applyState(payload){if(!payload?.ok||!payload.value)return;const s=payl
  $("auto-reel").checked=!!s.autoReel;$("auto-shake").checked=!!s.autoShake;
  if(workspace){$("auto-cast").checked=!!s.autoCast;$("auto-catch").checked=true;updateAutomationBadge();}
 }
-async function refresh(){if(!window.pywebview?.api)return;const [state,data]=await Promise.all([callApi("get_state"),callApi("get_workspace_data")]);applyState(state);if(data?.ok){workspace=data.value;if(currentPage!=="dashboard" && $("page-view").dataset.renderedPage!==currentPage)renderPage(currentPage);$("welcome-username").textContent=workspace.settings?.username||"Z3R0F";updateAutomationBadge();}}
+async function refresh(){if(!window.pywebview?.api)return;const [state,data]=await Promise.all([callApi("get_state"),callApi("get_workspace_data")]);applyState(state);if(data?.ok){workspace=data.value;renderRodSelect();if(currentPage!=="dashboard" && $("page-view").dataset.renderedPage!==currentPage)renderPage(currentPage);$("welcome-username").textContent=workspace.settings?.username||"Z3R0F";updateAutomationBadge();}}
 window.addEventListener("pywebviewready",()=>{refresh();setInterval(refresh,1500);});
 document.addEventListener("keydown",e=>{if(e.key==="F6"){e.preventDefault();callApi("start_fishing");}if(e.key==="F7"){e.preventDefault();callApi("stop_fishing");}});
 let dragOrigin=null;$("titlebar").addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;dragOrigin={x:e.screenX,y:e.screenY,wx:window.screenX,wy:window.screenY};$("titlebar").setPointerCapture?.(e.pointerId);});
