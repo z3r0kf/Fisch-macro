@@ -31,6 +31,28 @@ class RodCatalogueTests(unittest.TestCase):
                 self.assertEqual(report[name]["status"], "research_only")
                 self.assertEqual(report[name]["handler"], HandlerKind.CUSTOM_UNVERIFIED.value)
 
+    def test_catalogue_covers_current_public_custom_rod_guide_list(self):
+        # Cross-checked against ExoPanda's public custom-rod guide (updated
+        # 2026-12-22). Listing a rod is research coverage, not support.
+        image_color = [
+            "Pinion's Aria", "Requiem", "Lullaby", "Noise Form",
+            "Stellarwave Melody", "Tranquility", "Bellona's War Axe",
+            "Halibut Harpoon", "Dreambreaker", "Splitbranch Twig", "MiguRod",
+            "Darkheart", "Verdant Oath", "Castbound", "Remembrance", "Tryhard Rod",
+        ]
+        memory_only = [
+            "Oppressor", "Apollo Sunshot", "Black Fairy", "Xorcist",
+            "Record Breaker", "D.R.E.D.",
+        ]
+        for name in image_color + memory_only:
+            with self.subTest(rod=name):
+                spec = DEFAULT_ROD_CATALOGUE.get(name)
+                self.assertIsNotNone(spec)
+                self.assertNotEqual(spec.handler, HandlerKind.STANDARD)
+                self.assertFalse(capability_report()[[
+                    item["rod"] for item in capability_report()
+                ].index(name)]["available"])
+
     def test_unknown_rod_is_not_guessed(self):
         self.assertIsNone(DEFAULT_ROD_CATALOGUE.get("Future Mystery Rod"))
 
