@@ -20,6 +20,8 @@ class RodProfile:
     # Effective lure speed after rod, bait, enchantment and temporary buffs.
     # None means unknown, so the conservative manual shake setting is used.
     lure_speed_percent: float | None = None
+    variant_name: str = ""
+    mastery_unlocked: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str):
@@ -39,6 +41,10 @@ class RodProfile:
             raise ValueError("Custom minigame name must be 64 characters or fewer.")
         if self.minigame_type == "custom" and not self.minigame_name.strip():
             raise ValueError("Give the custom minigame a name so it can have its own profile.")
+        if not isinstance(self.variant_name, str) or len(self.variant_name) > 64 or any(ord(char) < 32 for char in self.variant_name):
+            raise ValueError("Variant name must be printable text up to 64 characters.")
+        if not isinstance(self.mastery_unlocked, bool):
+            raise ValueError("Mastery status must be a boolean.")
         if self.lure_speed_percent is not None:
             if (isinstance(self.lure_speed_percent, bool)
                     or not isinstance(self.lure_speed_percent, (int, float))
@@ -94,6 +100,8 @@ class RodProfileStore:
                         minigame_type=item.get("minigame_type", "standard"),
                         minigame_name=item.get("minigame_name", ""),
                         lure_speed_percent=item.get("lure_speed_percent"),
+                        variant_name=item.get("variant_name", ""),
+                        mastery_unlocked=item.get("mastery_unlocked", False),
                     )
                 except (TypeError, ValueError):
                     continue
