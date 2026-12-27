@@ -339,3 +339,5 @@
 ## Frontend syntax validation — 2026-12-27
 - Added `node --check web/app.js` to both the cross-platform unit-test workflow and the Windows build workflow so JavaScript syntax is verified on every CI run, not just Python compilation.
 - The latest branch's Python and rod-regression workflows are green; the newest Windows build is queued. The next run will also check the web UI JavaScript.
+
+- The new Node syntax check caught an extra closing parenthesis in the Settings-page hotkey card. Fixed it and corrected the Statistics card label to "Fishing time"; frontend syntax validation will rerun on this commit.
