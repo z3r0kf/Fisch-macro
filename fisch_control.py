@@ -162,8 +162,9 @@ class ReelController:
         self._hold_start_center: float | None = None
         self._opposite_motion_frames = 0
         self._no_response_frames = 0
+        self._hold_started_at: float | None = None
         self._direction_mismatch_frames = 2
-        self._no_response_limit = 6
+        self._no_response_timeout = 0.35
         self._movement_epsilon = 0.003
         self.controller = RectangleController(
             hold_direction=hold_direction,
@@ -178,6 +179,7 @@ class ReelController:
         self._hold_start_center = None
         self._opposite_motion_frames = 0
         self._no_response_frames = 0
+        self._hold_started_at = None
         self.inputs.release_all()
 
     def update(self, reading: RectangleReading, *,
@@ -233,6 +235,7 @@ class ReelController:
             elif total_movement * expected_sign > self._movement_epsilon:
                 self._opposite_motion_frames = 0
                 self._no_response_frames = 0
+                self._hold_started_at = self.clock()
                 self._hold_start_center = reading.rectangle_center
             elif not at_expected_edge:
                 self._no_response_frames += 1
@@ -250,11 +253,14 @@ class ReelController:
                     "the configured hold direction; inputs released and calibration required",
                     reading.overlap_ratio,
                 )
-            if self._no_response_frames >= self._no_response_limit and not at_expected_edge:
+            if (self._hold_started_at is not None
+                    and self.clock() - self._hold_started_at >= self._no_response_timeout
+                    and not at_expected_edge):
                 self.inputs.release_left()
                 self.inputs.release_space()
                 self._last_hold = None
                 self._hold_start_center = None
+                self._hold_started_at = None
                 self._last_center = reading.rectangle_center
                 self.inputs.tick()
                 return ControlDecision(
@@ -285,10 +291,12 @@ class ReelController:
         if decision.hold is True:
             if self._last_hold is not True:
                 self._hold_start_center = reading.rectangle_center
+                self._hold_started_at = self.clock()
                 self._no_response_frames = 0
                 self._opposite_motion_frames = 0
         else:
             self._hold_start_center = None
+            self._hold_started_at = None
             self._no_response_frames = 0
             self._opposite_motion_frames = 0
         self._last_hold = decision.hold
@@ -301,6 +309,7 @@ class ReelController:
         self._last_center = None
         self._last_hold = None
         self._hold_start_center = None
+        self._hold_started_at = None
         self._opposite_motion_frames = 0
         self._no_response_frames = 0
         self.inputs.release_left()
@@ -312,6 +321,7 @@ class ReelController:
         self._last_center = None
         self._last_hold = None
         self._hold_start_center = None
+        self._hold_started_at = None
         self._opposite_motion_frames = 0
         self._no_response_frames = 0
         self.inputs.release_all()
