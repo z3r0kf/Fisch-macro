@@ -385,8 +385,10 @@ class FischAutomationEngine:
                 FishingState.REELING: (
                     {"reel", "progress", "progress_ui", "minigame", "catch"}
                     if self.auto_reel_enabled else {"catch"}),
-                FishingState.CATCH_CONFIRMATION: {"catch", "minigame", "cast_ui"},
-                FishingState.RECOVERY: {"cast_ui", "minigame", "catch"},
+                FishingState.CATCH_CONFIRMATION: {
+                    "catch", "minigame", "cast_ui", "progress_ui"},
+                FishingState.RECOVERY: {
+                    "cast_ui", "minigame", "catch", "progress_ui"},
             }.get(self.state, set())
             signals = self.analyzer.detect(frame, stages=analysis_stages)
             if self.state == FishingState.REELING:
@@ -524,7 +526,7 @@ class FischAutomationEngine:
                                 self._enter_error(decision.reason)
             elif self.state == FishingState.CATCH_CONFIRMATION:
                 if (signals.catch.detected or signals.minigame.detected
-                        or signals.cast_ui.detected):
+                        or signals.cast_ui.detected or signals.progress_ui.detected):
                     self._catch_absent_frames = 0
                 else:
                     self._catch_absent_frames += 1
@@ -538,6 +540,7 @@ class FischAutomationEngine:
                     signals.cast_ui.detected
                     or signals.minigame.detected
                     or signals.catch.detected
+                    or signals.progress_ui.detected
                 )
                 if ui_still_visible:
                     self._recovery_clear_frames = 0
