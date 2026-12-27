@@ -1057,6 +1057,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
     def _stop_fisch_automation(self, *, persist=True):
         engine, inputs = self.automation_engine, self.automation_inputs
         runtime = self.automation_runtime
+        cleanup_warnings = []
         if engine is not None:
             self.last_fishing_metrics_summary = engine.metrics.summary()
             if self.fishing_stats_summary is not None:
@@ -1069,23 +1070,46 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             try:
                 runtime.stop()
             except Exception as exc:
+                cleanup_warnings.append(str(exc) or type(exc).__name__)
                 if hasattr(self, "logger"):
                     self.logger.error("Fisch worker shutdown warning: %s", exc)
         elif engine is not None:
             try:
                 engine.stop()
-            except Exception:
-                pass
+            except Exception as exc:
+                cleanup_warnings.append(str(exc) or type(exc).__name__)
+                if hasattr(self, "logger"):
+                    self.logger.error("Fisch engine shutdown warning: %s", exc)
         if inputs is not None:
             try:
                 inputs.close()
             except Exception as exc:
+                cleanup_warnings.append(str(exc) or type(exc).__name__)
                 if hasattr(self, "logger"):
                     self.logger.error("Input controller shutdown warning: %s", exc)
         if engine is not None:
             self.last_fishing_metrics_summary = engine.metrics.summary()
             if self.fishing_stats_summary is not None:
                 self.fishing_stats_summary.configure(text=self.last_fishing_metrics_summary)
+
+        # Never display a success message merely because shutdown was requested.
+        # A backend can fail after sending a physical press; retain an explicit,
+        # persistent warning while the controller still owns an unreleased input.
+        held_inputs = getattr(inputs, "held_inputs", frozenset()) if inputs is not None else frozenset()
+        if held_inputs:
+            input_names = ", ".join(sorted(str(name) for name in held_inputs))
+            status_text = (
+                "STOPPED · INPUT RELEASE UNCONFIRMED (" + input_names +
+                "). Keep Roblox focused and verify the controls are released. Automation remains disabled."
+            )
+            status_color = "#ff667d"
+        elif cleanup_warnings:
+            status_text = "STOPPED · Inputs released; shutdown warning: " + cleanup_warnings[-1]
+            status_color = "#f2c66d"
+        else:
+            status_text = "STOPPED · All owned game inputs released."
+            status_color = "#9ba8b8"
+
         if persist and hasattr(self, "automation_vars"):
             variable = self.automation_vars.get("auto_fishing")
             if variable is not None:
@@ -1093,8 +1117,9 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             self.automation_prefs.set_enabled("auto_fishing", False)
             self.feature_store.save(self.automation_prefs, self.keybinds)
         if self.automation_status_label is not None:
-            self.automation_status_label.configure(
-                text="STOPPED · All owned game inputs released.", fg="#9ba8b8")
+            self.automation_status_label.configure(text=status_text, fg=status_color)
+        if hasattr(self, "status") and self.status is not None:
+            self.status.configure(text=status_text)
 
     def _process_fisch_automation_frame(self, frame):
         runtime = self.automation_runtime
