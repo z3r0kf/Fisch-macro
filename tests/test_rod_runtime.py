@@ -108,6 +108,27 @@ class RodRuntimeTests(unittest.TestCase):
         self.assertEqual(inputs.keys, [])
         runtime.stop()
 
+
+    def test_custom_handler_key_must_match_saved_calibration(self):
+        class FakeInput:
+            def __init__(self): self.keys = []
+            def tap_key(self, key): self.keys.append(key)
+            def disarm(self): pass
+        registry = MinigameHandlerRegistry()
+        registry.register(OppressorParryHandler(special_key="right"))
+        runtime = RodRuntime("Oppressor", handlers=registry)
+        runtime.start_reel(1.0)
+        calibration = CustomRodVisualCalibration(
+            "Oppressor", NormalizedRegion(0, 0, 1, 1),
+            HSVRange(0, 0), HSVRange(70, 100), special_key="left")
+        inputs = FakeInput()
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            runtime.process_custom_frame(
+                Image.new("RGB", (100, 100)), calibration, inputs,
+                sequence=1, captured_at=10.0, now=10.01)
+        self.assertEqual(inputs.keys, [])
+        runtime.stop()
+
     def test_unknown_rod_does_not_gain_guessed_passives(self):
         runtime = RodRuntime("Mystery Rod")
         runtime.start_reel(0)
