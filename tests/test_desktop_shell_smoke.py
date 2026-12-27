@@ -38,8 +38,8 @@ class DesktopShellSmokeTests(unittest.TestCase):
                 set(app.automation_detail_pages),
                 {
                     "Auto Fishing", "Auto Aquarium", "Auto Totems",
-                    "Auto Potions", "Appraisal", "Weather & Session",
-                    "Discord & Reports",
+                    "Auto Potions", "Fish Appraisal", "Treasure Appraisal",
+                    "Weather", "Disconnect & Reconnect", "Discord & Reports",
                 },
             )
             self.assertIsNotNone(app.nav_frame)
