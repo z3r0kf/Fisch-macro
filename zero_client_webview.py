@@ -188,7 +188,7 @@ class ZeroClientBridge:
     def update_setting(self, key, value):
         allowed = {"username", "always_on_top", "rod_hotbar_key",
                    "cast_hold_ms", "shake_delay_ms", "reel_sensitivity",
-                   "delay_between_casts_ms"}
+                   "delay_between_casts_ms", "colour_tolerance", "reel_response_timeout_ms", "post_catch_delay_ms"}
         if key not in allowed:
             return {"ok": False, "error": "That setting is not editable."}
         try:
@@ -206,7 +206,7 @@ class ZeroClientBridge:
             else:
                 value = int(value)
                 bounds = {"cast_hold_ms": (250, 10000), "shake_delay_ms": (50, 1500),
-                          "reel_sensitivity": (1, 100), "delay_between_casts_ms": (100, 5000)}
+                          "reel_sensitivity": (1, 100), "delay_between_casts_ms": (100, 5000), "colour_tolerance": (0, 90), "reel_response_timeout_ms": (100, 1500), "post_catch_delay_ms": (0, 10000)}
                 low, high = bounds[key]
                 if not low <= value <= high:
                     raise ValueError(f"Value must be between {low} and {high}.")

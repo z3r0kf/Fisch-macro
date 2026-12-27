@@ -129,6 +129,7 @@ class ReelController:
                  startup_lock_seconds: float = 1.2,
                  unlock_progress_threshold: float = 0.20,
                  minimum_progress_confidence: float = 0.85,
+                 no_response_timeout: float = 0.35,
                  clock=time.monotonic):
         if control not in {"left", "space"}:
             raise ValueError("control must be left or space")
@@ -151,6 +152,8 @@ class ReelController:
         self.control = control
         self.startup_lock_seconds = startup_lock_seconds
         self.unlock_progress_threshold = unlock_progress_threshold
+        if (isinstance(no_response_timeout, bool) or not isinstance(no_response_timeout, (int, float)) or not math.isfinite(no_response_timeout) or not 0.1 <= no_response_timeout <= 1.5):
+            raise ValueError("no_response_timeout must be between 0.1 and 1.5 seconds")
         self.minimum_progress_confidence = minimum_progress_confidence
         self.clock = clock
         self.started_at: float | None = None
@@ -164,7 +167,7 @@ class ReelController:
         self._no_response_frames = 0
         self._hold_started_at: float | None = None
         self._direction_mismatch_frames = 2
-        self._no_response_timeout = 0.35
+        self._no_response_timeout = float(no_response_timeout)
         self._movement_epsilon = 0.003
         self.controller = RectangleController(
             hold_direction=hold_direction,

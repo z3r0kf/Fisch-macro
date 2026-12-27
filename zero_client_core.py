@@ -34,6 +34,9 @@ class Settings:
  shake_delay_ms:int=150
  reel_sensitivity:int=70
  delay_between_casts_ms:int=1000
+ colour_tolerance:int=0
+ reel_response_timeout_ms:int=350
+ post_catch_delay_ms:int=1000
 
 class SettingsStore:
  def __init__(self):

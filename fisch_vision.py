@@ -19,21 +19,22 @@ class HSVRange:
     saturation_min: int = 80
     value_min: int = 70
     value_max: int = 255
+    hue_tolerance: int = 0
 
     def __post_init__(self) -> None:
         for name in ("hue_min", "hue_max", "saturation_min", "value_min", "value_max"):
             value = getattr(self, name)
             if not 0 <= value <= 255:
                 raise ValueError(f"{name} must be between 0 and 255.")
+        if not 0 <= self.hue_tolerance <= 90:
+            raise ValueError("hue_tolerance must be between 0 and 90 degrees.")
         if self.value_min > self.value_max:
             raise ValueError("value_min cannot exceed value_max.")
 
     def matches(self, hue: int, saturation: int, value: int) -> bool:
-        hue_match = (
-            self.hue_min <= hue <= self.hue_max
-            if self.hue_min <= self.hue_max
-            else hue >= self.hue_min or hue <= self.hue_max
-        )
+        low = (self.hue_min - self.hue_tolerance) % 180
+        high = (self.hue_max + self.hue_tolerance) % 180
+        hue_match = low <= hue <= high if low <= high else hue >= low or hue <= high
         return (
             hue_match
             and saturation >= self.saturation_min

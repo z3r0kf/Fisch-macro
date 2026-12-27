@@ -42,6 +42,7 @@ class FishingTimeouts:
     # game's explicit result UI; if it never arrives, disarm rather than recast.
     catch_result_timeout: float = 10.0
     recovery_delay: float = 1.0
+    post_catch_delay: float = 1.0
     recovery_clear_timeout: float = 15.0
 
     def __post_init__(self):
@@ -181,6 +182,7 @@ class FischAutomationEngine:
         self.clock = clock
         self.timeouts = timeouts or FishingTimeouts()
         self.max_recoveries = max_recoveries
+        self._next_cast_not_before = 0.0
         self.analyzer = analyzer or FischFrameAnalyzer(calibration, detectors, templates)
         self.machine = FishingStateMachine(shake_required=profile.requires_shake)
         self.cast_controller = CastChargeController(
@@ -205,7 +207,8 @@ class FischAutomationEngine:
             inputs, clock=clock,
             minimum_confidence=(reel_minimum_confidence
                                 if reel_minimum_confidence is not None
-                                else thresholds.reel_confidence))
+                                else thresholds.reel_confidence),
+            no_response_timeout=reel_response_timeout)
         self.bite_gate = TemplateStabilityGate(
             thresholds.stable_frames, thresholds.bite_confidence)
         self.minigame_gate = TemplateStabilityGate(
@@ -432,6 +435,8 @@ class FischAutomationEngine:
                 return EngineUpdate(self.state, self.last_reason, signals)
 
             if self.state == FishingState.CHECK_READY:
+                if self.clock() < self._next_cast_not_before:
+                    return EngineUpdate(self.state, "successful catch confirmed; waiting before next cast", signals, self.passive_snapshot)
                 # Every fishing attempt must independently prove that its cast
                 # UI appeared and cleared; never reuse evidence from last catch.
                 self._cast_ui_seen = False
@@ -568,6 +573,7 @@ class FischAutomationEngine:
                     self._catch_absent_frames += 1
                     if self._catch_absent_frames >= 2:
                         self.recovery_count = 0
+                        self._next_cast_not_before = self.clock() + self.timeouts.post_catch_delay
                         self._transition(
                             FishingState.CHECK_READY,
                             "catch confirmed and UI cleared; next cast is safe")
