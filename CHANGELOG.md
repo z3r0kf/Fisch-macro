@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-27 — Input fail-safe polish and rod capability accuracy
+
+### Added
+- Click operations now remain controller-owned until the backend confirms completion. Partial click failures are tracked and retried by the watchdog.
+- Re-arming is blocked while any previously owned input remains unreleased; explicit re-arm is allowed only after release is confirmed.
+- Input ownership snapshots and armed-state reads are synchronized with the watchdog lock.
+- Shutdown UI reports unconfirmed held inputs accurately, distinguishes worker shutdown warnings from input-release failures, and preserves the warning through F7 emergency stop.
+- Standard-rod capability reporting now labels the engine experimental until repeated live-game validation is complete.
+- Added a regression test that checks the full public ExoPanda custom-rod roster: 16 Image/Color-mode rods and 6 Memory-only rods. All custom rods remain unavailable until a dedicated handler is independently implemented and registered.
+- The Windows desktop smoke test uses a fake keyboard backend and collects destroyed Tk objects on the owning test thread, avoiding a lingering global hook thread and cross-thread Tcl cleanup.
+
+### Verification
+- Full unit suite: 261 tests passed.
+- Rod regression suites: 31 catalogue/passive/profile tests and 23 fishing-engine integration tests passed.
+- Windows executable and Inno Setup installer built successfully.
+- Silent install and uninstall smoke tests passed.
+- GitHub Actions uploaded `ZeroClient-Windows.zip` (about 78 MB), artifact ID `17951500934`.
+- Artifact: https://github.com/z3r0kf/Fisch-macro/actions/runs/52047459980/artifacts/17951500934
+- Live Fisch gameplay, physical manual-takeover behaviour and actual F6/F7/F8 testing remain outstanding.
+
 ## 2026-12-27 — Input ownership and truthful shutdown safety
 
 ### Added

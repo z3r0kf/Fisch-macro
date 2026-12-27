@@ -8,7 +8,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Windows build pipeline and installer smoke-test path exist.
 - [x] Python unit-test workflow exists.
 - [x] Rod regression workflow exists.
-- [x] Confirm fresh CI on the latest branch head: 259 unit tests, rod regression suites, Windows executable build, installer smoke install and uninstall all passed on commit `e789b0168104aa6883ba8583f59f843b8e950309`.
+- [x] Confirm fresh CI on the latest branch head: 261 unit tests, rod regression suites (31 + 23 tests), Windows executable build, installer smoke install and uninstall all passed on commit `361c629b56f674d36fe3535a31ce40449e44da4b`.
 - [ ] Repeat the clean Windows 10/11 install and lifecycle checks on a user-controlled machine; CI runner success is not a substitute for real desktop testing.
 - [ ] Run the complete test suite on a clean Windows 10/11 environment.
 - [ ] Verify clean install, upgrade, repair, uninstall and reinstall.
@@ -56,6 +56,8 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [~] Emergency stop and held-input cleanup covered by unit tests.
 - [x] Track click actions as owned left-button input until the backend confirms completion; partial click failures remain tracked for watchdog release retries.
 - [x] Block re-arming while any previously owned input remains unreleased; require explicit fresh arming only after release is confirmed.
+- [x] Read `armed` and owned-input snapshots under the input-controller lock so watchdog/UI reads cannot race set mutation.
+- [x] Preserve unconfirmed-input and worker-shutdown warnings through the F7 master stop path.
 - [ ] Verify F6 start/stop, F7 emergency stop, Pause All and configurable feature hotkeys on real Windows.
 - [ ] Detect and prevent hotkey conflicts with each other and common system/application shortcuts.
 - [ ] Confirm hotkeys do not leak into Fisch or other foreground applications.
@@ -89,7 +91,7 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 ## F. Rod profiles, stats and custom minigames
 - [~] Profile CRUD, local persistence, manual selection and screen-template rod identification.
 - [~] Research catalogue and passive trackers for selected rods.
-- [ ] Audit every catalogue entry against current Fisch Wiki and current ExoPanda public documentation; record source/date/game version.
+- [~] Cross-check the 22 custom-rod names and detection-mode groups against the current ExoPanda public guide; individual rod mechanics, passive values and game-version/source audit remain outstanding.
 - [ ] Add profile fields for relevant rod stats, bait, enchantments and temporary buffs without inventing unknown values.
 - [ ] Make effective lure-speed calculation transparent and distinguish user-entered effective value from calculated base stats.
 - [ ] Recalibrate when rod, bait, enchantment, buff, UI scale or game update changes.
@@ -153,6 +155,8 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Correct the Miku's Melody regression sequence to exercise both distinct bite-confirmation stages and the three-frame minigame stability gate.
 - [x] Harden click ownership: partial click failures remain tracked for watchdog retries, and re-arming is blocked until all owned inputs are confirmed released.
 - [x] Make shutdown status truthful: an unconfirmed held input produces a persistent warning, and emergency stop no longer overwrites it with a generic success message.
-- [x] Latest CI evidence on `e789b0168104aa6883ba8583f59f843b8e950309`: 259 unit tests passed; rod regression suites passed (30 + 23 tests); Windows executable and installer built; silent install and uninstall smoke tests passed; artifact `ZeroClient-Windows` uploaded.
+- [x] Standard-rod capability reporting now labels the integrated engine `experimental` until repeated live-game validation is complete.
+- [x] Cross-check all 16 Image/Color-mode and 6 Memory-only custom rod names from ExoPanda's public guide; keep every custom handler unavailable until an independent tested handler is registered.
+- [x] Latest CI evidence on `361c629b56f674d36fe3535a31ce40449e44da4b`: 261 unit tests passed; rod regression suites passed (31 + 23 tests); Windows executable and installer built; silent install and uninstall smoke tests passed; artifact `ZeroClient-Windows` uploaded.
 - [ ] Complete manual live Fisch validation; CI does not prove game-screen detector accuracy.
 - [ ] Complete manual live Fisch validation; CI does not prove game-screen detector accuracy.

@@ -1,12 +1,14 @@
 # Zero Client — live Fisch validation checklist
 
-## Automated build gate — verified green (2026-12-26)
+## Automated build gate — verified green (2026-12-27)
 
 - [x] Python source compilation passed in GitHub Actions.
-- [x] All 171 unit tests passed.
+- [x] All 261 unit tests passed.
 - [x] Windows executable build completed successfully.
 - [x] Executable existence/packaging verification passed.
-- [x] Windows build artifact uploaded as `ZeroClient-Windows`.
+- [x] Windows executable and Inno Setup installer built successfully.
+- [x] Silent installer smoke test installed the app and uninstaller; silent uninstall removed the app successfully.
+- [x] Windows build artifact uploaded as `ZeroClient-Windows` [download artifact](https://github.com/z3r0kf/Fisch-macro/actions/runs/52047459980/artifacts/17951500934).
 
 These checks validate the code paths covered by tests and the packaging pipeline. They do **not** validate live-game image recognition, timing, input behaviour, or successful catches.
 
@@ -46,10 +48,13 @@ The Windows build and deterministic tests verify the software logic, not live-ga
 
 - [ ] Press **F7** during cast charge and during reeling; confirm all Zero-owned inputs are released.
 - [ ] Press **F6** to start/stop the master automation flow.
+- [ ] Press **F8** (Pause All) while an input is held; confirm the engine disarms, releases owned inputs and does not auto-resume when Pause All is cleared.
 - [ ] Switch focus away from Roblox Player while an input is held; confirm the watchdog releases and disarms.
+- [ ] Simulate or observe a failed input release; confirm the UI displays `INPUT RELEASE UNCONFIRMED`, F7 does not overwrite the warning, and re-arming is blocked until release is confirmed.
 - [ ] Try Roblox Studio in the foreground; confirm Auto Fishing refuses to arm.
 - [ ] Change capture dimensions; confirm the engine stops and asks for recalibration.
 - [ ] Try a custom minigame profile without a registered handler; confirm it is rejected instead of falling back to the standard reel handler.
+- [ ] Confirm the 16 Image/Color-mode and 6 Memory-only custom rods remain explicitly unsupported until their own Zero Client handlers are implemented; do not select a standard handler as a fallback.
 - [ ] Verify confirmed catches increment both the live metrics and persistent Statistics total.
 
 ## Release gate
@@ -58,7 +63,7 @@ Do not mark the client release-ready until:
 - [ ] At least one standard rod completes repeated catches without false clicks or unsafe recasts.
 - [ ] A no-shake profile completes its exact cast → bite → minigame → catch sequence.
 - [ ] Auto Shake setting is respected from startup; F10/F11 toggle Auto Reel and Perfect Cast without taking Roblox out of foreground.
-- [ ] F6/F7, focus loss, shutdown and watchdog release tests pass on the actual Windows machine.
+- [ ] F6/F7/F8, focus loss, shutdown, partial click failure and watchdog release tests pass on the actual Windows machine.
 - [ ] Logs contain no unhandled errors and Statistics match the observed catches.
 
 Keep the first live test low-stakes. If a detector is uncertain, stop and recalibrate instead of lowering its confidence threshold.
