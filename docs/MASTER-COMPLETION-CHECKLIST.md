@@ -218,3 +218,13 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [ ] Connect every optional game adapter to the shared authorization gate immediately before each consuming action; verify visible transaction results and persist conservative usage accounting.
 - [ ] Collect real positive and negative Fisch captures before publishing detector accuracy or changing thresholds. The new evaluator reports sample sufficiency but cannot manufacture a representative dataset.
 - [ ] Keep Windows desktop hooks, UI accessibility/layout, installer lifecycle and live-game behaviour as manual release gates; CI cannot prove these.
+
+
+## Replay integration update (2026-12-27)
+
+- [x] Connect labelled replay evaluation to the production `FischFrameAnalyzer`; each frame is analysed once and the same calibrated signals are used for all requested detector metrics.
+- [x] Add calibrated detectors for cast charge/UI, shake, bite, minigame, empty/filled progress, catch result and failure result.
+- [x] Add an in-client Capture page action to evaluate local captures against the active rod profile.
+- [x] Require at least 20 positive and 20 negative samples per detector before the UI reports minimum sample coverage met; this is a baseline coverage check, not proof of release accuracy.
+- [x] Reject malformed replay region values and frame/region dimension mismatches instead of coercing them.
+- [ ] Gather diverse, representative captures at supported UI scales/resolutions and Fisch versions; evaluate false triggers and misses before adjusting detector thresholds.
