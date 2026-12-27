@@ -515,8 +515,10 @@ class FischAutomationEngine:
                         elif signals.reel.reading is None:
                             self.reel_controller.pause()
                         else:
-                            self.reel_controller.update(
+                            decision = self.reel_controller.update(
                                 signals.reel.reading, progress=signals.progress)
+                            if decision.reason.startswith("reel input direction mismatch"):
+                                self._enter_error(decision.reason)
             elif self.state == FishingState.CATCH_CONFIRMATION:
                 if (signals.catch.detected or signals.minigame.detected
                         or signals.cast_ui.detected):
