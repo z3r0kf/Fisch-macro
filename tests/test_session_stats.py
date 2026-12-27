@@ -49,5 +49,39 @@ class SessionStatsTests(unittest.TestCase):
                     json.loads(stats_file.read_text(encoding="utf-8"))["fish_catches"], 1)
 
 
+    def test_caught_and_lost_outcomes_persist_with_daily_counts_and_success_rate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stats_file = root / "statistics.json"
+            with patch("zero_client_core.APP_DIR", root), patch(
+                    "zero_client_core.STATS_FILE", stats_file):
+                stats = SessionStats()
+                self.assertTrue(stats.record_outcome("caught", event_id="catch-1"))
+                self.assertTrue(stats.record_outcome("lost", event_id="loss-1"))
+                self.assertFalse(stats.record_outcome("caught", event_id="catch-1"))
+                today = stats.today_outcomes()
+                self.assertEqual(today, {"caught": 1, "lost": 1})
+                self.assertAlmostEqual(stats.success_rate(), 50.0)
+                reopened = SessionStats()
+                self.assertEqual(reopened.data["fish_catches"], 1)
+                self.assertEqual(reopened.data["fish_losses"], 1)
+                self.assertAlmostEqual(reopened.success_rate(), 50.0)
+
+    def test_success_rate_is_zero_when_no_outcomes_exist(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("zero_client_core.APP_DIR", root), patch(
+                    "zero_client_core.STATS_FILE", root / "statistics.json"):
+                self.assertEqual(SessionStats().success_rate(), 0.0)
+
+    def test_invalid_outcome_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("zero_client_core.APP_DIR", root), patch(
+                    "zero_client_core.STATS_FILE", root / "statistics.json"):
+                with self.assertRaises(ValueError):
+                    SessionStats().record_outcome("maybe")
+
+
 if __name__ == "__main__":
     unittest.main()
