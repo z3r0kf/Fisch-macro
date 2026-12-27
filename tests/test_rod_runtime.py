@@ -1,8 +1,12 @@
 import unittest
+from PIL import Image, ImageDraw
 
 from rod_runtime import RodRuntime
 from rod_catalog import HandlerKind, MinigameHandlerRegistry
 from rod_custom_handlers import OppressorParryHandler
+from rod_custom_detection import CustomRodVisualCalibration
+from fisch_detection import NormalizedRegion
+from fisch_vision import HSVRange
 
 
 class RodRuntimeTests(unittest.TestCase):
@@ -54,6 +58,55 @@ class RodRuntimeTests(unittest.TestCase):
         self.assertFalse(paused.safe)
         runtime.stop()
         self.assertFalse(handler.active)
+
+
+    def test_custom_frame_flows_from_calibrated_vision_through_handler_to_guarded_input(self):
+        class FakeInput:
+            def __init__(self): self.keys = []; self.disarms = 0
+            def tap_key(self, key): self.keys.append(key)
+            def disarm(self): self.disarms += 1
+
+        image = Image.new("HSV", (160, 100), (0, 0, 0))
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((110, 20, 119, 29), fill=(0, 255, 255))
+        draw.rectangle((50, 60, 89, 69), fill=(85, 255, 255))
+        frame = image.convert("RGB")
+        calibration = CustomRodVisualCalibration(
+            "Oppressor", NormalizedRegion(0, 0, 1, 1),
+            HSVRange(0, 0, 180, 180), HSVRange(70, 100, 180, 180),
+            minimum_confidence=0.97,
+        )
+        registry = MinigameHandlerRegistry()
+        registry.register(OppressorParryHandler())
+        runtime = RodRuntime("Oppressor", handlers=registry)
+        runtime.start_reel(1.0)
+        inputs = FakeInput()
+        result = runtime.process_custom_frame(
+            frame, calibration, inputs, sequence=1, captured_at=10.0, now=10.01)
+        self.assertTrue(result.handler_update.safe)
+        self.assertTrue(result.dispatch.executed)
+        self.assertEqual(inputs.keys, ["right"])
+        runtime.stop()
+
+    def test_custom_frame_rejects_mismatched_rod_calibration_before_input(self):
+        class FakeInput:
+            def __init__(self): self.keys = []
+            def tap_key(self, key): self.keys.append(key)
+            def disarm(self): pass
+        registry = MinigameHandlerRegistry()
+        registry.register(OppressorParryHandler())
+        runtime = RodRuntime("Oppressor", handlers=registry)
+        runtime.start_reel(1.0)
+        calibration = CustomRodVisualCalibration(
+            "Tranquility", NormalizedRegion(0, 0, 1, 1),
+            HSVRange(0, 0), hit_line_y=0.5)
+        inputs = FakeInput()
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            runtime.process_custom_frame(
+                Image.new("RGB", (100, 100)), calibration, inputs,
+                sequence=1, captured_at=10.0, now=10.01)
+        self.assertEqual(inputs.keys, [])
+        runtime.stop()
 
     def test_unknown_rod_does_not_gain_guessed_passives(self):
         runtime = RodRuntime("Mystery Rod")
