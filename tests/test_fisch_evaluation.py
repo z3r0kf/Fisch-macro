@@ -3,9 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
-from fisch_evaluation import detector_suite_report, evaluate_detector_suite, evaluate_replay
+from fisch_evaluation import detector_suite_report, evaluate_calibrated_replay, evaluate_detector_suite, evaluate_replay
+from fisch_calibration import FischCalibration, FischCalibrationBundle, RegionSet
+from fisch_detection import NormalizedRegion
+from fisch_templates import FischTemplateStore
 from fisch_replay import CaptureReplay
 
 
@@ -128,6 +131,50 @@ class ReplayEvaluationTests(unittest.TestCase):
             self.assertEqual((report.positive_samples, report.negative_samples), (0, 0))
             self.assertFalse(report.sufficient_samples)
             self.assertEqual(report.result.skipped, 1)
+
+
+    def test_calibrated_replay_uses_the_production_frame_analyzer(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "captures"
+            template = Image.new("RGB", (4, 4), "#e0e0e0")
+            ImageDraw.Draw(template).rectangle((1, 1, 2, 2), fill="#202020")
+            positive = Image.new("RGB", (16, 16), "#101010")
+            positive.paste(template, (2, 2))
+            negative = Image.new("RGB", (16, 16), "#101010")
+            for label, name, image in (
+                ("bite_indicator", "positive", positive),
+                ("cast_charge", "negative", negative),
+            ):
+                folder = root / label
+                folder.mkdir(parents=True)
+                image.save(folder / (name + ".png"))
+                (folder / (name + ".json")).write_text(json.dumps({
+                    "label": label, "captured_at": name, "image": name + ".png",
+                    "image_size": [16, 16],
+                    "region": {"left": 0, "top": 0, "width": 16, "height": 16},
+                }), encoding="utf-8")
+            store = FischTemplateStore(Path(temp) / "templates")
+            store.save("Test Rod", "bite", template)
+            calibration = FischCalibration(
+                "Test Rod",
+                regions=RegionSet(bite=NormalizedRegion(0, 0, .5, .5)),
+                capture_size=(16, 16),
+            )
+            reports = evaluate_calibrated_replay(
+                CaptureReplay(root), calibration, FischCalibrationBundle(), store,
+                labels=("bite_indicator",),
+            )
+            result = reports["bite_indicator"].result
+            self.assertEqual((result.true_positive, result.true_negative), (1, 1))
+            self.assertEqual((result.false_positive, result.false_negative), (0, 0))
+            self.assertTrue(reports["bite_indicator"].sufficient_samples)
+
+    def test_calibrated_replay_rejects_unknown_requested_detector(self):
+        with self.assertRaises(ValueError):
+            evaluate_calibrated_replay(
+                CaptureReplay(Path("/missing")), None, None, None,
+                labels=("unknown_state",),
+            )
 
 if __name__ == "__main__":
     unittest.main()
