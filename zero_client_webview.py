@@ -63,13 +63,19 @@ class ZeroClientBridge:
             stats = getattr(self.backend, "stats", None)
             data = getattr(stats, "data", {}) if stats else {}
             catches = int(data.get("fish_catches", 0) or 0)
+            losses = int(data.get("fish_losses", 0) or 0)
+            today = stats.today_outcomes() if stats is not None else {"caught": 0, "lost": 0}
+            success_rate = stats.success_rate() if stats is not None else 0.0
             state = getattr(engine, "state", None)
             return {
                 "monitoring": bool(getattr(self.backend, "running", False)),
                 "fishing": bool(engine is not None and getattr(self.backend, "automation_runtime", None) is not None),
                 "status": str(getattr(state, "value", "Monitoring" if getattr(self.backend, "running", False) else "Idle")),
-                "catches": catches,
+                "catches": int(today.get("caught", 0)),
+                "losses": int(today.get("lost", 0)),
                 "lifetimeCatches": catches,
+                "lifetimeLosses": losses,
+                "successRate": success_rate,
                 "autoReel": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_reel", False)),
                 "autoShake": bool(getattr(getattr(self.backend, "automation_prefs", None), "auto_shake", False)),
                 "rod": str(getattr(self.backend, "active_rod_profile_name", "Default")),
