@@ -296,6 +296,21 @@ def evaluate_custom_rod_replay(
         positive_labels = ("oppressor_projectile",)
         def predictions(signals):
             return {"oppressor_projectile": signals["projectile"] is not None}
+    elif rod == "verdant oath":
+        positive_labels = ("verdant_split_bar",)
+        def predictions(signals):
+            # The detector requires exactly one fish marker and one calibrated
+            # safe-zone component; any ambiguity is raised and counted as error.
+            return {
+                "verdant_split_bar": (
+                    isinstance(signals.get("fish"), dict)
+                    and isinstance(signals.get("control"), dict)
+                )
+            }
+    elif rod == "dreambreaker":
+        positive_labels = ("dreambreaker_reversal",)
+        def predictions(signals):
+            return {"dreambreaker_reversal": signals["control_reversed"]}
     else:
         raise ValueError(f"no custom detector replay evaluator for {calibration.rod_name!r}")
 
