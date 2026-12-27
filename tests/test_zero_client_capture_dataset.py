@@ -27,7 +27,8 @@ class CaptureDatasetTests(unittest.TestCase):
             self.assertEqual(metadata["region"], {
                 "left": 10, "top": 12, "width": 30, "height": 20,
             })
-            self.assertEqual(Image.open(image_path).size, (100, 80))
+            with Image.open(image_path) as saved:
+                self.assertEqual(saved.size, (100, 80))
 
     def test_rejects_unknown_label(self):
         with tempfile.TemporaryDirectory() as directory:
