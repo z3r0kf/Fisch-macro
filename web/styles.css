@@ -54,7 +54,7 @@ button:focus-visible{outline:2px solid #c18bff;outline-offset:2px}
 .nav-icon use{fill:currentColor}
 .sidebar-bottom{position:absolute;left:18px;right:18px;bottom:37px;height:61px;margin:0}
 .version-card{inset:0;height:61px}
-.mountains{position:absolute;left:3px;top:832px;width:280px;height:52px;object-fit:fill;opacity:1;pointer-events:none}
+.mountains{position:absolute;left:-15px;top:43px;width:280px;height:52px;object-fit:fill;opacity:1;pointer-events:none}
 .main{position:absolute;left:285px;top:0;width:1387px;height:887px;display:block;overflow:hidden}
 .titlebar{position:absolute;left:0;top:0;width:1387px;height:42px}
 .window-caption{display:none}
