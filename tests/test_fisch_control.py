@@ -211,7 +211,8 @@ class ControlTests(unittest.TestCase):
         first = reel.update(reading, progress=ProgressDetection(.3, .99, "ok"))
         self.assertTrue(first.hold)
         result = first
-        for _ in range(6):
+        for _ in range(5):
+            self.clock.advance(.1)
             result = reel.update(reading, progress=ProgressDetection(.3, .99, "ok"))
             if "response not observed" in result.reason:
                 break
