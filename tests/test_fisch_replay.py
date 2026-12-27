@@ -77,5 +77,41 @@ class CaptureReplayTests(unittest.TestCase):
             self.assertIn("dimensions", replay.issues[0].reason)
 
 
+    def test_rejects_boolean_or_string_region_coordinates(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self._save(root, "sample", "cast_charge", "2026-12-27T12:00:00Z")
+            metadata_path = root / "cast_charge" / "sample.json"
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            metadata["region"]["left"] = True
+            metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+            replay = CaptureReplay(root)
+            self.assertEqual(len(replay), 0)
+            self.assertIn("integers", replay.issues[0].reason)
+
+    def test_rejects_region_dimensions_that_do_not_match_saved_frame(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self._save(root, "sample", "cast_charge", "2026-12-27T12:00:00Z")
+            metadata_path = root / "cast_charge" / "sample.json"
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            metadata["region"]["width"] = 11
+            metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+            replay = CaptureReplay(root)
+            self.assertEqual(list(replay.frames()), [])
+            self.assertIn("region dimensions", replay.issues[0].reason)
+
+    def test_rejects_malformed_image_size_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self._save(root, "sample", "cast_charge", "2026-12-27T12:00:00Z")
+            metadata_path = root / "cast_charge" / "sample.json"
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            metadata["image_size"] = [True, 8]
+            metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+            replay = CaptureReplay(root)
+            self.assertEqual(len(replay), 0)
+            self.assertIn("image_size", replay.issues[0].reason)
+
 if __name__ == "__main__":
     unittest.main()
