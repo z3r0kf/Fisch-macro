@@ -33,7 +33,10 @@ class CaptureDatasetTests(unittest.TestCase):
             expected = {
                 "cast_charge", "cast_ui", "shake_prompt", "bite_indicator",
                 "reel_minigame", "progress_empty", "progress_filled",
-                "catch_result", "failure_result", "unknown_state",
+                "catch_result", "failure_result",
+                "tranquility_notes", "tranquility_decoy",
+                "migu_slash", "migu_mastery", "requiem_safe_window",
+                "oppressor_projectile", "unknown_state",
             }
             self.assertEqual(set(SAMPLE_LABELS), expected)
             for label in sorted(expected):
