@@ -429,6 +429,12 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                     bg="#211a2d", fg="#edf2f7", font=("Segoe UI", 8),
                     justify="left", wraplength=680)
                 self.fishing_page_live_details.pack(anchor="w")
+                self.fishing_page_live_diagnostics = tk.Label(
+                    live_card,
+                    text="DETECTORS · Waiting for Auto Fishing to start.",
+                    bg="#211a2d", fg="#b9adc9", font=("Consolas", 8),
+                    justify="left", anchor="w", wraplength=720)
+                self.fishing_page_live_diagnostics.pack(fill="x", anchor="w", pady=(8, 2))
                 profile_row = tk.Frame(live_card, bg="#211a2d")
                 profile_row.pack(fill="x", pady=(9, 0))
                 tk.Label(profile_row, text="ACTIVE ROD PROFILE", bg="#211a2d",
@@ -1352,6 +1358,17 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             raise RuntimeError("The selected rod profile no longer exists.")
         calibration = self._get_or_create_calibration()
         calibration, detectors = self.calibration_store.load(profile.name)
+        # Run the same explicit quality gate used by the calibration workflow
+        # before creating an input controller. This turns vague "won't fish"
+        # failures into a list of missing regions, colours and templates.
+        from fisch_calibration_quality import assess_calibration_quality
+        quality = assess_calibration_quality(calibration, detectors, self.template_store)
+        if not quality.ready:
+            detail = "\n".join("• " + issue for issue in quality.errors)
+            raise RuntimeError(
+                "This rod is not ready for Auto Fishing. No game inputs were sent.\n\n"
+                + detail
+                + "\n\nOpen Rod Profiles → Screen Calibration and complete the missing steps.")
         if self.last_frame.size != calibration.capture_size:
             raise RuntimeError(
                 "Current capture dimensions do not match this rod's calibration. "
@@ -1714,14 +1731,31 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                     text="STOPPED · " + reason, fg="#ff667d")
             messagebox.showerror("Auto Fishing stopped safely", reason, parent=self.root)
             return
+        shake_mode = ("AUTO SHAKE" if snapshot.auto_shake_enabled else "MANUAL SHAKE")
+        reel_mode = ("AUTO REEL" if snapshot.auto_reel_enabled else "MANUAL REEL")
+        cast_mode = ("PERFECT CAST" if snapshot.perfect_cast_enabled else "STANDARD CAST")
+        live_text = (f"RUNNING · {update.state.value} · {shake_mode} · "
+                     f"{reel_mode} · {cast_mode} · {update.reason}")
         if self.automation_status_label is not None:
-            shake_mode = ("AUTO SHAKE" if snapshot.auto_shake_enabled else "MANUAL SHAKE")
-            reel_mode = ("AUTO REEL" if snapshot.auto_reel_enabled else "MANUAL REEL")
-            cast_mode = ("PERFECT CAST" if snapshot.perfect_cast_enabled else "STANDARD CAST")
-            live_text = (f"RUNNING · {update.state.value} · {shake_mode} · "
-                         f"{reel_mode} · {cast_mode} · {update.reason}")
             self.automation_status_label.configure(text=live_text, fg="#50d890")
-            self._set_dashboard_fishing_status(live_text, "#50d890")
+        signals = update.signals
+        diagnostics = getattr(self, "fishing_page_live_diagnostics", None)
+        if diagnostics is not None:
+            if signals is None:
+                diagnostic_text = "DETECTORS · Waiting for the first analysed frame."
+            else:
+                checks = (
+                    ("CAST", signals.cast.reading is not None, signals.cast.confidence, signals.cast.reason),
+                    ("BITE", signals.bite.detected, signals.bite.confidence, signals.bite.reason),
+                    ("REEL", signals.reel.reading is not None, signals.reel.confidence, signals.reel.reason),
+                    ("PROGRESS", signals.progress.progress is not None, signals.progress.confidence, signals.progress.reason),
+                    ("CATCH", signals.catch.detected, signals.catch.confidence, signals.catch.reason),
+                )
+                diagnostic_text = "DETECTOR FEEDBACK · " + update.state.value + "\n" + "\n".join(
+                    f"{name}: {'OK' if detected else 'WAIT'} · {confidence:.2f} · {reason}"
+                    for name, detected, confidence, reason in checks)
+            diagnostics.configure(text=diagnostic_text)
+        self._set_dashboard_fishing_status(live_text, "#50d890")
 
     def _configure_discord_webhook(self):
         """Save a Discord webhook securely and optionally send a test notification."""
