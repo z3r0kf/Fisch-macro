@@ -31,7 +31,7 @@ from zero_client_input import SafeInputController
 class FishingTimeouts:
     cast_charge: float = 4.0
     # Give the cast meter a short render grace, then release rather than blind-hold.
-    cast_detection_grace: float = 0.75
+    cast_detection_grace: float = 0.30
     cast_verify: float = 3.0
     shaking: float = 180.0
     detecting_bite: float = 180.0
