@@ -42,6 +42,9 @@ Status key: [x] implemented and covered by current automated tests; [~] partiall
 - [x] Add `fisch_release_gates.py` to grade replay evaluation reports against explicit precision, recall, false-positive-rate and minimum sample-count thresholds.
 - [x] Distinguish `passed`, `failed` and `insufficient_evidence`; missing positive/negative coverage, undefined metrics and detector exceptions cannot silently pass.
 - [x] Add regression tests for threshold failures, false positives, missed detections, evaluation errors, invalid settings and mixed/empty evidence summaries.
+- [x] Add a single orchestration entry point that runs the production calibrated frame analyser over a replay corpus and returns a JSON-serializable per-detector release summary.
+- [x] Reject malformed calibration confidence thresholds (booleans, non-numeric values, NaN/infinity and out-of-range values) instead of silently treating them as acceptable; valid but low thresholds remain visible warnings.
+- [x] Add regression coverage for malformed and low-but-valid calibration confidence settings.
 - [ ] Collect a representative, labelled local capture corpus for every production detector and rod/resolution profile.
 - [ ] Run the release gate against that corpus; tune thresholds only with documented evidence, not to make a failing detector appear green.
 - [ ] Keep all detectors and fishing automation experimental until replay evidence and separate live Windows/Fisch validation both pass.
