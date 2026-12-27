@@ -54,8 +54,8 @@ The current public ExoPanda setup guide distinguishes Image/Color, AI and Memory
 ## Next implementation work
 
 1. Add high-confidence visual calibration and detection for Fairylight bulbs and Chasm vortex.
-2. Build dedicated synthetic frame fixtures and independent handlers for Requiem, Tranquility, and MiguRod.
-3. Integrate each handler only after it passes deterministic tests, timeout handling, pause/stop cleanup, and ambiguous-frame tests.
+2. Complete custom-rod visual calibration UI and collect labelled real-game samples for Requiem, Tranquility, MiguRod and Oppressor.
+3. Validate each handler against the labelled replay corpus, then integrate into the desktop app only after it passes the full acceptance gate and live-game tests.
 4. Research and implement the remaining catalogue entries one by one; do not infer a mechanic from a rod's name.
 5. Expand rod stats/passive metadata for all catalogue rods only from a versioned source and keep stats separate from minigame handler selection.
 6. Run the Windows unit-test workflow, then the Windows packaging smoke tests; finally validate in Fisch with the live-test checklist.
@@ -86,3 +86,19 @@ The current public ExoPanda setup guide distinguishes Image/Color, AI and Memory
 ## Required per-handler acceptance evidence
 
 A custom rod is not supported until its detector has labelled positive and negative captures, a replay report with no unsafe action on ambiguous/stale frames, an input-adapter test proving press/release cleanup, pause/stop/focus-loss tests, and a live Fisch validation record for the target UI scale and game version.
+
+
+## Custom visual detector and guarded-input bridge (27 December 2026)
+
+- Added `rod_custom_detection.py` with calibration-driven, screen-only signal extraction for Tranquility, MiguRod, Requiem and Oppressor. It uses explicit normalized regions and user-calibrated HSV ranges; it does not assume universal Fisch colours or coordinates.
+- Added strict local custom calibration persistence with schema versioning, atomic writes, per-rod identity, confidence limits and configurable control keys.
+- Tranquility requires a separate decoy/fake-progress colour; ambiguous decoy detection blocks lane actions.
+- MiguRod requires separate slash, control-bar and mastery/Shift indicator colours. A detected mastery stage remains blocked until its own dedicated Shift detector/input sequence is implemented.
+- Requiem reports a safe input window only from its calibrated window marker and fish position; absent observations produce no action.
+- Oppressor reports only a calibrated glowing projectile and control-bar position; absent projectile observations produce no action.
+- Added `rod_handler_input.py` and `SafeInputController.tap_key`: all custom actions route through armed foreground-checked input, allowlisted keys, immediate release, physical-user override and the independent watchdog.
+- Added `RodRuntime.process_custom_frame` to connect calibrated observations, a registered dedicated handler and guarded input. Handler keys must match the saved calibration.
+- Added custom capture labels and `evaluate_custom_rod_replay`; the capture UI can now save rod-specific positive/negative examples and replay reports count ambiguous frames as errors.
+- Synthetic tests cover each detector, key dispatch, calibration persistence, stale frames, Migu mastery fail-closed behaviour and an end-to-end Oppressor runtime path.
+
+**Status:** experimental implementation foundation only. The visual detectors still need per-rod calibration UI polish, representative real Fisch captures, replay acceptance thresholds and supervised live-game validation. No custom rod should be advertised as production-supported yet.
