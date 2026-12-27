@@ -516,8 +516,24 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
             font=("Segoe UI", 12, "bold"), cursor="hand2")
         self.menu_button.place(relx=1.0, x=-14, y=12, anchor="ne")
         self.root.bind("<Escape>", lambda _event: self._hide_drawer())
+        self.root.bind("<Configure>", self._keep_drawer_aligned, add="+")
+        self.root.bind_all("<Button-1>", self._drawer_outside_click, add="+")
 
+    def _keep_drawer_aligned(self, event=None):
+        if (getattr(self, "drawer_open", False)
+                and getattr(event, "widget", None) is self.root
+                and getattr(self, "_drawer_animation_id", None) is None):
+            self.drawer.place_configure(x=max(0, self.root.winfo_width() - 310))
 
+    def _drawer_outside_click(self, event):
+        if not getattr(self, "drawer_open", False):
+            return
+        widget = self.root.winfo_containing(event.x_root, event.y_root)
+        while widget is not None:
+            if widget is self.drawer:
+                return
+            widget = getattr(widget, "master", None)
+        self._hide_drawer()
 
     def _open_cost_protection(self):
         """Edit per-feature transaction caps; this does not enable unfinished game actions."""
