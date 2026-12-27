@@ -87,6 +87,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         self.fishing_stats_summary = None
         self._last_engine_state = None
         self._last_engine_catch_count = 0
+        self._last_engine_loss_count = 0
         self._assistant_windows = []
         self._drawer_animation_id = None
         self.ai_setup_marker = Path.home() / ".zero-client" / "ai_setup_seen"
@@ -1739,8 +1740,13 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if metrics.catches_confirmed > self._last_engine_catch_count:
             new_catches = metrics.catches_confirmed - self._last_engine_catch_count
             for _ in range(new_catches):
-                self.stats.add_catch()
+                self.stats.record_outcome("caught")
             self._last_engine_catch_count = metrics.catches_confirmed
+        if metrics.failures_confirmed > self._last_engine_loss_count:
+            new_losses = metrics.failures_confirmed - self._last_engine_loss_count
+            for _ in range(new_losses):
+                self.stats.record_outcome("lost")
+            self._last_engine_loss_count = metrics.failures_confirmed
             if self.automation_prefs.discord_catch_alerts:
                 self._send_discord_notification(
                     f"🎣 Zero Client detected {new_catches} catch(es). "
