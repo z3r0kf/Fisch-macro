@@ -9,7 +9,7 @@ from __future__ import annotations
 from rod_catalog import DEFAULT_ROD_CATALOGUE, HandlerKind, MinigameHandlerRegistry
 from dataclasses import dataclass
 
-from rod_custom_handlers import HandlerUpdate, SplitBarHandler, ReversingControlHandler
+from rod_custom_handlers import HandlerUpdate
 from rod_custom_detection import CustomRodVisualCalibration, detect_custom_rod_signals
 from rod_handler_input import CustomRodInputBridge, DispatchResult
 from rod_passives import (
@@ -25,18 +25,12 @@ class CustomRodFrameResult:
     dispatch: DispatchResult
 
 
-def build_verified_custom_handler_registry() -> MinigameHandlerRegistry:
-    """Register only independently documented screen mechanics."""
-    registry = MinigameHandlerRegistry()
-    registry.register(SplitBarHandler())
-    registry.register(ReversingControlHandler())
-    return registry
-
-
 class RodRuntime:
     def __init__(self, rod_name: str, *, handlers: MinigameHandlerRegistry | None = None):
         self.spec = DEFAULT_ROD_CATALOGUE.get(rod_name)
-        self.handlers = handlers if handlers is not None else build_verified_custom_handler_registry()
+        # Experimental handlers must be explicitly supplied by a validated integration.
+        # No experimental detector is enabled by default.
+        self.handlers = handlers if handlers is not None else MinigameHandlerRegistry()
         self.miku = MikuMelodyTracker()
         self.fairylight = FairylightSequenceTracker()
         self.chasm = ChasmStalkerTracker()
