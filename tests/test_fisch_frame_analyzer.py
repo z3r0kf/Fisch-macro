@@ -61,6 +61,23 @@ class FischFrameAnalyzerTests(unittest.TestCase):
             self.assertEqual(signals.progress.progress, 0.0)
             self.assertIn("empty progress track", signals.progress.reason)
 
+    def test_failure_result_template_is_reported_separately_from_catch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = FischTemplateStore(Path(directory))
+            frame = Image.new("RGB", (120, 80), "#101010")
+            failure_template = Image.new("RGB", (12, 8), "#e0e0e0")
+            ImageDraw.Draw(failure_template).rectangle((2, 2, 9, 5), fill="#252525")
+            frame.paste(failure_template, (70, 30))
+            store.save("Test Rod", "failure", failure_template)
+            calibration = FischCalibration(
+                "Test Rod", regions=RegionSet(
+                    failure=NormalizedRegion(70 / 120, 30 / 80, 12 / 120, 8 / 80)))
+            analyzer = FischFrameAnalyzer(
+                calibration, FischCalibrationBundle(), store)
+            signals = analyzer.detect(frame, stages={"failure"})
+            self.assertTrue(signals.failure.detected, signals.failure.reason)
+            self.assertFalse(signals.catch.detected)
+
     def test_stage_selection_only_runs_requested_template(self):
         with tempfile.TemporaryDirectory() as directory:
             store = FischTemplateStore(Path(directory))
