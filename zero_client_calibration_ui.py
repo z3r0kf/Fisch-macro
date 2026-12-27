@@ -890,7 +890,9 @@ class CalibrationToolsMixin:
                 variant_name=variant_name, mastery_unlocked=mastery_unlocked))
         else:
             profiles[index] = replace(
-                profiles[index], variant_name=variant_name,
+                profiles[index], minigame_type="custom",
+                minigame_name=profiles[index].minigame_name or rod_name,
+                variant_name=variant_name,
                 mastery_unlocked=mastery_unlocked)
         store = getattr(self, "rod_profile_store", None)
         if store is None:
