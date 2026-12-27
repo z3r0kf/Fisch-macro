@@ -110,6 +110,10 @@ class MinigameHandlerRegistry:
         kind = getattr(handler, "handler_kind", None)
         if not isinstance(kind, HandlerKind):
             raise ValueError("handler must declare a valid HandlerKind")
+        if kind in {HandlerKind.STANDARD, HandlerKind.CUSTOM_UNVERIFIED}:
+            raise ValueError(
+                "generic standard/unverified handler kinds cannot be registered; "
+                "custom minigames require a dedicated, named handler kind")
         for method in ("start", "update", "pause", "stop"):
             if not callable(getattr(handler, method, None)):
                 raise ValueError(f"handler is missing required {method}() method")
@@ -118,6 +122,10 @@ class MinigameHandlerRegistry:
         self._handlers[kind] = handler
 
     def resolve(self, spec: RodSpec) -> HandlerStatus:
+        if spec.handler in {HandlerKind.STANDARD, HandlerKind.CUSTOM_UNVERIFIED}:
+            return HandlerStatus(
+                False, None,
+                f"{spec.name} does not have a dedicated custom minigame handler.")
         handler = self._handlers.get(spec.handler)
         if handler is None:
             return HandlerStatus(
