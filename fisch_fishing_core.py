@@ -48,9 +48,12 @@ class InvalidTransition(ValueError):
 
 
 def _finite_number(value) -> bool:
-    return (not isinstance(value, bool)
-            and isinstance(value, (int, float))
-            and math.isfinite(value))
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
 
 
 def _unit_interval(value) -> bool:
