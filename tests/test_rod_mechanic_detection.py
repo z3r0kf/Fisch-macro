@@ -58,7 +58,8 @@ class RodMechanicDetectionTests(unittest.TestCase):
             frame, calibration, sequence=1, captured_at=10, now=10.01)
         self.assertEqual(result["mechanic"], "falling_notes")
         self.assertEqual(len(result["notes"]), 7)
-        self.assertTrue(result["resonance_candidate"])
+        self.assertEqual(result["visible_note_count"], 7)
+        self.assertNotIn("resonance_candidate", result)
         with self.assertRaisesRegex(ValueError, "hit-line"):
             detect_rod_mechanic_signals(
                 frame, RodMechanicCalibration("Pinion's Aria", NormalizedRegion(0,0,1,1), RED),
@@ -117,6 +118,7 @@ class RodMechanicDetectionTests(unittest.TestCase):
             frame, calibration, sequence=1, captured_at=10, now=10.01)
         self.assertEqual(result["target_sign"], "aries")
         self.assertEqual([x["sign"] for x in result["options"]], list(ZODIAC_ORDER))
+        self.assertEqual(result["matching_option_indices"], [0])
         with self.assertRaisesRegex(ValueError, "12 separately"):
             detect_rod_mechanic_signals(
                 frame, RodMechanicCalibration(
