@@ -23,6 +23,7 @@ from zero_client_window import (discover_roblox_window, region_intersects_window
 from zero_client_dpi import enable_windows_dpi_awareness
 from zero_client_capture_health import CaptureHealthMonitor
 from zero_client_capture_service import ScreenCaptureWorker
+from zero_client_hotkey_service import HotkeyRegistrationService
 
 try:
     import keyboard
@@ -70,6 +71,8 @@ class ZeroClient(ZeroClientEnhancements):
         self.hotkey = None
         self.start_hotkey = None
         self.feature_hotkeys = []
+        self.hotkey_service = HotkeyRegistrationService(
+            keyboard, lambda callback: self.root.after(0, callback))
         self.last_frame = None
         self.photo = None
         self.region: dict[str, int] | None = None
@@ -613,46 +616,21 @@ class ZeroClient(ZeroClientEnhancements):
             self.status.configure(text="Ready · global hotkeys unavailable; use the on-screen controls")
 
     def _register_hotkey(self) -> None:
-        if keyboard is None:
-            return
-        for binding in (self.hotkey, self.start_hotkey, *self.feature_hotkeys):
-            if binding is not None:
-                try:
-                    keyboard.remove_hotkey(binding)
-                except Exception:
-                    pass
-        self.hotkey = None
-        self.start_hotkey = None
-        self.feature_hotkeys = []
-        try:
-            self.hotkey = keyboard.add_hotkey(
-                self.keybinds.emergency_stop, lambda: self.root.after(0, self._stop), suppress=True)
-        except Exception:
-            self.status.configure(text="Emergency hotkey unavailable · use STOP on screen")
-        try:
-            self.start_hotkey = keyboard.add_hotkey(
-                self.keybinds.start_stop, lambda: self.root.after(0, self._toggle_automation_master), suppress=True)
-        except Exception:
-            self.status.configure(text="F6 unavailable · use START / STOP on screen")
-        bindings = (
-            (self.keybinds.pause_all, self._toggle_pause_from_hotkey),
-            (self.keybinds.toggle_auto_fishing,
-             lambda: self._toggle_automation_from_hotkey("auto_fishing")),
-            (self.keybinds.toggle_auto_reel,
-             lambda: self._toggle_automation_from_hotkey("auto_reel")),
-            (self.keybinds.toggle_perfect_cast,
-             lambda: self._toggle_automation_from_hotkey("perfect_cast")),
+        """Delegate global key registration to the isolated hotkey service."""
+        registration = self.hotkey_service.register(
+            self.keybinds,
+            stop=self._stop,
+            start_stop=self._toggle_automation_master,
+            pause_all=self._toggle_pause_from_hotkey,
+            toggle_auto_fishing=lambda: self._toggle_automation_from_hotkey("auto_fishing"),
+            toggle_auto_reel=lambda: self._toggle_automation_from_hotkey("auto_reel"),
+            toggle_perfect_cast=lambda: self._toggle_automation_from_hotkey("perfect_cast"),
         )
-        reserved = {self.keybinds.start_stop.upper(), self.keybinds.emergency_stop.upper()}
-        for key, callback in bindings:
-            if key.upper() in reserved:
-                self.status.configure(text=key + " conflicts with a reserved hotkey and was not registered")
-                continue
-            try:
-                self.feature_hotkeys.append(keyboard.add_hotkey(
-                    key, lambda action=callback: self.root.after(0, action), suppress=True))
-            except Exception:
-                self.status.configure(text=key + " unavailable · use the on-screen preference toggle")
+        self.hotkey = registration.emergency
+        self.start_hotkey = registration.start_stop
+        self.feature_hotkeys = list(registration.features)
+        for warning in registration.warnings:
+            self.status.configure(text=warning)
 
     def _load_config(self) -> None:
         try:
