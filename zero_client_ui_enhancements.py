@@ -1758,6 +1758,28 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
         if self.automation_runtime is runtime and runtime.running:
             self.root.after(50, lambda: self._poll_fisch_runtime_updates(runtime))
 
+    def _record_fisch_outcomes(self, metrics):
+        """Persist newly observed catches/losses and notify only for new catches."""
+        catches = int(metrics.catches_confirmed)
+        losses = int(metrics.failures_confirmed)
+        if catches > self._last_engine_catch_count:
+            new_catches = catches - self._last_engine_catch_count
+            for _ in range(new_catches):
+                self.stats.record_outcome("caught")
+            self._last_engine_catch_count = catches
+            if self.automation_prefs.discord_catch_alerts:
+                self._send_discord_notification(
+                    f"🎣 Zero Client detected {new_catches} catch(es). "
+                    f"Session catches: {catches}."
+                )
+        if losses > self._last_engine_loss_count:
+            new_losses = losses - self._last_engine_loss_count
+            for _ in range(new_losses):
+                self.stats.record_outcome("lost")
+            self._last_engine_loss_count = losses
+        if catches > 0 or losses > 0:
+            self._refresh_stats()
+
     def _handle_fisch_runtime_snapshot(self, snapshot):
         update = snapshot.update
         metrics = snapshot.metrics
@@ -1766,22 +1788,7 @@ class ZeroClientEnhancements(CalibrationToolsMixin):
                 self.live_validation_session.record_engine_snapshot(update, metrics)
             except Exception as exc:
                 self.logger.warning("Live validation recorder could not record a snapshot: %s", exc)
-        if metrics.catches_confirmed > self._last_engine_catch_count:
-            new_catches = metrics.catches_confirmed - self._last_engine_catch_count
-            for _ in range(new_catches):
-                self.stats.record_outcome("caught")
-            self._last_engine_catch_count = metrics.catches_confirmed
-        if metrics.failures_confirmed > self._last_engine_loss_count:
-            new_losses = metrics.failures_confirmed - self._last_engine_loss_count
-            for _ in range(new_losses):
-                self.stats.record_outcome("lost")
-            self._last_engine_loss_count = metrics.failures_confirmed
-            if self.automation_prefs.discord_catch_alerts:
-                self._send_discord_notification(
-                    f"🎣 Zero Client detected {new_catches} catch(es). "
-                    f"Session catches: {metrics.catches_confirmed}."
-                )
-            self._refresh_stats()
+        self._record_fisch_outcomes(metrics)
         self.last_fishing_metrics_summary = metrics.summary()
         self._last_engine_catch_count = metrics.catches_confirmed
         self._refresh_dashboard_state()
