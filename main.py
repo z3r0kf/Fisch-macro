@@ -928,13 +928,11 @@ class ZeroClient(ZeroClientEnhancements):
             self.worker = None
         if hasattr(self, "_set_aquarium_reminder"):
             self._set_aquarium_reminder(False)
-        if keyboard is not None:
-            for binding in (self.hotkey, self.start_hotkey, *self.feature_hotkeys):
-                if binding is not None:
-                    try:
-                        keyboard.remove_hotkey(binding)
-                    except Exception:
-                        pass
+        # The registration service owns all global hotkey handles.
+        self.hotkey_service.unregister()
+        self.hotkey = None
+        self.start_hotkey = None
+        self.feature_hotkeys = []
         self.stats.stop()
         self.logger.info("Zero Client closed")
         self.root.destroy()
