@@ -617,6 +617,11 @@ class ZeroClient(ZeroClientEnhancements):
 
     def _register_hotkey(self) -> None:
         """Delegate global key registration to the isolated hotkey service."""
+        # Keep the method usable by lightweight test harnesses that construct
+        # ZeroClient without running the full Tk-backed initializer.
+        if not hasattr(self, "hotkey_service"):
+            self.hotkey_service = HotkeyRegistrationService(
+                keyboard, lambda callback: self.root.after(0, callback))
         registration = self.hotkey_service.register(
             self.keybinds,
             stop=self._stop,
