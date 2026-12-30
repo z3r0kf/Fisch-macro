@@ -15,6 +15,11 @@ Windows scaling still need to be tried on a PC.
 `build_installer.bat` (needs Inno Setup 6) builds `dist\ZeroClient.exe` and
 `dist\installer\ZeroClient-Setup-0.1.0.exe`.
 
+## Before you fish
+- In Roblox settings turn off **Higher Brightness**, **Higher Saturation** and **Wind Shake**.
+- In Windows turn off HDR, Night light and colour filters.
+- Cast from a dock or pier into open water, not from beach sand or while swimming.
+
 ## First time
 1. Open Fisch in the Roblox desktop app and hold your rod. The top right should say **Connected**.
 2. Press **Calibrate Screen**. For each group, press **Record**, play that moment in Roblox, come back,

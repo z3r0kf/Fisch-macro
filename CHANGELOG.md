@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 — Reel fixes from wiki and macro research
+- Fixed: a reel bar with momentum stopped the macro about two seconds into a fish ("direction mismatch"). Steering now looks ahead, and the safety stop only fires when the bar does not react.
+- The bar is still followed when it turns dark red with the fish outside it.
+- Support page lists the Roblox and Windows settings that affect detection; calibration hints updated, including the "It got away.." message.
+- Checked in simulation only.
+
 ## 2026-12-29 — Fishing fixes, new interface, Tk removed
 - Interface rebuilt to the design picture: bundled artwork, font and icons; step-by-step calibration; in-app errors; live detector status. The images were previously outside the folder the window serves, so they never loaded.
 - Fishing fixes: split white reel bar and green cast zone are rejoined; white bars can be calibrated; bite and lost-fish screens are optional; capture area follows the Roblox window.

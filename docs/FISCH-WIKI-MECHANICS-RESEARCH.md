@@ -105,3 +105,18 @@ A rod or auxiliary feature may be marked IMPLEMENTED only after all of the follo
 - Unsupported or unfamiliar overlays cause a safe pause; no fallback to the standard handler.
 
 Until then, keep the feature visible in the capability matrix as Experimental, Planned, or Unsupported. Do not represent research as working automation.
+
+## Research pass, 2026-12-30
+
+From third-party guides and macro projects, not from the game itself:
+
+- The reel bar moves right while held and left when released, with momentum.
+- The bar can be white, dark red (fish outside it) or rod-specific colours. The exact red is not confirmed.
+- A lost fish shows "It got away.." above the character.
+- Higher Brightness, Higher Saturation and Wind Shake change detection colours.
+- Many macros shake with Roblox UI navigation (backslash, then Enter). Not added: with navigation on,
+  Enter presses whichever button is selected, which could spend money if the selection is wrong.
+
+Sources: https://allthings.how/fisch-roblox-how-to-fish-with-cast-shake-and-reel/ ,
+https://github.com/jeeplecreeple/fischy , https://github.com/goatedtexasman/roblox/pull/1 ,
+https://github.com/obfuscated-tm/fisch-macro , https://exopanda.com/guides/fisch/troubleshooting

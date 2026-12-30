@@ -341,6 +341,7 @@ const PAGES = {
   support() {
     return heading("Support", "Getting set up, and where to ask for help.") +
       card("First time", `<ol class="steps"><li>Open Fisch in the Roblox desktop app and hold your rod.</li><li>Check the top right says Connected.</li><li>Press Calibrate Screen and follow each step.</li><li>Press Start Fishing. ${esc(workspace.keybinds.emergency_stop)} stops everything at any time.</li><li>If you resize the Roblox window, calibrate again.</li></ol>`) +
+      card("Before you fish", `<ul class="steps"><li>In Roblox settings, turn off Higher Brightness, Higher Saturation and Wind Shake. They change the colours you calibrated.</li><li>Turn off HDR, Night light and colour filters in Windows.</li><li>Cast from a dock or pier into open water, not from beach sand or while swimming.</li><li>Close the chat and player list so they do not cover shake buttons.</li><li>Keep the camera still and the Roblox window the same size after calibrating.</li></ul>`) +
       card("Community", `<p class="note">Ask for help and get release news on Discord.</p><div class="actions"><button class="primary" id="support-discord">Join Discord</button></div>`);
   },
 };
@@ -446,13 +447,13 @@ const STEPS = [
   { group: "2. Shake", key: "shake", shake: true, kind: "region", name: "shake", title: "Box where shake buttons appear", text: "Record while a shake button is showing. Drag a large box covering every place the button can pop up." },
   { group: "2. Shake", key: "shake", shake: true, kind: "template", name: "shake", title: "Box one shake button", text: "Drag a tight box around the shake button itself." },
   { group: "3. Reel", key: "reel", kind: "region", name: "reel", title: "Box the reel bar", text: "Record while the reeling minigame is open. Drag a box around the whole horizontal bar." },
-  { group: "3. Reel", key: "reel", kind: "colour", name: "reel_rectangle", zoom: "reel", title: "Pick the white bar colour", text: "Drag a small box inside your white bar. Avoid the fish icon." },
+  { group: "3. Reel", key: "reel", kind: "colour", name: "reel_rectangle", zoom: "reel", title: "Pick the white bar colour", text: "Choose a picture where the fish is inside your bar, so the bar is white, not red. Drag a small box inside it and avoid the fish icon." },
   { group: "3. Reel", key: "reel", kind: "colour", name: "reel_target", zoom: "reel", title: "Pick the fish colour", text: "Drag a tiny box inside the fish marker you have to follow." },
   { group: "4. Progress", key: "progress", kind: "region", name: "progress", title: "Box the progress bar", text: "Drag a box around the whole progress bar under the reel, including the empty part." },
   { group: "4. Progress", key: "progress", kind: "colour", name: "progress_fill", zoom: "progress", title: "Pick the progress fill colour", text: "Drag a tiny box inside the filled part of the progress bar." },
   { group: "5. Catch message", key: "catch", kind: "region", name: "catch", title: "Box where the catch message appears", text: "Record while you land a fish. Drag a box around the area where the catch message shows." },
   { group: "5. Catch message", key: "catch", kind: "template", name: "catch", zoom: "catch", title: "Box the words that never change", text: "Drag a tight box around wording that is the same for every fish. Leave out the fish name and weight." },
-  { group: "Optional: lost fish", key: "failure", optional: true, kind: "region", name: "failure", title: "Box the lost-fish message", text: "Only if Fisch shows a message when a fish escapes. If it does not, skip this: Zero Client treats the reel closing without a catch message as a lost fish." },
+  { group: "Optional: lost fish", key: "failure", optional: true, kind: "region", name: "failure", title: "Box the lost-fish message", text: "Fisch shows \"It got away..\" above your character when a fish escapes. Box that area, keeping the camera still. If you skip this, the reel closing without a catch message counts as a lost fish." },
   { group: "Optional: lost fish", key: "failure", optional: true, kind: "template", name: "failure", zoom: "failure", title: "Box the lost-fish words", text: "Drag a tight box around the fixed wording." },
 ];
 let wizard = null;
