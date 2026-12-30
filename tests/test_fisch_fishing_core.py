@@ -80,7 +80,7 @@ class FishingCoreTests(unittest.TestCase):
             {"deadband": True},
             {"deadband": float("nan")},
             {"minimum_confidence": True},
-            {"minimum_overlap": float("inf")},
+            {"lookahead": float("inf")},
         ):
             with self.subTest(kwargs=kwargs):
                 with self.assertRaises(ValueError):

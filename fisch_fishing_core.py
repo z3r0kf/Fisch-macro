@@ -164,35 +164,41 @@ class RectangleController:
 
     hold_direction is +1 when holding moves the rectangle toward larger
     normalized X (right), and -1 when holding moves it toward smaller X (left).
-    A small deadband avoids rapid toggling around the target centre.
+    The Fisch bar has momentum, so the decision looks a short time ahead: it
+    steers for where the bar and fish are heading, not just where they are.
     """
-    def __init__(self, hold_direction: int = 1, deadband: float = 0.015,
-                 minimum_confidence: float = 0.85, minimum_overlap: float = 0.92):
+    def __init__(self, hold_direction: int = 1, deadband: float = 0.004,
+                 minimum_confidence: float = 0.85, lookahead: float = 0.25):
         if type(hold_direction) is not int or hold_direction not in (-1, 1):
             raise ValueError("hold_direction must be integer -1 or 1")
         if not _finite_number(deadband) or not 0 <= deadband <= 0.25:
             raise ValueError("deadband must be finite and between 0 and 0.25")
-        if not _unit_interval(minimum_confidence) or not _unit_interval(minimum_overlap):
-            raise ValueError("confidence and overlap thresholds must be finite numbers in [0, 1]")
+        if not _unit_interval(minimum_confidence):
+            raise ValueError("confidence threshold must be a finite number in [0, 1]")
+        if not _finite_number(lookahead) or not 0 <= lookahead <= 1:
+            raise ValueError("lookahead must be between 0 and 1 seconds")
         self.hold_direction = hold_direction
         self.deadband = deadband
         self.minimum_confidence = minimum_confidence
-        self.minimum_overlap = minimum_overlap
+        self.lookahead = lookahead
         self._last_decision: Optional[bool] = None
 
     def reset(self) -> None:
         self._last_decision = None
 
-    def decide(self, reading: RectangleReading) -> ControlDecision:
+    def decide(self, reading: RectangleReading, *,
+               closing_velocity: float = 0.0) -> ControlDecision:
+        """closing_velocity is fish velocity minus bar velocity, in tracks/s."""
         if reading.confidence < self.minimum_confidence:
             self._last_decision = None
             return ControlDecision(None, "uncertain visual detection; pause and release input",
                                    reading.overlap_ratio)
 
-        error = reading.target_center - reading.rectangle_center
-        if abs(error) <= self.deadband or reading.overlap_ratio >= self.minimum_overlap:
+        error = (reading.target_center - reading.rectangle_center
+                 + self.lookahead * closing_velocity)
+        if abs(error) <= self.deadband:
             self._last_decision = False
-            return ControlDecision(False, "overlap adequate; release and reassess",
+            return ControlDecision(False, "bar is on the fish; release and reassess",
                                    reading.overlap_ratio)
 
         # To move toward a target to the right of the rectangle (positive

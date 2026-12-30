@@ -185,19 +185,21 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(self.backend.events,["press_space","release_space"])
 
     def test_reel_direction_is_verified_from_observed_bar_response(self):
-        reel = ReelController(self.inputs, control="left", hold_direction=1)
+        reel = ReelController(self.inputs, control="left", hold_direction=1, clock=self.clock)
         # Target is to the right, so the controller holds left mouse.
         first = reel.update(
             RectangleReading(.1, .3, .7, .8, .99),
             progress=ProgressDetection(.3, .99, "ok"))
         self.assertTrue(first.hold)
         self.assertIn("left", self.inputs.held_inputs)
-        # A bar moving left on two consecutive observations contradicts the
-        # configured hold-right mapping; the controller must release and flag it.
+        # A bar that keeps moving left while held contradicts the configured
+        # hold-right mapping; the controller must release and flag it.
+        self.clock.advance(.2)
         second = reel.update(
             RectangleReading(.08, .28, .7, .8, .99),
             progress=ProgressDetection(.3, .99, "ok"))
         self.assertTrue(second.hold)
+        self.clock.advance(.2)
         third = reel.update(
             RectangleReading(.05, .25, .7, .8, .99),
             progress=ProgressDetection(.3, .99, "ok"))

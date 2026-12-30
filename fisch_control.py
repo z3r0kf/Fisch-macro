@@ -1,6 +1,7 @@
 """Deterministic cast/reel controllers that use the fail-safe input adapter."""
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 import math
 import time
@@ -125,7 +126,7 @@ class ReelController:
                  control: Literal["left", "space"] = "left",
                  hold_direction: int = 1,
                  minimum_confidence: float = 0.85,
-                 minimum_overlap: float = 0.92,
+                 lookahead: float = 0.25,
                  startup_lock_seconds: float = 1.2,
                  unlock_progress_threshold: float = 0.20,
                  minimum_progress_confidence: float = 0.85,
@@ -157,32 +158,64 @@ class ReelController:
         self.minimum_progress_confidence = minimum_progress_confidence
         self.clock = clock
         self.started_at: float | None = None
-        # Verify the observed control-bar response after issuing input. If
-        # holding repeatedly moves the bar opposite to the documented
-        # direction, fail closed rather than silently fighting the controls.
-        self._last_center: float | None = None
-        self._last_hold: bool | None = None
-        self._hold_start_center: float | None = None
-        self._opposite_motion_frames = 0
-        self._no_response_frames = 0
-        self._hold_started_at: float | None = None
-        self._direction_mismatch_frames = 2
+        # Verify the observed control-bar response after issuing input. The
+        # bar has momentum, so it keeps drifting briefly after the command
+        # changes; only a command held for a while without the bar even
+        # starting to turn means input is not working.
         self._no_response_timeout = float(no_response_timeout)
-        self._movement_epsilon = 0.003
         self.controller = RectangleController(
             hold_direction=hold_direction,
             minimum_confidence=minimum_confidence,
-            minimum_overlap=minimum_overlap)
+            lookahead=lookahead)
+        self._clear_motion()
+
+    def _clear_motion(self) -> None:
+        self._samples: deque[tuple[float, float, float]] = deque()
+        self._command: bool | None = None
+        self._command_since = 0.0
+        self._command_velocity = 0.0
+
+    def _velocities(self, now: float, reading: RectangleReading) -> tuple[float, float]:
+        """Bar and fish speed in tracks per second over the last few frames."""
+        samples = self._samples
+        if samples and now - samples[-1][0] > 0.25:
+            samples.clear()  # a gap in detection says nothing about speed
+        samples.append((now, reading.rectangle_center, reading.target_center))
+        while len(samples) > 2 and now - samples[1][0] >= 0.06:
+            samples.popleft()
+        then, bar, fish = samples[0]
+        if now - then < 0.015:
+            return 0.0, 0.0
+        clamp = lambda value: max(-2.0, min(2.0, value))
+        return (clamp((reading.rectangle_center - bar) / (now - then)),
+                clamp((reading.target_center - fish) / (now - then)))
+
+    def _response_problem(self, now: float, reading: RectangleReading,
+                          velocity: float) -> str | None:
+        if self._command is None:
+            return None
+        if now - self._command_since < self._no_response_timeout:
+            return None
+        sign = self.controller.hold_direction * (1 if self._command else -1)
+        # A bar resting against the end it is being pushed towards is correct.
+        # The margin allows for a calibration box wider than the track.
+        if ((sign > 0 and reading.rectangle_bottom >= 0.94)
+                or (sign < 0 and reading.rectangle_top <= 0.06)):
+            return None
+        epsilon = 0.03
+        if velocity * sign > epsilon or (velocity - self._command_velocity) * sign > epsilon:
+            self._command_since, self._command_velocity = now, velocity
+            return None
+        if velocity * sign < -epsilon:
+            return ("reel input direction mismatch: observed bar movement contradicts "
+                    "the expected hold/release direction; inputs released and calibration required")
+        return ("reel input response not observed: the control bar did not respond to "
+                "the requested hold/release state; inputs released and automation stopped")
 
     def start(self) -> None:
         self.started_at = self.clock()
         self.controller.reset()
-        self._last_center = None
-        self._last_hold = None
-        self._hold_start_center = None
-        self._opposite_motion_frames = 0
-        self._no_response_frames = 0
-        self._hold_started_at = None
+        self._clear_motion()
         self.inputs.release_all()
 
     def update(self, reading: RectangleReading, *,
@@ -203,7 +236,11 @@ class ReelController:
                 raise ValueError("progress value must be normalized")
         if self.started_at is None:
             self.start()
-        elapsed = self.clock() - self.started_at
+        now = self.clock()
+        velocity, fish_velocity = 0.0, 0.0
+        if reading.confidence >= self.controller.minimum_confidence:
+            velocity, fish_velocity = self._velocities(now, reading)
+        elapsed = now - self.started_at
         unlocked_by_time = elapsed >= self.startup_lock_seconds
         unlocked_by_progress = (
             progress is not None
@@ -221,66 +258,17 @@ class ReelController:
                        f"{self.unlock_progress_threshold:.0%} progress"),
                 reading.overlap_ratio,
             )
-        decision = self.controller.decide(reading)
+        decision = self.controller.decide(
+            reading, closing_velocity=fish_velocity - velocity)
 
-        # Verify the observed response to whichever control state is currently
-        # being requested: holding should move the white bar right; releasing
-        # should let it drift left. If the control state changes, begin a new
-        # measurement window instead of judging the previous command.
-        if (self._last_hold is not None
-                and decision.hold == self._last_hold
-                and self._hold_start_center is not None
-                and reading.confidence >= self.controller.minimum_confidence):
-            expected_sign = (
-                self.controller.hold_direction
-                if self._last_hold else -self.controller.hold_direction
-            )
-            total_movement = reading.rectangle_center - self._hold_start_center
-            at_expected_edge = (
-                (expected_sign > 0 and reading.rectangle_bottom >= 0.995)
-                or (expected_sign < 0 and reading.rectangle_top <= 0.005)
-            )
-            if total_movement * expected_sign < -self._movement_epsilon:
-                self._opposite_motion_frames += 1
-                self._no_response_frames = 0
-            elif total_movement * expected_sign > self._movement_epsilon:
-                self._opposite_motion_frames = 0
-                self._no_response_frames = 0
-                self._hold_started_at = self.clock()
-                self._hold_start_center = reading.rectangle_center
-            elif not at_expected_edge:
-                self._no_response_frames += 1
-
-            if self._opposite_motion_frames >= self._direction_mismatch_frames:
+        if decision.hold is not None:
+            problem = self._response_problem(now, reading, velocity)
+            if problem is not None:
                 self.inputs.release_left()
                 self.inputs.release_space()
-                self._last_hold = None
-                self._hold_start_center = None
-                self._hold_started_at = None
-                self._last_center = reading.rectangle_center
+                self._clear_motion()
                 self.inputs.tick()
-                return ControlDecision(
-                    None,
-                    "reel input direction mismatch: observed bar movement contradicts "
-                    "the expected hold/release direction; inputs released and calibration required",
-                    reading.overlap_ratio,
-                )
-            if (self._hold_started_at is not None
-                    and self.clock() - self._hold_started_at >= self._no_response_timeout
-                    and not at_expected_edge):
-                self.inputs.release_left()
-                self.inputs.release_space()
-                self._last_hold = None
-                self._hold_start_center = None
-                self._hold_started_at = None
-                self._last_center = reading.rectangle_center
-                self.inputs.tick()
-                return ControlDecision(
-                    None,
-                    "reel input response not observed: the control bar did not respond to "
-                    "the requested hold/release state; inputs released and automation stopped",
-                    reading.overlap_ratio,
-                )
+                return ControlDecision(None, problem, reading.overlap_ratio)
 
         if decision.hold is None:
             self.inputs.release_left()
@@ -295,43 +283,23 @@ class ReelController:
         else:
             self.inputs.release_left()
             self.inputs.release_space()
-        self._last_center = reading.rectangle_center
-        if decision.hold is not None:
-            if decision.hold != self._last_hold or self._hold_start_center is None:
-                self._hold_start_center = reading.rectangle_center
-                self._hold_started_at = self.clock()
-                self._no_response_frames = 0
-                self._opposite_motion_frames = 0
-        else:
-            self._hold_start_center = None
-            self._hold_started_at = None
-            self._no_response_frames = 0
-            self._opposite_motion_frames = 0
-        self._last_hold = decision.hold
+        if decision.hold != self._command:
+            self._command = decision.hold
+            self._command_since, self._command_velocity = now, velocity
         self.inputs.tick()
         return decision
 
     def pause(self) -> None:
         """Release active reel inputs while preserving the startup-lock clock."""
         self.controller.reset()
-        self._last_center = None
-        self._last_hold = None
-        self._hold_start_center = None
-        self._hold_started_at = None
-        self._opposite_motion_frames = 0
-        self._no_response_frames = 0
+        self._clear_motion()
         self.inputs.release_left()
         self.inputs.release_space()
 
     def stop(self) -> None:
         self.controller.reset()
         self.started_at = None
-        self._last_center = None
-        self._last_hold = None
-        self._hold_start_center = None
-        self._hold_started_at = None
-        self._opposite_motion_frames = 0
-        self._no_response_frames = 0
+        self._clear_motion()
         self.inputs.release_all()
 
 
