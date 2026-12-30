@@ -16,7 +16,7 @@ Build a Windows desktop app called **Zero Client**, a screen-reading auto-fishin
 - Figtree font, bold white headings.
 - Filled purple icons from one set (e.g. Tabler). No emoji except explicitly specified.
 - Hover glow on clickable elements only.
-- Load logo, mascot, fishing scene and mountains from PNGs in /assets. Do not draw them with code.
+- Load logo, mascot, fishing scene and mountains from PNGs in /web/assets. Do not draw them with code.
 
 ## Sidebar
 - 285px wide, thin purple right border.
@@ -116,7 +116,7 @@ Full-width 54px, thin top line.
 The following user-provided placement requirements override earlier illustrative sizing and sidebar-brand wording above:
 - Canvas is exactly 1672×941; positions are left/top coordinates on `#scale-root`.
 - The separate ZERO CLIENT wordmark/text beneath the logo is removed. The supplied logo image is the complete brand artwork.
-- Required unmodified PNG files and intrinsic sizes: `assets/logo.png` 225×250 at (30,8); `assets/mascot.png` 192×177 at (1230,682); `assets/fishing-scene.png` 255×229 at (320,420); `assets/mountains.png` 280×52 at (3,832). Artwork stays behind text/buttons and must not be stretched or cropped.
+- Required unmodified PNG files and intrinsic sizes: `web/assets/logo.png` 225×250 at (30,8); `web/assets/mascot.png` 192×177 at (1230,682); `web/assets/fishing-scene.png` 255×229 at (320,420); `web/assets/mountains.png` 280×52 at (3,832). Artwork stays behind text/buttons and must not be stretched or cropped.
 - Exact dashboard boxes: Sidebar (0,0,285,887); Footer (0,887,1672,54); stat cards (317,190,305,111), (650,190,305,111), (984,190,305,111), (1320,190,325,111); Auto Fishing (317,328,917,325); Detector Status (1256,328,388,325); Quick Actions (317,674,427,181); Recent Activity (764,674,440,181); Promo (1227,673,418,188); Start Fishing (576,460,255,71); Stop Fishing (576,552,255,61).
 - Replace text-symbol icons with the bundled filled Tabler icon set. Remove the MENU and FISCH WORKSPACE labels.
 - User's configured Discord invite is `https://discord.gg/wfUGV2Gy5J`.

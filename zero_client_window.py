@@ -23,6 +23,14 @@ class WindowTarget:
     bottom: int
     minimized: bool = False
     dpi: int | None = None
+    client: tuple[int, int, int, int] | None = None  # left, top, width, height
+
+    @property
+    def capture_region(self) -> dict[str, int]:
+        """The game picture itself (no title bar or borders), in screen pixels."""
+        left, top, width, height = self.client or (
+            self.left, self.top, self.width, self.height)
+        return {"left": left, "top": top, "width": width, "height": height}
 
     @property
     def width(self) -> int:
@@ -151,10 +159,16 @@ def discover_roblox_window() -> WindowTarget | None:
             return True
         minimized = bool(is_iconic(hwnd))
         from zero_client_dpi import get_window_dpi
+        client = None
+        inner, origin = wintypes.RECT(), wintypes.POINT(0, 0)
+        if (user32.GetClientRect(wintypes.HWND(hwnd), ctypes.byref(inner))
+                and user32.ClientToScreen(wintypes.HWND(hwnd), ctypes.byref(origin))
+                and inner.right > 0 and inner.bottom > 0):
+            client = (int(origin.x), int(origin.y), int(inner.right), int(inner.bottom))
         candidate = WindowTarget(
             int(hwnd), int(pid.value), title, executable,
             int(rect.left), int(rect.top), int(rect.right), int(rect.bottom),
-            minimized, get_window_dpi(int(hwnd)),
+            minimized, get_window_dpi(int(hwnd)), client,
         )
         if candidate.usable:
             candidates.append(candidate)

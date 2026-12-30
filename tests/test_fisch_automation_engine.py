@@ -359,6 +359,11 @@ class AutomationEngineTests(unittest.TestCase):
         engine.state_started_at = self.clock()
         for _ in range(3):
             result = engine.process_frame(self.frame)
+        # The catch message may still be on its way, so wait before deciding.
+        self.assertEqual(result.state, FishingState.REELING)
+        self.assertFalse(self.inputs.held_inputs)
+        self.clock.advance(FishingTimeouts().result_grace + .01)
+        result = engine.process_frame(self.frame)
         self.assertEqual(result.state, FishingState.ERROR)
         self.assertIn("without a confirmed catch", result.reason)
         self.assertFalse(self.inputs.armed)

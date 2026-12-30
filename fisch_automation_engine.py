@@ -15,11 +15,13 @@ from typing import Callable
 
 from PIL import Image, ImageStat
 
-from fisch_calibration import FischCalibration, FischCalibrationBundle
+from fisch_calibration import (
+    FischCalibration, FischCalibrationBundle, required_regions, required_templates)
 from fisch_control import CastChargeController, ReelController, ShakePromptController
 from fisch_detection import TemplateStabilityGate
 from fisch_fishing_core import FishingState, FishingStateMachine, InvalidTransition
-from fisch_frame_analyzer import FischFrameAnalyzer, FischFrameSignals
+from fisch_frame_analyzer import (
+    COLOUR_CONFIDENCE, FischFrameAnalyzer, FischFrameSignals)
 from fisch_templates import FischTemplateStore
 from rod_profiles import RodProfile
 from rod_runtime import RodRuntime
@@ -44,6 +46,8 @@ class FishingTimeouts:
     recovery_delay: float = 1.0
     post_catch_delay: float = 1.0
     recovery_clear_timeout: float = 15.0
+    # The catch message can appear a moment after the reel bar closes.
+    result_grace: float = 3.0
 
     def __post_init__(self):
         for name, value in self.__dict__.items():
@@ -120,31 +124,26 @@ class FischAutomationEngine:
             raise ValueError("rod profile shake setting and calibration do not match")
         if calibration.capture_size is None:
             raise ValueError("capture dimensions are not calibrated")
-        required_regions = ["cast", "bite", "reel", "progress", "catch", "failure"]
-        if profile.requires_shake:
-            required_regions.append("shake")
+        needed_regions = required_regions(profile.requires_shake)
         missing_regions = [
-            name for name in required_regions
+            name for name in needed_regions
             if getattr(calibration.regions, name) is None
         ]
         if missing_regions:
             raise ValueError("missing calibrated regions: " + ", ".join(missing_regions))
         if not detectors.configured:
             raise ValueError("all cast/reel/progress HSV colours must be calibrated")
-        # The progress template is captured on an empty track so the
-        # analyzer can distinguish a confidently empty meter from a missed
-        # colour detection at line-snap time.
-        required_templates = ["cast", "bite", "reel", "progress", "catch", "failure"]
-        if profile.requires_shake:
-            required_templates.append("shake")
+        needed_templates = required_templates(profile.requires_shake)
         saved_templates = set(templates.list_stages(profile.name))
         missing_templates = [
-            name for name in required_templates if name not in saved_templates
+            name for name in needed_templates if name not in saved_templates
         ]
         if missing_templates:
             raise ValueError("missing visual templates: " + ", ".join(missing_templates))
-        for stage in required_templates:
+        for stage in sorted(saved_templates - {"rod_identity"}):
             region = getattr(calibration.regions, stage)
+            if region is None:
+                continue
             sample = templates.load(profile.name, stage).convert("L")
             roi_width = (
                 math.ceil((region.x + region.width) * calibration.capture_size[0])
@@ -166,6 +165,11 @@ class FischAutomationEngine:
             raise ValueError("screen_origin must be a pair of signed screen coordinates")
 
         self.profile = profile
+        self.has_bite = (calibration.regions.bite is not None and "bite" in saved_templates)
+        self.has_failure = (calibration.regions.failure is not None
+                            and "failure" in saved_templates)
+        self._minigame_gone_at: float | None = None
+        self._last_progress: float | None = None
         self.rod_runtime = RodRuntime(profile.name)
         self.passive_snapshot = self.rod_runtime.snapshot
         self.calibration = calibration
@@ -208,7 +212,7 @@ class FischAutomationEngine:
             inputs, clock=clock,
             minimum_confidence=(reel_minimum_confidence
                                 if reel_minimum_confidence is not None
-                                else thresholds.reel_confidence),
+                                else min(thresholds.reel_confidence, COLOUR_CONFIDENCE["reel"])),
             no_response_timeout=reel_response_timeout)
         self.bite_gate = TemplateStabilityGate(
             thresholds.stable_frames, thresholds.bite_confidence)
@@ -273,7 +277,7 @@ class FischAutomationEngine:
             self.metrics.bites_detected += 1
         elif previous == FishingState.WAITING_FOR_MINIGAME and next_state == FishingState.REELING:
             self.metrics.minigames_started += 1
-        elif previous == FishingState.CATCH_CONFIRMATION and next_state == FishingState.CHECK_READY:
+        elif next_state == FishingState.CATCH_CONFIRMATION:
             self.metrics.catches_confirmed += 1
         elif next_state == FishingState.RECOVERY:
             self.metrics.recoveries += 1
@@ -294,6 +298,8 @@ class FischAutomationEngine:
         self._recovery_clear_frames = 0
         self._minigame_absent_frames = 0
         self._progress_complete_at = None
+        self._minigame_gone_at = None
+        self._last_progress = None
 
     def start(self) -> EngineUpdate:
         if self.state not in {FishingState.IDLE, FishingState.STOPPED}:
@@ -397,22 +403,26 @@ class FischAutomationEngine:
                 self._enter_error(
                     "screen capture dimensions changed; automation disarmed and calibration must be repeated")
                 return EngineUpdate(self.state, self.last_reason)
+            waiting = {"bite"} if self.has_bite else {"minigame"}
             analysis_stages = {
                 FishingState.CHECK_READY: set(),
                 FishingState.CAST_CHARGE: {"cast"},
                 FishingState.CAST_VERIFY: {"cast", "cast_ui"},
-                FishingState.SHAKING: ({"shake", "bite"} if self.auto_shake_enabled else {"bite"}),
-                FishingState.DETECTING_BITE: {"bite"},
+                FishingState.SHAKING: ({"shake"} | waiting if self.auto_shake_enabled else waiting),
+                FishingState.DETECTING_BITE: waiting,
                 FishingState.WAITING_FOR_MINIGAME: {"minigame"},
                 FishingState.REELING: (
                     {"reel", "progress", "progress_ui", "minigame", "catch", "failure"}
-                    if self.auto_reel_enabled else {"catch", "failure"}),
+                    if self.auto_reel_enabled else {"catch", "failure", "minigame"}),
                 FishingState.CATCH_CONFIRMATION: {
                     "catch", "failure", "minigame", "cast_ui", "progress_ui"},
                 FishingState.RECOVERY: {
                     "cast", "cast_ui", "shake", "bite", "minigame",
                     "catch", "failure", "progress_ui"},
             }.get(self.state, set())
+            self.inputs.manual_input_expected = (
+                (self.state == FishingState.SHAKING and not self.auto_shake_enabled)
+                or (self.state == FishingState.REELING and not self.auto_reel_enabled))
             signals = self.analyzer.detect(frame, stages=analysis_stages)
             if self.state == FishingState.REELING:
                 self.passive_snapshot = self.rod_runtime.update(self.clock())
@@ -479,8 +489,14 @@ class FischAutomationEngine:
                         FishingState.SHAKING if self.profile.requires_shake
                         else FishingState.DETECTING_BITE)
                     self._transition(next_state, "cast UI appeared and cleared; cast verified")
+            elif (self.state in {FishingState.SHAKING, FishingState.DETECTING_BITE}
+                    and not self.has_bite and self.minigame_gate.update(signals.minigame)):
+                self.shake_controller.reset()
+                if self.state == FishingState.SHAKING:
+                    self._transition(FishingState.DETECTING_BITE, "reel minigame appeared")
+                self._transition(FishingState.WAITING_FOR_MINIGAME, "reel minigame appeared")
             elif self.state == FishingState.SHAKING:
-                if self.bite_gate.update(signals.bite):
+                if self.has_bite and self.bite_gate.update(signals.bite):
                     self.shake_controller.reset()
                     # The bite is deliberately checked in two stages around
                     # optional shake handling. Reset temporal evidence here so
@@ -494,7 +510,7 @@ class FischAutomationEngine:
                     # Keep watching for a bite, but leave shake prompts for manual input.
                     self.shake_controller.reset()
             elif self.state == FishingState.DETECTING_BITE:
-                if self.bite_gate.update(signals.bite):
+                if self.has_bite and self.bite_gate.update(signals.bite):
                     self._transition(FishingState.WAITING_FOR_MINIGAME, "bite confirmed")
             elif self.state == FishingState.WAITING_FOR_MINIGAME:
                 if self.minigame_gate.update(signals.minigame):
@@ -518,20 +534,49 @@ class FischAutomationEngine:
                     self._catch_absent_frames = 0
                     self._progress_complete_at = None
                     self._transition(FishingState.CATCH_CONFIRMATION, "explicit catch result detected")
-                elif not self.auto_reel_enabled:
-                    self.reel_controller.pause()
                 else:
                     if signals.minigame.detected:
                         self._minigame_absent_frames = 0
+                        self._minigame_gone_at = None
                     else:
                         self._minigame_absent_frames += 1
+                        if self._minigame_gone_at is None:
+                            self._minigame_gone_at = self.clock()
 
                     progress = signals.progress
                     progress_valid = (
                         progress.progress is not None
-                        and progress.confidence >= self.calibration.thresholds.progress_confidence
+                        and progress.confidence >= min(self.calibration.thresholds.progress_confidence,
+                                                       COLOUR_CONFIDENCE["progress"])
                     )
-                    if progress_valid and progress.progress <= 0.005:
+                    if progress_valid:
+                        self._last_progress = progress.progress
+                    gone = self._minigame_absent_frames >= max(
+                        3, self.calibration.thresholds.stable_frames)
+                    gone_too_long = gone and (
+                        self.clock() - self._minigame_gone_at >= self.timeouts.result_grace)
+
+                    if gone:
+                        # Never keep holding once the reel has closed.
+                        self.reel_controller.pause()
+                        if (self.has_failure and self._last_progress is not None
+                                and self._last_progress <= 0.05):
+                            self.metrics.failures_confirmed += 1
+                            self._recover(
+                                "reel minigame disappeared at near-zero progress; "
+                                "recovering from a likely interrupted reel/line snap")
+                        elif gone_too_long:
+                            if not self.has_failure:
+                                self.metrics.failures_confirmed += 1
+                                self._recover("fish lost: the reel closed and no catch message appeared")
+                            else:
+                                self._enter_error(
+                                    "reel minigame disappeared without a confirmed catch or "
+                                    "reliable line-snap evidence; disarmed to prevent unsafe recast")
+                    elif not self.auto_reel_enabled:
+                        self.reel_controller.pause()
+                    elif progress_valid and progress.progress <= 0.005:
+                        self.metrics.failures_confirmed += 1
                         self._recover(
                             "reel progress reached zero; treating this as a line snap and waiting "
                             "for all minigame/result UI to clear before retrying")
@@ -548,17 +593,7 @@ class FischAutomationEngine:
                             # A confirmed progress rollback means the fish was
                             # not landed; resume normal feedback control.
                             self._progress_complete_at = None
-                        if self._minigame_absent_frames >= max(
-                                3, self.calibration.thresholds.stable_frames):
-                            if progress_valid and progress.progress <= 0.05:
-                                self._recover(
-                                    "reel minigame disappeared at near-zero progress; "
-                                    "recovering from a likely interrupted reel/line snap")
-                            else:
-                                self._enter_error(
-                                    "reel minigame disappeared without a confirmed catch or "
-                                    "reliable line-snap evidence; disarmed to prevent unsafe recast")
-                        elif signals.reel.reading is None:
+                        if signals.reel.reading is None:
                             self.reel_controller.pause()
                         else:
                             decision = self.reel_controller.update(

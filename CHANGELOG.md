@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 — Fishing fixes, new interface, Tk removed
+- Interface rebuilt to the design picture: bundled artwork, font and icons; step-by-step calibration; in-app errors; live detector status. The images were previously outside the folder the window serves, so they never loaded.
+- Fishing fixes: split white reel bar and green cast zone are rejoined; white bars can be calibrated; bite and lost-fish screens are optional; capture area follows the Roblox window.
+- Shake prompts are now searched at every position (some were missed before). Colour detection is much faster.
+- Removed the hidden Tk application and its tests; `zero_client_service.py` replaces it.
+- Verification is simulated only. Live Fisch, Windows scaling and the installer on a real PC are untested.
+
 ## 2026-12-27 — Input fail-safe polish and rod capability accuracy
 
 ### Added

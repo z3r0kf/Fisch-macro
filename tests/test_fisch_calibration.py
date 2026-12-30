@@ -29,15 +29,14 @@ class CalibrationTests(unittest.TestCase):
         self.assertFalse(FischCalibration("Rod", regions=regions).is_calibrated)
         self.assertTrue(FischCalibration("Rod", shake_required=False, regions=regions).is_calibrated)
 
-    def test_standard_profile_requires_failure_result_region(self):
+    def test_bite_and_failure_regions_are_optional(self):
         regions = RegionSet(
             cast=NormalizedRegion(.1, .1, .2, .2),
-            bite=NormalizedRegion(.1, .1, .2, .2),
             reel=NormalizedRegion(.1, .1, .2, .2),
             progress=NormalizedRegion(.1, .1, .2, .2),
             catch=NormalizedRegion(.1, .1, .2, .2),
         )
-        self.assertFalse(
+        self.assertTrue(
             FischCalibration("Rod", shake_required=False, regions=regions).is_calibrated)
 
     def test_custom_minigame_requires_independent_name(self):

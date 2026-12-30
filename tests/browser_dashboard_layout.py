@@ -10,7 +10,8 @@ PORT = 8765
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args): pass
 
-os.chdir(ROOT)
+# Serve web/ as the root, exactly as the desktop window does: nothing outside it is reachable.
+os.chdir(ROOT / "web")
 server = socketserver.TCPServer(("127.0.0.1", PORT), QuietHandler)
 thread = threading.Thread(target=server.serve_forever, daemon=True)
 thread.start()
@@ -18,7 +19,7 @@ try:
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width":1672,"height":941}, device_scale_factor=1)
-        page.goto(f"http://127.0.0.1:{PORT}/web/index.html", wait_until="networkidle")
+        page.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="networkidle")
         page.screenshot(path=str(ARTIFACTS / "dashboard-1672x941.png"), full_page=True)
         expected = {
             ".sidebar": (0,0,285,887),
@@ -62,6 +63,8 @@ try:
                 errors.append(f"{selector}: expected {box}, got {actual}")
             if not info["complete"] or (info["nw"],info["nh"])!=(box[2],box[3]):
                 errors.append(f"{selector}: source image missing or wrong intrinsic size ({info['nw']}x{info['nh']})")
+        if not page.evaluate("document.fonts.check('16px Figtree')"):
+            errors.append("bundled Figtree font did not load")
         browser.close()
         if errors:
             raise AssertionError("\n".join(errors))

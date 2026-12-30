@@ -104,6 +104,36 @@ def _unambiguous_largest(items: list[ColorComponent]) -> Optional[ColorComponent
     return items[0]
 
 
+def _merge_split_bar(items, max_gap: int):
+    """Join same-row pieces of one bar that the fish marker is drawn across."""
+    merged = []
+    for piece in sorted(items, key=lambda item: item.left):
+        for index, bar in enumerate(merged):
+            shared = min(bar.bottom, piece.bottom) - max(bar.top, piece.top)
+            if (piece.left - bar.right <= max_gap
+                    and shared >= 0.6 * min(bar.height, piece.height)):
+                area = bar.area + piece.area
+                merged[index] = ColorComponent(
+                    min(bar.left, piece.left), min(bar.top, piece.top),
+                    max(bar.right, piece.right), max(bar.bottom, piece.bottom), area,
+                    (bar.centroid_x * bar.area + piece.centroid_x * piece.area) / area,
+                    (bar.centroid_y * bar.area + piece.centroid_y * piece.area) / area,
+                    max(bar.confidence, piece.confidence))
+                break
+        else:
+            merged.append(piece)
+    return sorted(merged, key=lambda item: item.area, reverse=True)
+
+
+def _merge_split_zone(items, max_gap: int):
+    """Join same-column pieces of the cast zone that the marker is drawn across."""
+    flipped = [ColorComponent(i.top, i.left, i.bottom, i.right, i.area,
+                              i.centroid_y, i.centroid_x, i.confidence) for i in items]
+    return [ColorComponent(i.top, i.left, i.bottom, i.right, i.area,
+                           i.centroid_y, i.centroid_x, i.confidence)
+            for i in _merge_split_bar(flipped, max_gap)]
+
+
 def detect_cast_bar(
     frame: Image.Image,
     region: NormalizedRegion,
@@ -117,8 +147,11 @@ def detect_cast_bar(
     crop = region.crop(frame)
     targets = _components(crop, target_color, min_area)
     indicators = _components(crop, indicator_color, min_area)
-    target = _unambiguous_largest(targets)
     indicator = _unambiguous_largest(indicators)
+    if indicator is not None:
+        # The moving marker is drawn across the green zone and cuts it in two.
+        targets = _merge_split_zone(targets, indicator.height * 2 + 2)
+    target = _unambiguous_largest(targets)
     if target is None or indicator is None:
         return BarDetection(None, 0.0, "cast target or indicator is missing/ambiguous")
     height = crop.height
@@ -150,8 +183,10 @@ def detect_reel_controls(
     crop = region.crop(frame)
     rectangles = _components(crop, rectangle_color, min_area)
     targets = _components(crop, target_color, min_area)
-    rectangle = _unambiguous_largest(rectangles)
     target = _unambiguous_largest(targets)
+    if target is not None:
+        rectangles = _merge_split_bar(rectangles, max(target.width * 2, round(crop.width * 0.04)))
+    rectangle = _unambiguous_largest(rectangles)
     if rectangle is None or target is None:
         return ReelDetection(None, 0.0, "reel rectangle or target is missing/ambiguous")
     # Fisch's standard reel minigame is laid out horizontally: the white
@@ -249,7 +284,8 @@ class TemplateStabilityGate:
                 or any(type(value) is not int for value in detection.bounds)):
             self.reset()
             return False
-        if detection.bounds != self._bounds:
+        if self._bounds is None or any(
+                abs(a - b) > 4 for a, b in zip(detection.bounds, self._bounds)):
             self._bounds = detection.bounds
             self._consecutive = 1
         else:
@@ -310,6 +346,36 @@ def _score_template_grid(
     return best_error, best_xy
 
 
+def _window_sums(values, th: int, tw: int):
+    """Sum of every th x tw window, using a summed-area table."""
+    table = np.pad(values, ((1, 0), (1, 0))).cumsum(axis=0).cumsum(axis=1)
+    return table[th:, tw:] - table[:-th, tw:] - table[th:, :-tw] + table[:-th, :-tw]
+
+
+def _best_positions(search: Image.Image, needle: Image.Image, count: int):
+    """Compare the needle with every position at once (FFT squared difference).
+
+    Returns up to `count` non-overlapping (x, y) positions, closest match first.
+    """
+    source = np.asarray(search, dtype=np.float64)
+    target = np.asarray(needle, dtype=np.float64)
+    (sh, sw), (th, tw) = source.shape, target.shape
+    shape = (sh + th - 1, sw + tw - 1)
+    product = np.fft.irfft2(
+        np.fft.rfft2(source, shape) * np.fft.rfft2(target[::-1, ::-1], shape), shape)
+    correlation = product[th - 1:sh, tw - 1:sw]
+    errors = _window_sums(source * source, th, tw) - 2.0 * correlation + (target * target).sum()
+    found = []
+    for _ in range(count):
+        row, column = divmod(int(np.argmin(errors)), errors.shape[1])
+        if not np.isfinite(errors[row, column]):
+            break
+        found.append((column, row))
+        errors[max(0, row - th // 2):row + th // 2 + 1,
+               max(0, column - tw // 2):column + tw // 2 + 1] = np.inf
+    return found
+
+
 def detect_visual_template(
     frame: Image.Image,
     region: NormalizedRegion,
@@ -320,10 +386,10 @@ def detect_visual_template(
 ) -> TemplateDetection:
     """Find a same-scale UI template with vectorized coarse-to-fine matching.
 
-    Larger templates are searched at quarter resolution. The best and runner-up
-    candidates are refined against original pixels, preserving exact bounds and
-    rejecting duplicate matches. NumPy accelerates the sparse sliding-window
-    score grid; a Pillow-only fallback remains available.
+    Larger templates are searched at quarter resolution over every position. The
+    closest candidates are refined against original pixels, preserving exact
+    bounds and rejecting duplicate matches. A slower sampled Pillow-only
+    fallback remains available without NumPy.
     """
     if not 0.0 <= minimum_confidence <= 1.0:
         raise ValueError("minimum_confidence must be between 0 and 1")
@@ -341,55 +407,47 @@ def detect_visual_template(
         return TemplateDetection(False, None, 0.0, "template has too little visual detail")
 
     scale = 0.25 if tw >= 16 and th >= 16 else 1.0
+    coarse_w, coarse_h = max(1, round(sw * scale)), max(1, round(sh * scale))
+    coarse_tw, coarse_th = max(1, round(tw * scale)), max(1, round(th * scale))
     if scale < 1.0:
-        coarse_w = max(4, round(sw * scale))
-        coarse_h = max(4, round(sh * scale))
-        coarse_tw = max(4, round(tw * scale))
-        coarse_th = max(4, round(th * scale))
         coarse_search = search.resize((coarse_w, coarse_h), Image.Resampling.BILINEAR)
         coarse_needle = needle.resize((coarse_tw, coarse_th), Image.Resampling.BILINEAR)
     else:
         coarse_search, coarse_needle = search, needle
-        coarse_w, coarse_h = sw, sh
-        coarse_tw, coarse_th = tw, th
     scale_x, scale_y = coarse_w / sw, coarse_h / sh
-    coarse_step = max(1, round(stride * min(scale_x, scale_y)))
-    # Small prompts need a finer grid so the coarse pass cannot jump over them.
-    coarse_step = min(coarse_step, max(1, min(coarse_tw, coarse_th) // 2))
-    xs = list(range(0, coarse_w - coarse_tw + 1, coarse_step))
-    ys = list(range(0, coarse_h - coarse_th + 1, coarse_step))
-    if xs[-1] != coarse_w - coarse_tw:
-        xs.append(coarse_w - coarse_tw)
-    if ys[-1] != coarse_h - coarse_th:
-        ys.append(coarse_h - coarse_th)
 
-    best_coarse_error, best_coarse_xy = _score_template_grid(
-        coarse_search, coarse_needle, xs, ys)
-    second_coarse_error, second_coarse_xy = _score_template_grid(
-        coarse_search, coarse_needle, xs, ys,
-        exclude=best_coarse_xy, exclude_size=(coarse_tw, coarse_th))
+    if np is not None:
+        # Every position is scored, so a prompt cannot fall between samples.
+        candidates = _best_positions(coarse_search, coarse_needle, 6)
+    else:
+        coarse_step = max(1, round(stride * min(scale_x, scale_y)))
+        coarse_step = min(coarse_step, max(1, min(coarse_tw, coarse_th) // 2))
+        xs = sorted({*range(0, coarse_w - coarse_tw + 1, coarse_step), coarse_w - coarse_tw})
+        ys = sorted({*range(0, coarse_h - coarse_th + 1, coarse_step), coarse_h - coarse_th})
+        _, first = _score_template_grid(coarse_search, coarse_needle, xs, ys)
+        _, second = _score_template_grid(
+            coarse_search, coarse_needle, xs, ys,
+            exclude=first, exclude_size=(coarse_tw, coarse_th))
+        candidates = [point for point in (first, second) if point is not None]
 
-    def full_position(coarse_xy: tuple[int, int]) -> tuple[int, int]:
-        return (
-            max(0, min(sw - tw, round(coarse_xy[0] / scale_x))),
-            max(0, min(sh - th, round(coarse_xy[1] / scale_y))),
-        )
+    radius = round(1.0 / scale) + 2 if np is not None else max(stride, round(1.0 / scale) + 1)
 
-    radius_x = max(stride, round(1.0 / scale_x) + 1)
-    radius_y = max(stride, round(1.0 / scale_y) + 1)
-
-    def refine(center: tuple[int, int], *, exclude=None):
-        cx, cy = center
-        refine_xs = list(range(max(0, cx - radius_x), min(sw - tw, cx + radius_x) + 1))
-        refine_ys = list(range(max(0, cy - radius_y), min(sh - th, cy + radius_y) + 1))
+    def refine(coarse_xy, *, exclude=None):
+        cx = max(0, min(sw - tw, round(coarse_xy[0] / scale_x)))
+        cy = max(0, min(sh - th, round(coarse_xy[1] / scale_y)))
         return _score_template_grid(
-            search, needle, refine_xs, refine_ys,
+            search, needle,
+            list(range(max(0, cx - radius), min(sw - tw, cx + radius) + 1)),
+            list(range(max(0, cy - radius), min(sh - th, cy + radius) + 1)),
             exclude=exclude, exclude_size=(tw, th) if exclude is not None else None)
 
-    best_error, best_xy = refine(full_position(best_coarse_xy))
+    refined = [refine(point) for point in candidates]
+    best_error, best_xy = min(refined, key=lambda item: item[0], default=(float("inf"), None))
     second_error = float("inf")
-    if second_coarse_xy is not None:
-        second_error, _ = refine(full_position(second_coarse_xy), exclude=best_xy)
+    if best_xy is not None:
+        for point in candidates:
+            error, _ = refine(point, exclude=best_xy)
+            second_error = min(second_error, error)
 
     if second_error - best_error < 0.01:
         return TemplateDetection(False, None, max(0.0, 1.0 - best_error),

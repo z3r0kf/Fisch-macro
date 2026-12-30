@@ -61,10 +61,18 @@ class PynputBackend:
         value = self._key_map.get(key, key)
         self._keyboard.release(value)
 
-    def click_at(self, x: int, y: int) -> None:
+    def move_to(self, x: int, y: int) -> None:
         self._mouse.position = (x, y)
+        # Games notice the pointer from movement events, not from a jump alone.
+        self._mouse.move(1, 0)
+        self._mouse.move(-1, 0)
+
+    def click_at(self, x: int, y: int) -> None:
+        self.move_to(x, y)
+        time.sleep(0.02)
         try:
             self._mouse.press(self._left)
+            time.sleep(0.02)
         finally:
             self._mouse.release(self._left)
 
@@ -323,12 +331,16 @@ class SafeInputController:
                  manual_input_monitor: WindowsManualInputMonitor | None = None):
         if not 0.02 <= max_hold_seconds <= 0.5:
             raise ValueError("max_hold_seconds must be between 0.02 and 0.5")
+        self.aim_point: tuple[int, int] | None = None
         self.backend = backend
         self.focus_check = focus_check
         self.max_hold_seconds = max_hold_seconds
         self.clock = clock
         self.manual_input_monitor = manual_input_monitor
         self.manual_override_reason: str | None = None
+        # Set by the engine while the player is expected to click themselves
+        # (Auto Shake or Auto Reel switched off).
+        self.manual_input_expected = False
         self._lock = threading.RLock()
         if self.manual_input_monitor is not None:
             self.manual_input_monitor.on_manual_input = self.manual_override
@@ -377,7 +389,7 @@ class SafeInputController:
     def manual_override(self, reason: str = "physical user input") -> None:
         """Immediately disarm and release owned inputs on physical takeover."""
         with self._lock:
-            if not self._armed:
+            if not self._armed or (self.manual_input_expected and not self._held):
                 return
             self.manual_override_reason = str(reason)[:160]
             self._watchdog_tripped = True
@@ -397,6 +409,9 @@ class SafeInputController:
     def _press(self, name: str) -> None:
         with self._lock:
             self._check_ready()
+            move = getattr(self.backend, "move_to", None)
+            if name == "left" and self.aim_point and move and name not in self._held:
+                move(*self.aim_point)
             now = self.clock()
             if name in self._held:
                 # A fresh control-loop command is a heartbeat. If the loop stalls,

@@ -394,3 +394,6 @@
 - The uploaded source pack does not contain the requested filenames/dimensions. It contains `zero-client-logo.png` (210×257), `zero-client-monkey.png` (193×165), `zero-client-fishing-scene.png` (260×211), and `zero-client-mountains.png` (281×37). Required files remain `logo.png` (225×250), `mascot.png` (192×177), `fishing-scene.png` (255×229), and `mountains.png` (280×52). No image was resized, redrawn, renamed or substituted.
 - The Tk host is **not removed**. Remaining dependencies are the fishing engine start/stop and focus-arm/poll lifecycle, global hotkey callbacks, and shutdown/cleanup. Those paths still call the hidden Tk root and update Tk-owned status widgets; removing the root now would be unsafe.
 - Actual Fisch detection and fishing remain **test in Roblox**. No automated CI result is being treated as live-game proof.
+
+## 2026-12-29 update
+This supersedes the unchecked items above about artwork and Tk: both are done. Still open and only verifiable on a Windows PC with Fisch: repeated real catches, the lost-fish screen, window scaling, F6/F7, installer and a 30-minute session. Custom rods and spending automations remain locked.

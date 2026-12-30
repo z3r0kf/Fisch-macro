@@ -7,7 +7,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-py -m PyInstaller --noconfirm --clean --onefile --windowed --name ZeroClient --collect-all mss --collect-all PIL --collect-all keyring --collect-all pynput --collect-all numpy --collect-all webview --add-data "web;web" --add-data "assets;assets" main.py
+py -m PyInstaller --noconfirm --clean --onefile --windowed --name ZeroClient --collect-all mss --collect-all PIL --collect-all keyring --collect-all pynput --collect-all numpy --collect-all webview --add-data "web;web" main.py
 if errorlevel 1 (
   echo Build failed.
   pause

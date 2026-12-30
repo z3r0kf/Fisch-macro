@@ -1,185 +1,672 @@
-const DESIGN_W=1672, DESIGN_H=941;
-const root=document.getElementById("scale-root");
-function fit(){const s=Math.min(innerWidth/DESIGN_W,innerHeight/DESIGN_H);root.style.transform=`scale(${s})`;root.style.left=`${(innerWidth-DESIGN_W*s)/2}px`;root.style.top=`${(innerHeight-DESIGN_H*s)/2}px`;}
-addEventListener("resize",fit);fit();
-const $=id=>document.getElementById(id);
-let currentState=null,workspace=null,toastTimer=null,currentPage="dashboard";
-function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3200);}
-function callApi(name,...args){if(!window.pywebview?.api?.[name]){toast("Desktop bridge is not ready yet.");return Promise.resolve(null)}return window.pywebview.api[name](...args).then(result=>{if(result?.ok===false)toast(result.error||"Action could not be completed.");return result;}).catch(e=>{toast(e.message||"Action failed.");return null;});}
-function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function setPage(page){
- currentPage=page;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
- const dash=$("dashboard-page"),view=$("page-view");dash.hidden=page!=="dashboard";view.hidden=page==="dashboard";
- if(page!=="dashboard")renderPage(page);
+"use strict";
+const DESIGN_W = 1672, DESIGN_H = 941;
+const $ = id => document.getElementById(id);
+const root = $("scale-root");
+let scale = 1;
+function fit() {
+  scale = Math.min(innerWidth / DESIGN_W, innerHeight / DESIGN_H);
+  root.style.transform = `scale(${scale})`;
+  root.style.left = `${(innerWidth - DESIGN_W * scale) / 2}px`;
+  root.style.top = `${(innerHeight - DESIGN_H * scale) / 2}px`;
 }
-document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
-$("start-fishing").addEventListener("click",async()=>{const r=await callApi("start_fishing");if(r?.ok)toast("Start request sent. Follow any readiness or calibration prompt.");});
-$("stop-fishing").addEventListener("click",async()=>{const r=await callApi("stop_fishing");if(r?.ok)toast("Fishing stopped; owned inputs have been released.");});
-$("connection").addEventListener("click",async()=>{const r=await callApi("rescan_roblox");if(r?.found){$("connection").innerHTML='<span class="dot green"></span><span>Connected</span><b>⌄</b>';toast("Roblox window detected.");}else{$("connection").innerHTML='<span class="dot red"></span><span>Not Found</span><b>⌄</b>';toast("Roblox Player window was not found.");}});
-$("fisch-button").addEventListener("click",()=>callApi("focus_roblox"));
-$("updates-button").addEventListener("click",async()=>{const r=await callApi("check_updates");if(r?.ok){$("version-status").textContent="Latest: "+r.value.tag;$("version-status").title=r.value.url;toast("Latest release checked: "+r.value.tag);}else{$("version-status").textContent="Update check failed";}});
-$("minimise").addEventListener("click",()=>callApi("minimize"));
-$("maximise").addEventListener("click",()=>callApi("toggle_maximize"));
-$("close").addEventListener("click",()=>callApi("close"));
-document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.action;if(a==="settings")setPage("settings");else if(a==="logs")setPage("logs");else if(a==="calibrate")openCalibration();else if(a==="test")runDetectorTest();}));
-$("test-detectors").addEventListener("click",runDetectorTest);
-async function runDetectorTest(){const r=await callApi("test_detectors");if(r?.ok){const c=r.value?.checks||{};toast("Read-only replay: "+Object.entries(c).map(([k,v])=>k+" "+(v===null?"not required":v?"detected":"not detected")).join(" · "));}}
-function renderRodSelect(){
- const select=$("rod-select");if(!select||!workspace)return;
- const profiles=workspace.profiles||[],signature=profiles.map(p=>p.name).join("|")+"::"+workspace.activeRod;
- if(select.dataset.signature===signature)return;
- select.dataset.signature=signature;
- select.innerHTML=profiles.length?profiles.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.name)+'</option>').join(""):'<option value="">No saved profiles</option>';
- select.disabled=!profiles.length;
- select.value=workspace.activeRod||profiles[0]?.name||"";
-}
-$("rod-select").addEventListener("change",async()=>{const name=$("rod-select").value;if(!name)return;const r=await callApi("select_rod_profile",name);if(r?.ok){workspace.activeRod=name;renderRodSelect();toast("Active rod profile changed.");}else renderRodSelect();});
-$("discord-button").addEventListener("click",()=>callApi("open_discord"));
-["auto-reel","auto-cast","auto-shake"].forEach(id=>$(id).addEventListener("change",async()=>{const key=id==="auto-reel"?"auto_reel":id==="auto-shake"?"auto_shake":"perfect_cast";const r=await callApi("set_automation",key,$(id).checked);if(!r?.ok)$(id).checked=!$(id).checked;else if(workspace){workspace.automations[key]=$(id).checked;updateAutomationBadge();toast("Automation preference saved.");}}));
-function fmt(sec){sec=Math.max(0,Math.floor(sec));return [Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(v=>String(v).padStart(2,"0")).join(":");}
-function relativeTime(iso){const t=Date.parse(iso);if(!Number.isFinite(t))return "Recently";const m=Math.max(0,Math.floor((Date.now()-t)/60000));return m<1?"Just now":m<60?m+"m ago":m<1440?Math.floor(m/60)+"h ago":Math.floor(m/1440)+"d ago";}
-function applyState(payload){if(!payload?.ok||!payload.value)return;const s=payload.value;currentState=s;$("fish-count").textContent=String(s.catches??0);
- if(s.preview){$("preview-image").src=s.preview;$("preview-image").classList.add("visible");$("preview-placeholder").style.display="none";}else{$("preview-image").classList.remove("visible");$("preview-placeholder").style.display="block";}
- $("session-time").textContent=s.sessionSeconds==null?"--:--:--":fmt(s.sessionSeconds);$("rank-level").textContent=`Level ${Math.floor((s.lifetimeCatches||0)/100)+1}`;$("success-rate").textContent=(Number(s.successRate||0)).toFixed(0)+"%";$("start-fishing").disabled=!!s.fishing;$("stop-fishing").disabled=!s.fishing;
- $("fishing-state").innerHTML=`<i></i> ${s.fishing?s.status:(s.monitoring?"Monitoring":"Idle")}`;$("detector-live").innerHTML=`<i class="dot ${s.monitoring?"green":"grey"}"></i> ${s.monitoring?"Capture Active":"Detectors Idle"}`;$("detector-summary").textContent="Check Setup";
- $("footer-status").textContent=s.fishing?"Auto Fishing is running":s.monitoring?"Screen capture is active":"Zero Client is ready!";$("performance-status").textContent=s.monitoring?"Screen capture active":"Waiting for capture";$("start-hint").textContent=s.fishing?"Fishing engine is active.":s.captureReady?"Capture is ready; rod calibration is still required.":"Start requires a visible capture and completed rod calibration.";
- const activity=$("activity-list"),events=s.recentOutcomes||[];activity.innerHTML=events.map(ev=>{const caught=ev.outcome==="caught";return '<div class="activity-row"><i class="dot '+(caught?'green':'red')+'"></i><span>'+(caught?'Fish caught':'Fish lost')+'</span><small>'+relativeTime(ev.timestamp)+'</small></div>';}).join("");$("activity-empty").style.display=events.length?"none":"block";
- const roblox=$("connection");if(s.robloxFound){roblox.innerHTML='<span class="dot green"></span><span>Connected</span><b>⌄</b>';}else{roblox.innerHTML='<span class="dot red"></span><span>Not Found</span><b>⌄</b>';}
- $("auto-reel").checked=!!s.autoReel;$("auto-shake").checked=!!s.autoShake;
- if(workspace){$("auto-cast").checked=!!s.autoCast;$("auto-catch").checked=true;updateAutomationBadge();}
-}
-async function refresh(){if(!window.pywebview?.api)return;const [state,data]=await Promise.all([callApi("get_state"),callApi("get_workspace_data")]);applyState(state);if(data?.ok){workspace=data.value;renderRodSelect();if(currentPage!=="dashboard" && $("page-view").dataset.renderedPage!==currentPage)renderPage(currentPage);$("welcome-username").textContent=workspace.settings?.username||"Z3R0F";updateAutomationBadge();}}
-window.addEventListener("pywebviewready",()=>{refresh();setInterval(refresh,1500);});
-document.addEventListener("keydown",e=>{if(e.key==="F6"){e.preventDefault();callApi("start_fishing");}if(e.key==="F7"){e.preventDefault();callApi("stop_fishing");}});
-let dragOrigin=null;$("titlebar").addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;dragOrigin={x:e.screenX,y:e.screenY,wx:window.screenX,wy:window.screenY};$("titlebar").setPointerCapture?.(e.pointerId);});
-$("titlebar").addEventListener("pointermove",e=>{if(!dragOrigin||!(e.buttons&1))return;callApi("move_window",dragOrigin.wx+(e.screenX-dragOrigin.x),dragOrigin.wy+(e.screenY-dragOrigin.y));});$("titlebar").addEventListener("pointerup",()=>{dragOrigin=null;});
+addEventListener("resize", fit);
+fit();
 
-function pageHeader(title,sub){return `<div class="page-heading"><div><h2>${title}</h2><p>${sub}</p></div></div>`;}
-function card(title,body,extra=""){return `<article class="workspace-card ${extra}"><h3>${title}</h3>${body}</article>`;}
-function settingRow(label,desc,control){return `<div class="setting-row"><div><strong>${label}</strong><small>${desc}</small></div>${control}</div>`;}
-function updateAutomationBadge(){if(!workspace)return;const a=workspace.automations||{};const count=["auto_reel","perfect_cast","auto_shake","auto_equip_rod"].filter(k=>a[k]).length;$("automation-count").textContent=count;}
-function renderPage(page){
- if(!workspace){$("page-view").innerHTML=pageHeader("Loading…","Reading your saved Zero Client data.");return;}
- const a=workspace.automations||{},s=workspace.settings||{},k=workspace.keybinds||{};
- let html="";
- if(page==="fishing"){
-  html=pageHeader("Auto Fishing","Configure the standard fishing loop. Settings persist locally; game timing still requires calibration and live testing.")+
-  `<div class="workspace-grid two">${card("Fishing controls",`<div class="page-actions"><button class="primary" id="page-start">Start Fishing</button><button class="secondary" id="page-stop">Stop Fishing</button><button class="secondary" id="page-calibrate">Open calibration</button></div><p class="muted-note">F6 starts/stops the current workflow. F7 is the emergency stop. Automation will refuse to arm without the calibrated visible-screen signals.</p>`)}${card("Current runtime",`<div class="big-stat">${currentState?.fishing?"Running":"Stopped"}</div><p class="muted-note">Capture: ${currentState?.monitoring?"active":"idle"} · Roblox: ${currentState?.robloxFound?"detected":"not detected"}</p>`)}</div>
-  <div class="workspace-grid two">${card("Cast charge safety timeout",`<div class="range-row"><input type="range" min="250" max="10000" step="50" id="cast_hold_ms" value="${Number(s.cast_hold_ms??4000)}"><output>${Number(s.cast_hold_ms??4000)} ms</output></div><small>Applied to the guarded cast-charge controller as its maximum hold timeout. Live timing must be validated in Roblox.</small>`)}${card("Shake prompt confirmation window",`<div class="range-row"><input type="range" min="50" max="1500" step="50" id="shake_delay_ms" value="${Number(s.shake_delay_ms??150)}"><output>${Number(s.shake_delay_ms??150)} ms</output></div><small>Converted into stable visible frames (50 ms per frame) for shake-prompt confirmation.</small>`)}</div>
-  <div class="workspace-grid two">${card("Reel sensitivity",`<div class="range-row"><input type="range" min="1" max="100" id="reel_sensitivity" value="${Number(s.reel_sensitivity??70)}"><output>${Number(s.reel_sensitivity??70)}</output></div><small>Applied to the reel controller confidence threshold. Lower values are more permissive; higher values are stricter.</small>`)}${card("Colour tolerance",`<div class="range-row"><input type="range" min="0" max="90" step="1" id="colour_tolerance" value="${Number(s.colour_tolerance??0)}"><output>${Number(s.colour_tolerance??0)}°</output></div><small>Widens calibrated HSV hue bands on both sides. Start at 0 and increase only if replay tests show missed colours.</small>`)}${card("Reel response timeout",`<div class="range-row"><input type="range" min="100" max="1500" step="25" id="reel_response_timeout_ms" value="${Number(s.reel_response_timeout_ms??350)}"><output>${Number(s.reel_response_timeout_ms??350)} ms</output></div><small>Time without measurable reel-bar response before inputs are released and automation stops.</small>`)}${card("Delay after successful catch",`<div class="range-row"><input type="range" min="0" max="10000" step="100" id="post_catch_delay_ms" value="${Number(s.post_catch_delay_ms??1000)}"><output>${Number(s.post_catch_delay_ms??1000)} ms</output></div><small>Waits after a confirmed catch result clears before the next cast.</small>`)}${card("Failure recovery delay",`<div class="range-row"><input type="range" min="100" max="5000" step="50" id="delay_between_casts_ms" value="${Number(s.delay_between_casts_ms??1000)}"><output>${Number(s.delay_between_casts_ms??1000)} ms</output></div><small>Applied only after a confirmed failure and cleared game UI.</small>`)}</div>`;
- } else if(page==="automations"){
-  const rows=[
-   ["auto_reel","Auto Reel","Uses the calibrated reel controller during the standard minigame.",true],
-   ["perfect_cast","Auto Cast / Perfect Cast","Uses the guarded cast-charge controller. This is the engine's existing Perfect Cast preference.",true],
-   ["auto_shake","Auto Shake","Responds to calibrated visible shake prompts.",true],
-   ["auto_equip_rod","Auto Equip Rod","Presses the configured hotbar key immediately before starting, only while Roblox is foreground.",true],
-  ];
-  html=pageHeader("Automations","Switches are saved to your local feature settings. Input features remain guarded by Roblox focus and calibration.")+
-  card("Fishing automations",rows.map(([key,title,desc,enabled])=>settingRow(title,desc,`<label class="toggle"><input type="checkbox" data-automation="${key}" ${a[key]?"checked":""}><span></span></label>`)).join(""))+
-  card("Outcome detection",`<div class="status-line"><span class="status-dot green"></span><strong>Auto Catch result detection is part of the guarded fishing engine</strong></div><p class="muted-note">Caught/lost outcomes are only recorded after explicit calibrated result-screen confirmation. This detector is not presented as a switch because disabling it would undermine verified result handling.</p>`)+
-  card("Auto Equip Rod key",`<div class="inline-control"><input id="rod-hotbar-key" maxlength="8" value="${esc(s.rod_hotbar_key||"1")}"><button class="secondary" id="save-rod-key">Save hotbar key</button></div>`);
- } else if(page==="settings"){
-  html=pageHeader("Settings","Personalise the desktop client. Changes are persisted in your local Zero Client settings file.")+
-  card("Profile",settingRow("Display name","Used in the welcome header.",`<input id="username" class="text-input" maxlength="24" value="${esc(s.username||"Z3R0F")}"><button class="secondary" id="save-username">Save</button>`))+
-  card("Window",settingRow("Always on top","Keep Zero Client above other windows.",`<label class="toggle"><input type="checkbox" id="always-on-top" ${s.always_on_top?"checked":""}><span></span></label>`))+
-  card("Global hotkeys",Object.entries({start_stop:"Start / Stop",emergency_stop:"Emergency Stop",pause_all:"Pause All",toggle_auto_fishing:"Toggle Auto Fishing",toggle_auto_reel:"Toggle Auto Reel",toggle_perfect_cast:"Toggle Perfect Cast"}).map(([key,label])=>settingRow(label,`Action key: ${key.replaceAll("_"," ")}`,`<input class="text-input hotkey-input" data-hotkey="${key}" maxlength="24" value="${esc(k[key]||"")}">`)).join("")+`<div class="page-actions"><button class="primary" id="save-hotkeys">Save hotkeys</button><button class="secondary" id="reset-settings">Reset preferences</button></div>`);
- } else if(page==="statistics"){
-  const daily=workspace.dailyOutcomes||{},days=Object.keys(daily).sort().slice(-7),values=days.map(d=>({day:d,...daily[d]}));
-  const max=Math.max(1,...values.map(v=>Number(v.caught||0)+Number(v.lost||0)));
-  html=pageHeader("Statistics","Persisted outcome counts from explicit screen-confirmed caught/lost events.")+
-  `<div class="workspace-grid four">${card("Caught",`<div class="big-stat">${workspace.lifetimeCatches||0}</div>`)}${card("Lost",`<div class="big-stat">${workspace.lifetimeLosses||0}</div>`)}${card("Success rate",`<div class="big-stat">${(workspace.lifetimeCatches+workspace.lifetimeLosses)?(100*workspace.lifetimeCatches/(workspace.lifetimeCatches+workspace.lifetimeLosses)).toFixed(1)+"%":"0%"}</div>`)}${card("Fishing time",`<div class="big-stat">${fmt(workspace.totalFishingSeconds||0)}</div>`)}`+
-  card("Catches per day",`<div class="chart-bars">${values.length?values.map(v=>`<div class="chart-day"><div class="bar-stack"><i class="caught-bar" style="height:${Math.max(2,100*Number(v.caught||0)/max)}%"></i><i class="lost-bar" style="height:${Math.max(2,100*Number(v.lost||0)/max)}%"></i></div><small>${esc(v.day.slice(5))}</small><b>${Number(v.caught||0)} / ${Number(v.lost||0)}</b></div>`).join(""):'<p class="muted-note">No confirmed outcome history yet.</p>'}</div><p class="muted-note">Bar labels show caught / lost. No sample values are generated.</p>`);
- } else if(page==="logs"){
-  const logs=workspace.logs||"";
-  html=pageHeader("Logs","Search and export the real local application log. Clearing requires confirmation.")+
-  card("Activity log",`<div class="log-toolbar"><input id="log-filter" class="text-input" placeholder="Filter log messages…"><button class="secondary" id="refresh-logs">Refresh</button><button class="secondary" id="export-logs">Export</button><button class="danger" id="clear-logs">Clear logs</button></div><pre id="log-output" class="log-output">${esc(logs||"No log entries yet.")}</pre><small id="log-count" class="muted-note">${logs?logs.split("\n").filter(Boolean).length:0} lines</small>`);
- } else if(page==="rods"){
-  const profiles=workspace.profiles||[];
-  html=pageHeader("Rod Profiles","Create and select saved rod workflow profiles. Visual calibration templates are managed by the calibration wizard.")+
-  `<div class="page-actions"><button class="primary" id="add-profile">Add rod profile</button><button class="secondary" id="open-calibration">Open rod calibration</button></div><div class="profile-list">${profiles.map(p=>`<article class="profile-card"><div><strong>${esc(p.name)}</strong><small>${esc(p.minigame_type)} minigame · ${p.shake_required?"Shake required":"No shake"} ${p.name===workspace.activeRod?"· ACTIVE":""}</small><small>${esc(p.variant_name||"No variant")} · lure speed ${p.lure_speed_percent==null?"unknown":esc(p.lure_speed_percent)+"%"}</small></div><div class="profile-actions"><button class="secondary" data-select-profile="${esc(p.name)}">${p.name===workspace.activeRod?"Selected":"Select"}</button><button class="secondary" data-duplicate-profile="${esc(p.name)}">Duplicate</button><button class="secondary" data-edit-profile="${esc(p.name)}">Edit</button><button class="danger" data-delete-profile="${esc(p.name)}">Delete</button></div></article>`).join("")}</div><p class="muted-note">The current RodProfile schema stores shake requirement, minigame family/name, lure speed, variant and mastery. Per-colour tolerance and reel timing are held in calibration data, not fabricated as profile fields.</p>`;
- } else if(page==="support"){
-  html=pageHeader("Support","Setup guidance, diagnostics and community support.")+
-  card("Getting started",`<ol class="setup-list"><li>Open Roblox Player and launch Fisch.</li><li>Open Zero Client and confirm Roblox is detected.</li><li>Open Rod Profiles → Rod Calibration and capture the required visible regions and templates.</li><li>Run the detector replay using a current captured frame.</li><li>Start fishing only after calibration reports complete; keep F7 available as the emergency stop.</li></ol>`)+
-  card("Community",`<p class="muted-note">Join the Zero Client Discord for help and release updates.</p><button class="primary" id="support-discord">Join Discord</button>`)+
-  card("Bug report",`<p class="muted-note">Copy the current application log so you can include it in a support report.</p><button class="secondary" id="copy-logs">Copy logs</button>`);
- }
- $("page-view").innerHTML=html;$("page-view").dataset.renderedPage=page;
- wirePage(page);
-}
-function wirePage(page){
- if(page==="fishing"){
-  $("page-start").onclick=()=>callApi("start_fishing");$("page-stop").onclick=()=>callApi("stop_fishing");$("page-calibrate").onclick=()=>openCalibration();
-  ["cast_hold_ms","shake_delay_ms","reel_sensitivity","delay_between_casts_ms","colour_tolerance","reel_response_timeout_ms","post_catch_delay_ms"].forEach(id=>{const el=$(id),out=el.nextElementSibling;el.oninput=()=>out.textContent=el.value+(id==="reel_sensitivity"?"":id==="colour_tolerance"?"°":" ms");el.onchange=async()=>{const r=await callApi("update_setting",id,Number(el.value));if(r?.ok){workspace.settings[id]=Number(el.value);toast("Preference saved.");}};});
- }else if(page==="automations"){
-  document.querySelectorAll("[data-automation]").forEach(el=>el.onchange=async()=>{const key=el.dataset.automation,r=await callApi("set_automation",key,el.checked);if(!r?.ok)el.checked=!el.checked;else{workspace.automations[key]=el.checked;updateAutomationBadge();toast("Automation preference saved.");}});
-  $("save-rod-key").onclick=async()=>{const r=await callApi("update_setting","rod_hotbar_key",$("rod-hotbar-key").value);if(r?.ok){workspace.settings.rod_hotbar_key=$("rod-hotbar-key").value;toast("Hotbar key saved.");}};
- }else if(page==="settings"){
-  $("save-username").onclick=async()=>{const v=$("username").value.trim(),r=await callApi("update_setting","username",v);if(r?.ok){workspace.settings.username=v;$("welcome-username").textContent=v;toast("Display name saved.");}};
-  $("always-on-top").onchange=async e=>{const r=await callApi("update_setting","always_on_top",e.target.checked);if(r?.ok)workspace.settings.always_on_top=e.target.checked;else e.target.checked=!e.target.checked;};
-  $("save-hotkeys").onclick=async()=>{const vals={};document.querySelectorAll("[data-hotkey]").forEach(el=>vals[el.dataset.hotkey]=el.value);const r=await callApi("update_keybinds",vals);if(r?.ok){workspace.keybinds=r.value;toast("Hotkeys saved and re-registered.");}};
-  $("reset-settings").onclick=async()=>{if(!confirm("Reset display and timing preferences to their defaults? Your statistics, logs and rod profiles will be kept."))return;const defaults={username:"Z3R0F",always_on_top:false,rod_hotbar_key:"1",cast_hold_ms:4000,shake_delay_ms:150,reel_sensitivity:70,delay_between_casts_ms:1000,colour_tolerance:0,reel_response_timeout_ms:350,post_catch_delay_ms:1000};for(const [key,value] of Object.entries(defaults)){const r=await callApi("update_setting",key,value);if(!r?.ok)return;}await refresh();toast("Preferences reset.");};
- }else if(page==="logs"){
-  const output=$("log-output"),filter=$("log-filter");filter.oninput=()=>{const all=workspace.logs||"",term=filter.value.toLowerCase();const lines=all.split("\n").filter(line=>line.toLowerCase().includes(term));output.textContent=lines.join("\n")||"No matching log entries."; $("log-count").textContent=lines.length+" lines";};
-  $("refresh-logs").onclick=async()=>{const r=await callApi("get_logs");if(r?.ok){workspace.logs=r.value;output.textContent=r.value||"No log entries yet.";filter.dispatchEvent(new Event("input"));}};
-  $("export-logs").onclick=async()=>{const r=await callApi("export_logs");if(!r?.ok)return;const blob=new Blob([r.value||""],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="zero-client.log";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);toast("Log download prepared.");};
-  $("clear-logs").onclick=async()=>{if(!confirm("Permanently clear the current application log?"))return;const r=await callApi("clear_logs");if(r?.ok){workspace.logs="";output.textContent="Log cleared.";toast("Logs cleared.");}};
- }else if(page==="rods"){
-  $("add-profile").onclick=()=>editProfile(null);
-  $("open-calibration").onclick=()=>openCalibration();
-  document.querySelectorAll("[data-select-profile]").forEach(b=>b.onclick=async()=>{const r=await callApi("select_rod_profile",b.dataset.selectProfile);if(r?.ok){await refresh();toast("Active rod profile changed.");}});
-  document.querySelectorAll("[data-duplicate-profile]").forEach(b=>b.onclick=async()=>{const r=await callApi("duplicate_rod_profile",b.dataset.duplicateProfile);if(r?.ok){await refresh();toast("Profile duplicated as "+r.value);}});
-  document.querySelectorAll("[data-edit-profile]").forEach(b=>b.onclick=()=>editProfile(workspace.profiles.find(p=>p.name===b.dataset.editProfile)));
-  document.querySelectorAll("[data-delete-profile]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete rod profile '"+b.dataset.deleteProfile+"'?"))return;const r=await callApi("delete_rod_profile",b.dataset.deleteProfile);if(r?.ok){await refresh();toast("Profile deleted.");}});
- }else if(page==="support"){
-  $("support-discord").onclick=()=>callApi("open_discord");
-  $("copy-logs").onclick=async()=>{try{await navigator.clipboard.writeText(workspace.logs||"");toast("Logs copied.");}catch{toast("Clipboard access was blocked by the desktop runtime.");}};
- }
-}
-function editProfile(profile){
- const p=profile||{name:"",shake_required:true,minigame_type:"standard",minigame_name:"",lure_speed_percent:"",variant_name:"",mastery_unlocked:false};
- const name=prompt("Rod profile name:",p.name);if(name===null)return;
- const family=prompt("Minigame family (standard or custom):",p.minigame_type);if(family===null)return;
- const minigame=family==="custom"?prompt("Custom minigame name:",p.minigame_name||""): "";
- const speed=prompt("Effective lure speed percent (leave blank if unknown):",p.lure_speed_percent??"");if(speed===null)return;
- const variant=prompt("Variant name (optional):",p.variant_name||"");if(variant===null)return;
- const shake=confirm("Does this rod require shake prompts? Choose OK for yes, Cancel for no.");
- callApi("save_rod_profile",{name,shake_required:shake,minigame_type:family,minigame_name:minigame||"",lure_speed_percent:speed===""?null:Number(speed),variant_name:variant,mastery_unlocked:!!p.mastery_unlocked}).then(async r=>{if(r?.ok){await refresh();toast("Rod profile saved.");}});
+let state = null, workspace = null, page = "dashboard", toastTimer = 0, shownError = 0, shownReminder = null;
+
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const icon = (name, cls = "icon") => `<svg class="${cls}"><use href="assets/icons.svg#${name}"></use></svg>`;
+
+function toast(message) {
+  const el = $("toast");
+  el.textContent = message;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 4200);
 }
 
-/* Browser-owned calibration workspace: all drawing and selection stay in pywebview's web UI. */
-let calibrationImage=null, calibrationSelection=null, calibrationDrag=null;
-const calibrationStages=["cast","shake","bite","reel","progress","catch","failure","rod_identity"];
-function calibrationRect(){
- const canvas=$("calibration-canvas"),r=calibrationSelection;
- if(!r||!canvas.width||!canvas.height)return null;
- const x=Math.min(r.x0,r.x1),y=Math.min(r.y0,r.y1),right=Math.max(r.x0,r.x1),bottom=Math.max(r.y0,r.y1);
- if(right-x<2||bottom-y<2)return null;
- return {x:x/canvas.width,y:y/canvas.height,width:(right-x)/canvas.width,height:(bottom-y)/canvas.height};
+/* Every bridge call answers {ok, value} or {ok: false, error}. */
+async function api(name, ...args) {
+  const method = window.pywebview?.api?.[name];
+  if (!method) return { ok: false, error: "Zero Client is still starting." };
+  try {
+    return await method(...args);
+  } catch (error) {
+    return { ok: false, error: error?.message || "That did not work." };
+  }
 }
-async function openCalibration(){
- const result=await callApi("open_calibration");if(!result?.ok)return;
- const s=result.value;if(!s.preview){toast("Start screen monitoring before calibrating.");return;}
- $("calibration-modal").hidden=false;
- $("calibration-summary").textContent=s.rod+" · "+s.frameWidth+" × "+s.frameHeight+" · "+(s.ready?"Calibration complete":"Setup incomplete");
- $("calibration-status").textContent="Missing regions: "+s.missingRegions.join(", ")+" · colours: "+s.missingColours.join(", ")+" · templates: "+s.missingTemplates.join(", ");
- const canvas=$("calibration-canvas"),ctx=canvas.getContext("2d"),img=new Image();
- img.onload=()=>{canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;calibrationImage=img;calibrationSelection=null;ctx.drawImage(img,0,0);drawCalibrationSelection();};
- img.src=s.preview;
+async function act(name, ...args) {
+  const result = await api(name, ...args);
+  if (!result.ok) toast(result.error);
+  return result;
 }
-function drawCalibrationSelection(){const canvas=$("calibration-canvas"),ctx=canvas.getContext("2d");if(!calibrationImage)return;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(calibrationImage,0,0);if(calibrationSelection){const r=calibrationSelection;ctx.strokeStyle="#c084fc";ctx.lineWidth=Math.max(2,canvas.width/700);ctx.fillStyle="rgba(168,85,247,.14)";ctx.fillRect(r.x0,r.y0,r.x1-r.x0,r.y1-r.y0);ctx.strokeRect(r.x0,r.y0,r.x1-r.x0,r.y1-r.y0);}}
-function calibrationPoint(e){const c=$("calibration-canvas"),r=c.getBoundingClientRect();return {x:Math.max(0,Math.min(c.width,(e.clientX-r.left)*c.width/r.width)),y:Math.max(0,Math.min(c.height,(e.clientY-r.top)*c.height/r.height))};}
-$("calibration-canvas").addEventListener("pointerdown",e=>{if(!calibrationImage)return;const p=calibrationPoint(e);calibrationDrag=p;calibrationSelection={x0:p.x,y0:p.y,x1:p.x,y1:p.y};$("calibration-canvas").setPointerCapture(e.pointerId);drawCalibrationSelection();});
-$("calibration-canvas").addEventListener("pointermove",e=>{if(!calibrationDrag)return;const p=calibrationPoint(e);calibrationSelection.x1=p.x;calibrationSelection.y1=p.y;drawCalibrationSelection();});
-$("calibration-canvas").addEventListener("pointerup",()=>{calibrationDrag=null;});
-$("calibration-close").onclick=()=>{$("calibration-modal").hidden=true;};
-async function saveCalibration(action){
- const rect=calibrationRect();if(!rect){toast("Drag a selection on the captured frame first.");return;}
- const stage=$("calibration-stage").value;
- const method=action==="region"?"save_calibration_region":action==="template"?"save_calibration_template":"save_calibration_colour";
- const args=action==="colour"?[$("calibration-colour").value,rect]:[stage,rect];
- const result=await callApi(method,...args);if(result?.ok){const s=result.value;$("calibration-summary").textContent=s.rod+" · "+s.frameWidth+" × "+s.frameHeight+" · "+(s.ready?"Calibration complete":"Setup incomplete");$("calibration-status").textContent="Saved "+action+". Missing regions: "+s.missingRegions.join(", ")+" · colours: "+s.missingColours.join(", ")+" · templates: "+s.missingTemplates.join(", ");toast("Calibration "+action+" saved.");await refresh();}
+
+/* ---- in-app dialog (instead of browser prompt/confirm boxes) ---- */
+let dialogResolve = null;
+function dialog({ title, body, ok = "OK", cancel = "Cancel" }) {
+  if (dialogResolve) dialogResolve(null);
+  $("dialog-title").textContent = title;
+  $("dialog-body").innerHTML = body;
+  $("dialog-ok").textContent = ok;
+  $("dialog-cancel").textContent = cancel || "";
+  $("dialog-cancel").hidden = !cancel;
+  $("dialog").hidden = false;
+  return new Promise(resolve => { dialogResolve = resolve; });
 }
-$("calibration-save-region").onclick=()=>saveCalibration("region");
-$("calibration-save-template").onclick=()=>saveCalibration("template");
-$("calibration-save-colour").onclick=()=>saveCalibration("colour");
-$("calibration-clear-region").onclick=async()=>{const r=await callApi("clear_calibration_region",$("calibration-stage").value);if(r?.ok){toast("Calibration region cleared.");$("calibration-status").textContent="Region cleared.";await refresh();}};
+function closeDialog(value) {
+  $("dialog").hidden = true;
+  const resolve = dialogResolve;
+  dialogResolve = null;
+  if (resolve) resolve(value);
+}
+$("dialog-form").addEventListener("submit", e => {
+  e.preventDefault();
+  closeDialog(Object.fromEntries([...$("dialog-body").querySelectorAll("[name]")]
+    .map(el => [el.name, el.type === "checkbox" ? el.checked : el.value])));
+});
+$("dialog-cancel").addEventListener("click", () => closeDialog(null));
+const confirmBox = async (title, message, ok) =>
+  (await dialog({ title, body: `<p class="message">${esc(message)}</p>`, ok })) !== null;
+
+/* ---- dashboard ---- */
+function fmt(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  return [Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60].map(v => String(v).padStart(2, "0")).join(":");
+}
+function ago(iso) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const m = Math.max(0, Math.floor((Date.now() - t) / 60000));
+  return m < 1 ? "Just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`;
+}
+const activityColour = { good: "green", warn: "amber", error: "red", info: "blue" };
+
+function renderDetectors(s) {
+  const marks = { seen: "circle-check", ready: "circle-check", setup: "lock", off: "alert-triangle" };
+  const hints = { seen: "Seen on screen just now", ready: "Set up; not on screen right now", setup: "Needs calibration. Click to set it up.", off: "Zero Client is not watching the screen" };
+  const list = $("detector-list");
+  const signature = s.detectors.map(d => d.key + d.state).join();
+  if (list.dataset.signature !== signature) {
+    list.dataset.signature = signature;
+    list.innerHTML = s.detectors.map(d => `<button class="${d.state}" data-key="${d.key}" title="${hints[d.state]}">${icon(marks[d.state], "mark")}<span>${esc(d.label)}</span></button>`).join("");
+  }
+  const setup = s.detectors.some(d => d.state === "setup");
+  const watching = s.detectors.some(d => d.key === "capture" && d.state === "seen");
+  const pill = $("detector-summary");
+  pill.textContent = setup ? "Needs Setup" : watching ? "All Good" : "Standby";
+  pill.classList.toggle("warn", setup || !watching);
+  const live = $("detector-live");
+  live.classList.toggle("on", watching);
+  live.innerHTML = watching ? `${icon("circle-check")}Detectors Active!` : "Not watching yet";
+}
+
+function applyState(s) {
+  state = s;
+  $("fish-count").textContent = s.catches;
+  $("session-time").textContent = fmt(s.sessionSeconds);
+  $("success-rate").textContent = `${Math.round(Number(s.successRate) || 0)}%`;
+  $("rank-level").textContent = `Level ${Math.floor(s.lifetimeCatches / 100) + 1}`;
+
+  const busy = s.fishing || s.starting;
+  $("start-fishing").disabled = busy || s.pauseAll;
+  $("stop-fishing").disabled = !busy;
+  const [colour, label] = s.fishing ? ["green", "Fishing"] : s.starting ? ["amber", "Starting…"]
+    : s.pauseAll ? ["amber", "Paused"] : s.problems.length ? ["amber", "Needs Setup"]
+    : !s.robloxFound ? ["red", "Waiting for Roblox"] : ["green", "Ready to Fish"];
+  $("fishing-state").innerHTML = `<i class="dot ${colour}"></i><span>${label}</span>`;
+
+  const hint = $("start-hint");
+  const problem = !busy && (s.pauseAll ? "Pause All is on. Turn it off in Automations." : s.problems[0]);
+  hint.textContent = busy ? s.status : problem || `Press ${s.keys.startStop} to start and ${s.keys.stop} to stop.`;
+  $("start-fishing").title = s.keys.startStop;
+  $("stop-fishing").title = s.keys.stop;
+  hint.title = busy ? s.status : s.problems.join("\n");
+  hint.classList.toggle("warn", !!problem);
+
+  $("connection").innerHTML = `<i class="dot ${s.robloxFound ? "green" : "red"}"></i><span>${s.robloxFound ? "Connected" : "Not Found"}</span>`;
+  $("auto-reel").checked = s.autoReel;
+  $("auto-cast").checked = s.autoCast;
+  $("auto-shake").checked = s.autoShake;
+  $("automation-count").textContent = [s.autoReel, s.autoCast, s.autoShake, s.autoEquipRod].filter(Boolean).length;
+
+  renderDetectors(s);
+  const image = $("preview-image");
+  image.hidden = !s.preview;
+  $("preview-placeholder").hidden = !!s.preview;
+  if (s.preview) image.src = s.preview;
+
+  $("activity-list").innerHTML = s.activity.length
+    ? s.activity.map(a => `<div class="activity-row"><i class="dot ${activityColour[a.kind] || "purple"}"></i><span title="${esc(a.text)}">${esc(a.text)}</span><small>${ago(a.timestamp)}</small></div>`).join("")
+    : '<div class="activity-empty">No activity yet.</div>';
+
+  $("footer-status").textContent = s.fishing ? s.status : s.error ? s.status : "Zero Client is ready!";
+  $("performance-status").textContent = s.error ? "Needs attention" : s.fishing ? "Fishing" : "Running smoothly";
+
+  if (s.error && s.error.id !== shownError && $("dialog").hidden) showError(s.error);
+  if (s.reminder && s.reminder !== shownReminder && $("dialog").hidden) {
+    shownReminder = s.reminder;
+    dialog({ title: "Aquarium reminder", body: `<p class="message">${esc(s.reminder)}</p>`, cancel: "" })
+      .then(() => api("dismiss_reminder").then(() => { shownReminder = null; }));
+  }
+}
+
+async function showError(error) {
+  shownError = error.id;
+  const calibrate = /calibrat/i.test(error.message);
+  const answer = await dialog({
+    title: error.title,
+    body: `<p class="message">${esc(error.message)}</p>`,
+    ok: calibrate ? "Calibrate now" : "OK",
+    cancel: calibrate ? "Close" : "",
+  });
+  await api("dismiss_error", error.id);
+  if (answer && calibrate) openCalibration();
+}
+
+let refreshing = null;
+async function fetchState() {
+  const result = await api("get_state");
+  if (result.ok) applyState(result.value);
+}
+/* A call made during a poll waits and reads again, so it never redraws with old values. */
+async function refresh() {
+  while (refreshing) await refreshing;
+  refreshing = fetchState().finally(() => { refreshing = null; });
+  await refreshing;
+}
+
+async function loadWorkspace() {
+  const result = await api("get_workspace_data");
+  if (!result.ok) return;
+  workspace = result.value;
+  $("welcome-username").textContent = workspace.settings.username || "Z3R0F";
+  const select = $("rod-select");
+  select.innerHTML = workspace.profiles.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
+  select.value = workspace.activeRod;
+}
+async function reload() {
+  await loadWorkspace();
+  await refresh();
+  if (page !== "dashboard") renderPage();
+}
+
+async function setPage(next) {
+  page = next;
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.page === next));
+  $("dashboard-page").hidden = next !== "dashboard";
+  $("page-view").hidden = next === "dashboard";
+  $("page-view").scrollTop = 0;
+  await reload();
+}
+
+async function startFishing() {
+  await api("start_fishing"); // failures arrive as an in-app error with details
+  refresh();
+}
+async function stopFishing() {
+  await act("stop_fishing");
+  refresh();
+}
+async function testDetectors() {
+  const result = await act("test_detectors");
+  if (!result.ok) return;
+  const rows = Object.entries(result.value).filter(([, v]) => v !== null)
+    .map(([k, v]) => `<div class="setting-row"><strong>${esc(k)}</strong><span>${v ? "✓ on screen" : "not on screen"}</span></div>`).join("");
+  dialog({ title: "Detector test", body: `${rows}<p class="note">This checks one picture. Something is only "on screen" if Fisch is showing it right now. Nothing was clicked.</p>`, cancel: "" });
+}
+
+document.querySelectorAll("[data-page]").forEach(b => b.addEventListener("click", () => setPage(b.dataset.page)));
+$("start-fishing").addEventListener("click", startFishing);
+$("stop-fishing").addEventListener("click", stopFishing);
+$("start-hint").addEventListener("click", () => {
+  if (!$("start-hint").classList.contains("warn")) return;
+  if (state.pauseAll) setPage("automations");
+  else if (/custom minigame|rod profile/i.test(state.problems[0] || "")) setPage("rods");
+  else openCalibration();
+});
+$("connection").addEventListener("click", async () => {
+  const result = await act("rescan_roblox");
+  if (result.ok) toast(result.value ? "Roblox window found." : "Roblox was not found. Open Fisch and keep the window visible.");
+  refresh();
+});
+$("fisch-button").addEventListener("click", () => act("focus_roblox"));
+$("catch-label").addEventListener("click", () => toast("Catch checking is always on, so results are never guessed."));
+for (const [id, key] of [["auto-reel", "auto_reel"], ["auto-cast", "perfect_cast"], ["auto-shake", "auto_shake"]]) {
+  $(id).addEventListener("change", async () => { await act("set_automation", key, $(id).checked); refresh(); });
+}
+$("rod-select").addEventListener("change", async () => { await act("select_rod_profile", $("rod-select").value); reload(); });
+$("detector-list").addEventListener("click", e => {
+  const row = e.target.closest("button");
+  if (!row) return;
+  if (row.classList.contains("setup")) openCalibration(row.dataset.key);
+  else testDetectors();
+});
+document.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", () => {
+  const action = b.dataset.action;
+  if (action === "calibrate") openCalibration();
+  else if (action === "test") testDetectors();
+  else setPage(action);
+}));
+$("discord-button").addEventListener("click", () => act("open_discord"));
+$("updates-button").addEventListener("click", async () => {
+  $("version-status").textContent = "Checking…";
+  const result = await act("check_updates");
+  const version = state ? `v${state.version}` : "";
+  $("version-status").textContent = !result.ok ? `${version} • Check failed`
+    : result.value.latest ? `${version} • Latest Version` : `${version} • ${result.value.tag} released`;
+});
+$("minimise").addEventListener("click", () => act("minimize"));
+$("maximise").addEventListener("click", () => act("toggle_maximize"));
+$("close").addEventListener("click", () => api("close").then(refresh));
+$("titlebar").addEventListener("dblclick", () => act("toggle_maximize"));
+document.addEventListener("keydown", e => {
+  // Global hotkeys already handle these when Windows registered them.
+  if (!state || state.hotkeysActive) return;
+  const key = e.key.toUpperCase(), stop = key === state.keys.stop.toUpperCase();
+  if (!stop && key !== state.keys.startStop.toUpperCase()) return;
+  e.preventDefault();
+  if (stop) stopFishing();
+  else if (state?.fishing || state?.starting) stopFishing();
+  else startFishing();
+});
+
+/* ---- pages ---- */
+const heading = (title, sub) => `<div class="page-heading"><h2>${title}</h2><p>${sub}</p></div>`;
+const card = (title, body) => `<article class="card">${title ? `<h3>${title}</h3>` : ""}${body}</article>`;
+const row = (label, note, control) => `<div class="setting-row"><div><strong>${label}</strong><small>${note}</small></div>${control}</div>`;
+const toggle = (attrs, on) => `<label><input type="checkbox" ${attrs} ${on ? "checked" : ""}><span class="switch"></span></label>`;
+
+const SLIDERS = [
+  ["cast_hold_ms", "Longest cast hold", 250, 10000, 50, " ms", "The mouse is always released by this time."],
+  ["shake_delay_ms", "Shake confirmation", 50, 1500, 50, " ms", "How long a shake button must be visible before it is clicked."],
+  ["reel_sensitivity", "Reel strictness", 1, 100, 1, "", "Higher means the reel must be seen more clearly before the mouse moves."],
+  ["colour_tolerance", "Colour tolerance", 0, 90, 1, "°", "Raise only if calibrated colours are being missed."],
+  ["reel_response_timeout_ms", "Reel response timeout", 100, 1500, 25, " ms", "If the bar stops responding for this long, everything is released."],
+  ["post_catch_delay_ms", "Pause after a catch", 0, 10000, 100, " ms", "Wait before the next cast."],
+  ["delay_between_casts_ms", "Pause after a lost fish", 100, 5000, 50, " ms", "Wait before trying again."],
+];
+const DEFAULTS = { username: "Z3R0F", always_on_top: false, rod_hotbar_key: "1", cast_hold_ms: 4000, shake_delay_ms: 150, reel_sensitivity: 70, delay_between_casts_ms: 1000, colour_tolerance: 0, reel_response_timeout_ms: 350, post_catch_delay_ms: 1000 };
+const HOTKEYS = { start_stop: "Start / Stop", emergency_stop: "Emergency stop", pause_all: "Pause All", toggle_auto_fishing: "Toggle Auto Fishing", toggle_auto_reel: "Toggle Auto Reel", toggle_perfect_cast: "Toggle Perfect Cast" };
+
+const PAGES = {
+  fishing() {
+    const s = workspace.settings;
+    return heading("Auto Fishing", "Cast, shake, reel and check the result, over and over.") +
+      card("Controls", `<div class="actions"><button class="primary" id="page-start">Start Fishing</button><button class="secondary" id="page-stop">Stop Fishing</button><button class="secondary" id="page-calibrate">Calibrate Screen</button></div><p class="note">${esc(state?.status || "")}</p>`) +
+      `<div class="grid two">${SLIDERS.map(([key, label, min, max, step, unit, note]) => card(label,
+        `<div class="range-row"><input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${Number(s[key])}" data-unit="${unit}"><output>${Number(s[key])}${unit}</output></div><p class="note">${note}</p>`)).join("")}</div>
+      <p class="note">Timing changes apply the next time you press Start.</p>`;
+  },
+  automations() {
+    const a = workspace.automations, s = workspace.settings;
+    const on = [["auto_reel", "Auto Reel", "Holds and releases the mouse to keep the bar on the fish."],
+      ["perfect_cast", "Perfect Cast", "Releases the cast at the top of the meter."],
+      ["auto_shake", "Auto Shake", "Clicks the shake button when it appears."],
+      ["auto_equip_rod", "Auto Equip Rod", "Presses your rod's hotbar key once when fishing starts."],
+      ["aquarium_reminder", "Aquarium reminder", "Reminds you every hour to check your aquarium. It does not spend anything."]];
+    const locked = ["Auto Aquarium", "Auto Totems", "Auto Potions", "Appraiser", "Treasure Appraiser", "Custom rod minigames"];
+    return heading("Automations", "Nothing here works unless Roblox is the active window.") +
+      card("Fishing", on.map(([k, label, note]) => row(label, note, toggle(`data-automation="${k}"`, a[k]))).join("")) +
+      `<div class="grid two">${card("Rod hotbar key", `<div class="inline"><input id="rod-hotbar-key" class="text-input" maxlength="8" value="${esc(s.rod_hotbar_key)}"><button class="secondary" id="save-rod-key">Save</button></div>`)}
+      ${card("Pause All", row("Pause every automation", "Stops fishing immediately and blocks Start.", toggle('id="pause-all"', state?.pauseAll)))}</div>` +
+      card("Not available yet", `<p class="note">These stay locked until they can be built from real screenshots of each screen. Zero Client will never spend in-game money on a guess.</p>` +
+        locked.map(name => `<div class="setting-row locked"><strong>${name}</strong>${icon("lock")}</div>`).join(""));
+  },
+  settings() {
+    const s = workspace.settings, k = workspace.keybinds;
+    return heading("Settings", "Saved on this computer.") +
+      card("Profile", row("Display name", "Shown in the welcome message.", `<div class="inline"><input id="username" class="text-input" maxlength="24" value="${esc(s.username)}"><button class="secondary" id="save-username">Save</button></div>`)) +
+      card("Window", row("Always on top", "Keep Zero Client above other windows.", toggle('id="always-on-top"', s.always_on_top))) +
+      card("Hotkeys", Object.entries(HOTKEYS).map(([key, label]) => row(label, "Works while Roblox is focused.", `<input class="text-input hotkey-input" data-hotkey="${key}" maxlength="24" value="${esc(k[key])}">`)).join("") +
+        `<div class="actions"><button class="primary" id="save-hotkeys">Save hotkeys</button><button class="secondary" id="reset-settings">Reset preferences</button></div>`);
+  },
+  statistics() {
+    const w = workspace, total = w.lifetimeCatches + w.lifetimeLosses;
+    const days = Object.keys(w.dailyOutcomes).sort().slice(-10);
+    const max = Math.max(1, ...days.flatMap(d => [w.dailyOutcomes[d].caught || 0, w.dailyOutcomes[d].lost || 0]));
+    const bar = (n, cls) => `<i class="${cls}" style="height:${n ? Math.max(3, 170 * n / max) : 0}px"></i>`;
+    return heading("Statistics", "Counted only when the result was seen on screen.") +
+      `<div class="grid four">${[["Caught", w.lifetimeCatches], ["Lost", w.lifetimeLosses], ["Success rate", total ? `${(100 * w.lifetimeCatches / total).toFixed(1)}%` : "0%"], ["Fishing time", fmt(w.totalFishingSeconds)]].map(([t, v]) => card(t, `<div class="big-stat">${v}</div>`)).join("")}</div>` +
+      card("Last days (purple caught, pink lost)", days.length ? `<div class="chart">${days.map(d => { const v = w.dailyOutcomes[d]; return `<div class="chart-day"><div class="bars">${bar(v.caught || 0, "caught")}${bar(v.lost || 0, "lost")}</div><small>${esc(d.slice(5))}</small><small>${v.caught || 0} / ${v.lost || 0}</small></div>`; }).join("")}</div>` : '<p class="note">No results recorded yet.</p>');
+  },
+  logs() {
+    return heading("Logs", "What Zero Client has been doing.") +
+      card("", `<div class="actions"><input id="log-filter" class="text-input" placeholder="Filter…"><button class="secondary" id="refresh-logs">Refresh</button><button class="secondary" id="copy-logs">Copy</button><button class="secondary" id="export-logs">Save to file</button><button class="danger" id="clear-logs">Clear</button></div><pre id="log-output" class="log-output">Loading…</pre>`);
+  },
+  rods() {
+    return heading("Rod Profiles", "Each rod keeps its own calibration.") +
+      `<div class="actions"><button class="primary" id="add-profile">Add rod</button><button class="secondary" id="page-calibrate">Calibrate the selected rod</button></div>` +
+      workspace.profiles.map((p, i) => card("", `<div class="profile"><div><strong>${esc(p.name)}</strong><p class="note">${p.minigame_type === "standard" ? "Standard minigame" : "Custom minigame (not supported yet)"} · ${p.shake_required ? "Shake" : "No shake"}${p.name === workspace.activeRod ? " · Selected" : ""}</p></div><div class="inline"><button class="${p.name === workspace.activeRod ? "primary" : "secondary"}" data-select="${i}">${p.name === workspace.activeRod ? "Selected" : "Select"}</button><button class="secondary" data-edit="${i}">Edit</button><button class="secondary" data-copy="${i}">Duplicate</button><button class="danger" data-delete="${i}">Delete</button></div></div>`)).join("");
+  },
+  support() {
+    return heading("Support", "Getting set up, and where to ask for help.") +
+      card("First time", `<ol class="steps"><li>Open Fisch in the Roblox desktop app and hold your rod.</li><li>Check the top right says Connected.</li><li>Press Calibrate Screen and follow each step.</li><li>Press Start Fishing. ${esc(workspace.keybinds.emergency_stop)} stops everything at any time.</li><li>If you resize the Roblox window, calibrate again.</li></ol>`) +
+      card("Community", `<p class="note">Ask for help and get release news on Discord.</p><div class="actions"><button class="primary" id="support-discord">Join Discord</button></div>`);
+  },
+};
+
+function renderPage() {
+  if (!workspace || page === "dashboard") return;
+  $("page-view").innerHTML = PAGES[page]();
+  WIRE[page]?.();
+}
+
+const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+const WIRE = {
+  fishing() {
+    on("page-start", startFishing);
+    on("page-stop", stopFishing);
+    on("page-calibrate", () => openCalibration());
+    for (const [key] of SLIDERS) {
+      const el = $(key);
+      el.oninput = () => { el.nextElementSibling.textContent = el.value + el.dataset.unit; };
+      el.onchange = async () => { if ((await act("update_setting", key, Number(el.value))).ok) toast("Saved."); loadWorkspace(); };
+    }
+  },
+  automations() {
+    document.querySelectorAll("[data-automation]").forEach(el => el.onchange = async () => { await act("set_automation", el.dataset.automation, el.checked); reload(); });
+    $("pause-all").onchange = async e => { await act("set_pause_all", e.target.checked); reload(); };
+    on("save-rod-key", async () => { if ((await act("update_setting", "rod_hotbar_key", $("rod-hotbar-key").value)).ok) toast("Hotbar key saved."); reload(); });
+  },
+  settings() {
+    on("save-username", async () => { if ((await act("update_setting", "username", $("username").value.trim())).ok) toast("Name saved."); reload(); });
+    $("always-on-top").onchange = async e => { await act("update_setting", "always_on_top", e.target.checked); reload(); };
+    on("save-hotkeys", async () => {
+      const values = Object.fromEntries([...document.querySelectorAll("[data-hotkey]")].map(el => [el.dataset.hotkey, el.value]));
+      const result = await act("update_keybinds", values);
+      if (result.ok) toast(["Hotkeys saved.", ...result.value.warnings].join("\n"));
+      reload();
+    });
+    on("reset-settings", async () => {
+      if (!await confirmBox("Reset preferences?", "Display name, timings, Always on top and the rod hotbar key go back to their defaults. Statistics, logs and rods are kept.", "Reset")) return;
+      for (const [key, value] of Object.entries(DEFAULTS)) if (!(await act("update_setting", key, value)).ok) return;
+      toast("Preferences reset.");
+      reload();
+    });
+  },
+  logs() {
+    let text = "";
+    const show = () => {
+      const term = $("log-filter").value.toLowerCase();
+      const lines = text.split("\n").filter(line => line && line.toLowerCase().includes(term));
+      $("log-output").textContent = lines.join("\n") || "No log entries.";
+      $("log-output").scrollTop = $("log-output").scrollHeight;
+    };
+    const load = async () => { const r = await act("get_logs"); if (r.ok && page === "logs") { text = r.value; show(); } };
+    $("log-filter").oninput = show;
+    on("refresh-logs", load);
+    on("copy-logs", async () => {
+      try { await navigator.clipboard.writeText(text); toast("Log copied."); }
+      catch { toast("Copy was blocked. Use Save to file instead."); }
+    });
+    on("export-logs", async () => { const r = await act("export_logs"); if (r.ok && r.value) toast(`Saved to ${r.value}`); });
+    on("clear-logs", async () => {
+      if (!await confirmBox("Clear the log?", "This permanently removes the log history.", "Clear")) return;
+      await act("clear_logs");
+      load();
+    });
+    load();
+  },
+  rods() {
+    on("add-profile", () => editProfile(null));
+    on("page-calibrate", () => openCalibration());
+    const bind = (key, fn) => document.querySelectorAll(`[data-${key}]`).forEach(b => b.onclick = () => fn(workspace.profiles[Number(b.dataset[key])]));
+    bind("select", async p => { await act("select_rod_profile", p.name); reload(); });
+    bind("edit", editProfile);
+    bind("copy", async p => { await act("duplicate_rod_profile", p.name); reload(); });
+    bind("delete", async p => {
+      if (!await confirmBox("Delete rod?", `Delete "${p.name}"?`, "Delete")) return;
+      await act("delete_rod_profile", p.name);
+      reload();
+    });
+  },
+  support() { on("support-discord", () => act("open_discord")); },
+};
+
+async function editProfile(profile) {
+  const p = profile || { name: "", shake_required: true, minigame_type: "standard", minigame_name: "", lure_speed_percent: null, variant_name: "", mastery_unlocked: false };
+  const answer = await dialog({
+    title: profile ? "Edit rod" : "Add rod",
+    ok: "Save",
+    body: `<label>Rod name<input class="text-input" name="name" maxlength="48" required pattern="[A-Za-z0-9][A-Za-z0-9 _'\\(\\)+.\\-]*" title="Letters, numbers, spaces and _ ' ( ) + . -" value="${esc(p.name)}" ${profile ? "readonly" : ""}></label>
+      <label>Minigame<select class="text-input" name="minigame_type"><option value="standard">Standard</option><option value="custom" ${p.minigame_type === "custom" ? "selected" : ""}>Custom (not supported yet)</option></select></label>
+      <label>Custom minigame name<input class="text-input" name="minigame_name" value="${esc(p.minigame_name)}"></label>
+      <label>Rod uses shake<input type="checkbox" name="shake_required" ${p.shake_required ? "checked" : ""}></label>`,
+  });
+  if (!answer) return;
+  await act("save_rod_profile", { ...p, ...answer, name: answer.name.trim(), is_new: !profile });
+  reload();
+}
+
+/* ---- calibration wizard ---- */
+const STEPS = [
+  { group: "1. Cast meter", key: "cast", kind: "region", name: "cast", title: "Box the cast meter area", text: "Record while you hold the mouse to charge a cast. Drag a box around the whole cast meter, with a little space around it." },
+  { group: "1. Cast meter", key: "cast", kind: "colour", name: "cast_target", zoom: "cast", title: "Pick the green zone colour", text: "Drag a tiny box inside the green (perfect) zone of the meter. Include only green." },
+  { group: "1. Cast meter", key: "cast", kind: "colour", name: "cast_indicator", zoom: "cast", title: "Pick the moving marker colour", text: "Drag a tiny box inside the marker that moves along the meter." },
+  { group: "2. Shake", key: "shake", shake: true, kind: "region", name: "shake", title: "Box where shake buttons appear", text: "Record while a shake button is showing. Drag a large box covering every place the button can pop up." },
+  { group: "2. Shake", key: "shake", shake: true, kind: "template", name: "shake", title: "Box one shake button", text: "Drag a tight box around the shake button itself." },
+  { group: "3. Reel", key: "reel", kind: "region", name: "reel", title: "Box the reel bar", text: "Record while the reeling minigame is open. Drag a box around the whole horizontal bar." },
+  { group: "3. Reel", key: "reel", kind: "colour", name: "reel_rectangle", zoom: "reel", title: "Pick the white bar colour", text: "Drag a small box inside your white bar. Avoid the fish icon." },
+  { group: "3. Reel", key: "reel", kind: "colour", name: "reel_target", zoom: "reel", title: "Pick the fish colour", text: "Drag a tiny box inside the fish marker you have to follow." },
+  { group: "4. Progress", key: "progress", kind: "region", name: "progress", title: "Box the progress bar", text: "Drag a box around the whole progress bar under the reel, including the empty part." },
+  { group: "4. Progress", key: "progress", kind: "colour", name: "progress_fill", zoom: "progress", title: "Pick the progress fill colour", text: "Drag a tiny box inside the filled part of the progress bar." },
+  { group: "5. Catch message", key: "catch", kind: "region", name: "catch", title: "Box where the catch message appears", text: "Record while you land a fish. Drag a box around the area where the catch message shows." },
+  { group: "5. Catch message", key: "catch", kind: "template", name: "catch", zoom: "catch", title: "Box the words that never change", text: "Drag a tight box around wording that is the same for every fish. Leave out the fish name and weight." },
+  { group: "Optional: lost fish", key: "failure", optional: true, kind: "region", name: "failure", title: "Box the lost-fish message", text: "Only if Fisch shows a message when a fish escapes. If it does not, skip this: Zero Client treats the reel closing without a catch message as a lost fish." },
+  { group: "Optional: lost fish", key: "failure", optional: true, kind: "template", name: "failure", zoom: "failure", title: "Box the lost-fish words", text: "Drag a tight box around the fixed wording." },
+];
+let wizard = null;
+const stepShown = s => !s.shake || wizard.status.shake;
+const stepDone = s => wizard.status[s.kind === "region" ? "regions" : s.kind === "colour" ? "colours" : "templates"].includes(s.name);
+const stepNeeded = s => stepShown(s) && !s.optional && !stepDone(s);
+
+async function openCalibration(group) {
+  const result = await act("calibration_status");
+  if (!result.ok) return;
+  if (result.value.custom) { toast(`${result.value.rod} has a custom minigame, which is not supported yet.`); return; }
+  wizard = { status: result.value, index: 0, image: null, drag: null, box: null, saving: false, timer: 0 };
+  const wanted = STEPS.findIndex(s => s.key === group && stepShown(s));
+  const unfinished = STEPS.findIndex(stepNeeded);
+  wizard.index = wanted >= 0 ? wanted : Math.max(0, unfinished);
+  $("calibration-modal").hidden = false;
+  say("");
+  syncClip();
+  const picture = await api("calibration_picture");
+  if (picture.ok && picture.value) showPicture(picture.value);
+  else showPicture("");
+}
+function closeCalibration() {
+  if (!wizard) return;
+  clearInterval(wizard.timer);
+  wizard = null;
+  $("calibration-modal").hidden = true;
+  api("close_calibration").then(reload);
+}
+function say(text, cls = "") {
+  $("calibration-status").textContent = text;
+  $("calibration-status").className = `calibration-status ${cls}`;
+}
+function renderWizard() {
+  const { status, index } = wizard;
+  const step = STEPS[index];
+  const left = STEPS.filter(stepNeeded).length;
+  $("calibration-summary").textContent = `${status.rod} · ${left ? `${left} step${left === 1 ? "" : "s"} left` : "All required steps done"}. Keep the Roblox window the same size.`;
+  let group = "", html = "";
+  STEPS.forEach((s, i) => {
+    if (!stepShown(s)) return;
+    if (s.group !== group) { group = s.group; html += `<li class="group">${group}</li>`; }
+    html += `<li><button data-step="${i}" class="${i === index ? "current " : ""}${stepDone(s) ? "done" : ""}">${icon("circle-check")}${s.title}</button></li>`;
+  });
+  $("wizard-steps").innerHTML = html;
+  $("wizard-steps").querySelector(".current")?.scrollIntoView({ block: "nearest" });
+  $("step-title").textContent = step.title;
+  $("step-text").textContent = step.text;
+  $("step-next").textContent = stepDone(step) ? "Next" : "Skip";
+  drawPicture();
+}
+function showPicture(url) {
+  const finish = image => {
+    if (!wizard) return;
+    wizard.image = image;
+    $("calibration-canvas").hidden = !image;
+    $("canvas-empty").hidden = !!image;
+    renderWizard();
+  };
+  if (!url) return finish(null);
+  const image = new Image();
+  image.onload = () => finish(image);
+  image.src = url;
+}
+/* Colour and template steps zoom in on the area boxed earlier. */
+function viewArea() {
+  const step = STEPS[wizard.index];
+  const box = step.zoom && wizard.status.boxes[step.zoom];
+  if (!box) return { x: 0, y: 0, width: 1, height: 1 };
+  const padX = box.width * .08, padY = box.height * .3;
+  const x = Math.max(0, box.x - padX), y = Math.max(0, box.y - padY);
+  return { x, y, width: Math.min(1 - x, box.width + 2 * padX), height: Math.min(1 - y, box.height + 2 * padY) };
+}
+function drawPicture() {
+  const { image } = wizard;
+  if (!image) return;
+  const canvas = $("calibration-canvas"), ctx = canvas.getContext("2d"), view = viewArea();
+  const holder = canvas.parentElement;
+  const sw = view.width * image.naturalWidth, sh = view.height * image.naturalHeight;
+  const zoom = Math.min((holder.clientWidth - 16) / sw, (holder.clientHeight - 16) / sh);
+  canvas.width = Math.max(1, Math.round(sw * zoom));
+  canvas.height = Math.max(1, Math.round(sh * zoom));
+  ctx.imageSmoothingEnabled = zoom < 1;
+  ctx.drawImage(image, view.x * image.naturalWidth, view.y * image.naturalHeight, sw, sh, 0, 0, canvas.width, canvas.height);
+  const b = wizard.box;
+  if (b) {
+    ctx.fillStyle = "rgba(168,85,247,.18)";
+    ctx.strokeStyle = "#d8b4fe";
+    ctx.lineWidth = 2;
+    ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    ctx.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+  }
+}
+function canvasPoint(e) {
+  const c = $("calibration-canvas"), r = c.getBoundingClientRect();
+  return { x: Math.max(0, Math.min(c.width, (e.clientX - r.left) * c.width / r.width)), y: Math.max(0, Math.min(c.height, (e.clientY - r.top) * c.height / r.height)) };
+}
+async function saveBox() {
+  const canvas = $("calibration-canvas"), b = wizard.box, view = viewArea(), step = STEPS[wizard.index];
+  const x = Math.min(b.x0, b.x1) / canvas.width, y = Math.min(b.y0, b.y1) / canvas.height;
+  const width = Math.abs(b.x1 - b.x0) / canvas.width, height = Math.abs(b.y1 - b.y0) / canvas.height;
+  if (width * canvas.width < 5 || height * canvas.height < 5) { wizard.box = null; drawPicture(); return; }
+  const rect = { x: view.x + x * view.width, y: view.y + y * view.height };
+  rect.width = Math.min(1 - rect.x, width * view.width);
+  rect.height = Math.min(1 - rect.y, height * view.height);
+  wizard.saving = true;
+  const saved = await api(`save_calibration_${step.kind}`, step.name, rect);
+  const status = saved.ok ? await api("calibration_status") : saved;
+  if (!wizard) return;
+  wizard.saving = false;
+  wizard.box = null;
+  if (!status.ok) { say(status.error, "bad"); drawPicture(); return; }
+  wizard.status = status.value;
+  say(`Saved: ${step.title.toLowerCase()}.`, "good");
+  move(1);
+}
+function move(direction) {
+  let i = wizard.index;
+  do { i += direction; } while (STEPS[i] && !stepShown(STEPS[i]));
+  if (STEPS[i]) wizard.index = i;
+  wizard.box = null;
+  if (!STEPS.some(stepNeeded)) say("All required steps are saved. Press Done, then Test Detectors.", "good");
+  renderWizard();
+}
+function syncClip() {
+  const clip = wizard.status.clip, slider = $("clip-slider");
+  for (const id of ["record-short", "record-long", "freeze"]) $(id).disabled = clip.recording;
+  slider.hidden = clip.recording || !clip.frames;
+  slider.max = Math.max(0, clip.frames - 1);
+  $("clip-label").textContent = clip.recording ? `Recording… ${clip.secondsLeft}s. Play in Roblox now.` : clip.frames ? "Slide to the right moment" : "";
+}
+async function record(seconds) {
+  const started = await api("record_clip", seconds);
+  if (!started.ok) { say(started.error, "bad"); return; }
+  say("");
+  wizard.status.clip = { recording: true, frames: 0, secondsLeft: seconds };
+  syncClip();
+  clearInterval(wizard.timer);
+  wizard.timer = setInterval(async () => {
+    const result = await api("calibration_status");
+    if (!wizard || !result.ok) return;
+    wizard.status = result.value;
+    syncClip();
+    if (result.value.clip.recording) return;
+    clearInterval(wizard.timer);
+    const frames = result.value.clip.frames;
+    if (!frames) { say("Nothing was recorded. Keep the Roblox window visible and try again.", "bad"); return; }
+    $("clip-slider").value = frames - 1;
+    pickFrame(frames - 1);
+    say("Recording finished. Come back to Zero Client and slide to the right moment.", "good");
+  }, 500);
+}
+let pickWanted = null, picking = false;
+async function pickFrame(index) {
+  pickWanted = index;
+  if (picking) return;
+  picking = true;
+  while (pickWanted !== null && wizard) {
+    const next = pickWanted;
+    pickWanted = null;
+    const result = await api("clip_frame", next);
+    if (result.ok) showPicture(result.value);
+    else say(result.error, "bad");
+  }
+  picking = false;
+}
+$("record-short").onclick = () => record(8);
+$("record-long").onclick = () => record(30);
+$("freeze").onclick = async () => {
+  const result = await api("freeze_picture");
+  if (result.ok) { showPicture(result.value); say("Picture frozen."); } else say(result.error, "bad");
+};
+$("clip-slider").oninput = e => pickFrame(Number(e.target.value));
+$("calibration-close").onclick = closeCalibration;
+$("step-back").onclick = () => move(-1);
+$("step-next").onclick = () => move(1);
+$("wizard-steps").onclick = e => {
+  const b = e.target.closest("[data-step]");
+  if (!b) return;
+  wizard.index = Number(b.dataset.step);
+  wizard.box = null;
+  say("");
+  renderWizard();
+};
+const canvas = $("calibration-canvas");
+canvas.addEventListener("pointerdown", e => {
+  if (!wizard?.image || wizard.saving) return;
+  const p = canvasPoint(e);
+  wizard.drag = true;
+  wizard.box = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", e => {
+  if (!wizard?.drag) return;
+  const p = canvasPoint(e);
+  wizard.box.x1 = p.x;
+  wizard.box.y1 = p.y;
+  drawPicture();
+});
+canvas.addEventListener("pointerup", () => {
+  if (!wizard?.drag) return;
+  wizard.drag = false;
+  saveBox();
+});
+
+/* ---- start ---- */
+let started = false;
+async function start() {
+  if (started || !window.pywebview?.api?.get_state) return;
+  started = true;
+  await loadWorkspace();
+  await refresh();
+  if (state) $("version-status").textContent = `v${state.version} • Check for updates`;
+  setInterval(() => { if (!refreshing) refresh(); }, 800);
+}
+addEventListener("pywebviewready", start);
+start();

@@ -10,6 +10,7 @@ APP_DIR = Path.home() / ".zero-client"
 PROFILE_DIR = APP_DIR / "profiles"
 EXTENSION_DIR = Path(__file__).resolve().parent / "extensions"
 CONFIG_FILE = APP_DIR / "settings.json"
+VERSION = "0.1.0"
 STATS_FILE = APP_DIR / "statistics.json"
 LOG_FILE = APP_DIR / "zero-client.log"
 

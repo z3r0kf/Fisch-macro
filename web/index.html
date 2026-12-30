@@ -4,143 +4,148 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Zero Client</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div id="scale-root">
-    <aside class="sidebar">
-      <div class="brand">
-        <img class="brand-logo" id="brand-logo" src="../assets/logo.png" width="225" height="250" alt="Zero Client logo">
+<div id="scale-root">
+  <aside class="sidebar">
+    <div class="brand pywebview-drag-region"><img class="brand-logo" id="brand-logo" src="assets/logo.png" width="225" height="250" alt="Zero Client logo" draggable="false"></div>
+    <nav class="nav">
+      <button class="nav-item active" data-page="dashboard"><svg class="icon"><use href="assets/icons.svg#home"></use></svg>Dashboard</button>
+      <button class="nav-item" data-page="fishing"><svg class="icon"><use href="assets/icons.svg#fish-hook"></use></svg>Auto Fishing</button>
+      <button class="nav-item" data-page="automations"><svg class="icon"><use href="assets/icons.svg#settings"></use></svg>Automations <i id="automation-count">0</i></button>
+      <button class="nav-item" data-page="settings"><svg class="icon"><use href="assets/icons.svg#adjustments-horizontal"></use></svg>Settings</button>
+      <button class="nav-item" data-page="statistics"><svg class="icon"><use href="assets/icons.svg#chart-bar"></use></svg>Statistics</button>
+      <button class="nav-item" data-page="logs"><svg class="icon"><use href="assets/icons.svg#file-text"></use></svg>Logs</button>
+      <button class="nav-item" data-page="rods"><svg class="icon"><use href="assets/icons.svg#fish"></use></svg>Rod Profiles</button>
+      <button class="nav-item" data-page="support"><svg class="icon"><use href="assets/icons.svg#help-circle"></use></svg>Support</button>
+    </nav>
+    <button class="version-card" id="updates-button">
+      <svg class="crown"><use href="assets/icons.svg#crown"></use></svg>
+      <span><strong>Zero Client</strong><small id="version-status">Check for updates</small></span>
+    </button>
+    <img class="mountains" id="mountains-art" src="assets/mountains.png" width="280" height="52" alt="" draggable="false">
+  </aside>
+
+  <main class="main">
+    <header class="titlebar pywebview-drag-region" id="titlebar"></header>
+    <div class="window-actions">
+      <button aria-label="Minimise" id="minimise"><svg class="icon"><use href="assets/icons.svg#minus"></use></svg></button>
+      <button aria-label="Maximise" id="maximise"><svg class="icon"><use href="assets/icons.svg#square"></use></svg></button>
+      <button aria-label="Close" id="close" class="close"><svg class="icon"><use href="assets/icons.svg#x"></use></svg></button>
+    </div>
+
+    <div id="dashboard-page">
+      <section class="welcome">
+        <h1>Welcome back, <em><span id="welcome-username">Z3R0F</span>!</em> <span class="wave">👋</span></h1>
+        <p>Ready to catch some legendary fish?</p>
+      </section>
+      <div class="connection-actions">
+        <button id="connection" class="connection-pill" title="Look for the Roblox window again"><i class="dot grey"></i><span>Checking…</span></button>
+        <button id="fisch-button" class="fisch-button" title="Bring Roblox to the front">Fisch</button>
       </div>
-      <nav class="nav">
-        <button class="nav-item active" data-page="dashboard"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#home-2"></use></svg>Dashboard</button>
-        <button class="nav-item" data-page="fishing"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#fish"></use></svg>Auto Fishing</button>
-        <button class="nav-item" data-page="automations"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#settings"></use></svg>Automations <i id="automation-count">0</i></button>
-        <button class="nav-item" data-page="settings"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#adjustments"></use></svg>Settings</button>
-        <button class="nav-item" data-page="statistics"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#chart-bar"></use></svg>Statistics</button>
-        <button class="nav-item" data-page="logs"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#file-text"></use></svg>Logs</button>
-        <button class="nav-item" data-page="rods"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#fish-hook"></use></svg>Rod Profiles</button>
-        <button class="nav-item" data-page="support"><svg class="nav-icon" aria-hidden="true"><use href="../assets/tabler-filled.svg#help-circle"></use></svg>Support</button>
-      </nav>
-      <div class="sidebar-bottom">
-        <button class="version-card" id="updates-button">
-          <svg class="crown" aria-hidden="true"><use href="../assets/tabler-filled.svg#crown"></use></svg><span><strong>Zero Client</strong><small id="version-status">Check for updates</small></span><span class="chevron">›</span>
-        </button>
-        <img class="mountains" id="mountains-art" src="../assets/mountains.png" width="280" height="52" alt="">
-      </div>
-    </aside>
-    <main class="main">
-      <header class="titlebar" id="titlebar">
-        <div class="window-caption" aria-hidden="true"></div>
-        <div class="window-actions">
-          <button aria-label="Minimise" id="minimise">−</button>
-          <button aria-label="Maximise" id="maximise">□</button>
-          <button aria-label="Close" class="close" id="close">×</button>
+      <div class="welcome-rule"></div>
+
+      <section class="stats-grid">
+        <button class="stat-card" data-page="statistics"><svg class="stat-symbol"><use href="assets/icons.svg#fish"></use></svg><span class="stat-value" id="fish-count">0</span><span class="stat-label">Catches Today</span><svg class="stat-trend"><use href="assets/icons.svg#trending-up"></use></svg></button>
+        <button class="stat-card" data-page="statistics"><svg class="stat-symbol"><use href="assets/icons.svg#clock"></use></svg><span class="stat-value" id="session-time">00:00:00</span><span class="stat-label">Session Time</span></button>
+        <button class="stat-card" data-page="statistics"><svg class="stat-symbol"><use href="assets/icons.svg#chart-bar"></use></svg><span class="stat-value" id="success-rate">0%</span><span class="stat-label">Success Rate</span></button>
+        <button class="stat-card" data-page="statistics" title="One level for every 100 catches recorded by Zero Client"><svg class="stat-symbol"><use href="assets/icons.svg#star"></use></svg><span class="stat-value" id="rank-level">Level 1</span><span class="stat-label">Zero Rank</span><svg class="stat-trend"><use href="assets/icons.svg#chevron-right"></use></svg></button>
+      </section>
+
+      <article class="panel fishing-panel">
+        <svg class="title-icon"><use href="assets/icons.svg#fish-hook"></use></svg>
+        <h2>Auto Fishing</h2>
+        <p class="subtitle">Sit back, relax and let Zero Client do the work!</p>
+        <span class="state-pill" id="fishing-state"><i class="dot grey"></i><span>Loading…</span></span>
+        <div class="fishing-art"><img id="fishing-scene-art" src="assets/fishing-scene.png" width="255" height="229" alt="" draggable="false"></div>
+        <button class="start-button" id="start-fishing" title="F6"><svg class="icon"><use href="assets/icons.svg#player-play"></use></svg>Start Fishing</button>
+        <button class="stop-button" id="stop-fishing" title="F7" disabled><svg class="icon"><use href="assets/icons.svg#player-stop"></use></svg>Stop Fishing</button>
+        <button id="start-hint" class="start-hint"></button>
+        <div class="divider"></div>
+        <div class="rod-select">
+          <div class="rod-title"><svg class="icon"><use href="assets/icons.svg#wand"></use></svg>Rod Selection</div>
+          <select id="rod-select" aria-label="Active rod profile"></select>
+          <div class="switch-list">
+            <label>Auto Reel<input type="checkbox" id="auto-reel"><span class="switch"></span></label>
+            <label title="Releases the cast at the top of the meter. Zero Client always casts for you.">Perfect Cast<input type="checkbox" id="auto-cast"><span class="switch"></span></label>
+            <label>Auto Shake<input type="checkbox" id="auto-shake"><span class="switch"></span></label>
+            <label id="catch-label" title="Catch checking is always on">Auto Catch<input type="checkbox" id="auto-catch" checked disabled><span class="switch"></span></label>
+          </div>
         </div>
-      </header>
-      <div class="content">
-        <section class="welcome">
-          <div>
-            <h1>Welcome back, <em><span id="welcome-username">Z3R0F</span>!</em> <span class="wave">👋</span></h1>
-            <p>Ready to catch some legendary fish?</p>
+      </article>
+
+      <article class="panel detector-panel">
+        <svg class="title-icon"><use href="assets/icons.svg#target"></use></svg>
+        <h2>Detector Status</h2>
+        <span class="check-pill warn" id="detector-summary">Loading…</span>
+        <div class="detector-list" id="detector-list"></div>
+        <div class="capture-preview"><span id="preview-placeholder">Press Test Detectors to look at Roblox</span><img id="preview-image" alt="What Zero Client can see" draggable="false"></div>
+        <div class="detector-live" id="detector-live"></div>
+      </article>
+
+      <article class="panel quick-panel">
+        <header><svg class="icon"><use href="assets/icons.svg#bolt"></use></svg><h3>Quick Actions</h3></header>
+        <div class="quick-actions">
+          <button data-action="calibrate"><svg class="icon"><use href="assets/icons.svg#wand"></use></svg>Calibrate<br>Screen</button>
+          <button data-action="test"><svg class="icon"><use href="assets/icons.svg#shield-check"></use></svg>Test<br>Detectors</button>
+          <button data-action="settings"><svg class="icon"><use href="assets/icons.svg#settings"></use></svg>Open<br>Settings</button>
+          <button data-action="logs"><svg class="icon"><use href="assets/icons.svg#folder"></use></svg>View<br>Logs</button>
+        </div>
+      </article>
+
+      <article class="panel activity-panel">
+        <header><svg class="icon"><use href="assets/icons.svg#file-text"></use></svg><h3>Recent Activity</h3><button class="view-all" data-page="logs">View All <svg class="icon"><use href="assets/icons.svg#arrow-right"></use></svg></button></header>
+        <div id="activity-list"></div>
+      </article>
+
+      <article class="promo-panel">
+        <img src="assets/mascot.png" width="192" height="177" alt="" class="promo-mascot" id="promo-mascot" draggable="false">
+        <svg class="promo-crown"><use href="assets/icons.svg#crown"></use></svg>
+        <h2>Zero Client</h2>
+        <p>The ultimate Fisch macro experience.</p>
+        <button id="discord-button"><svg class="icon"><use href="assets/icons.svg#brand-discord"></use></svg>Join our Discord</button>
+      </article>
+    </div>
+    <section id="page-view" class="page-view" hidden></section>
+  </main>
+
+  <footer class="footer">
+    <div><i class="dot purple" id="footer-dot"></i><span id="footer-status">Zero Client is ready!</span></div>
+    <div class="footer-right"><svg class="icon"><use href="assets/icons.svg#chart-bar"></use></svg><span id="performance-status">Starting…</span><i class="footer-divider"></i><svg class="icon"><use href="assets/icons.svg#heart"></use></svg><span>Made with <b>❤</b> by Z3R0F</span></div>
+  </footer>
+
+  <div id="calibration-modal" class="modal" hidden>
+    <section class="wizard" role="dialog" aria-modal="true" aria-labelledby="calibration-title">
+      <header><div><h2 id="calibration-title">Calibrate Screen</h2><p id="calibration-summary"></p></div><button id="calibration-close" class="secondary">Done</button></header>
+      <div class="wizard-body">
+        <ol id="wizard-steps"></ol>
+        <div class="wizard-main">
+          <div class="wizard-instruction"><h3 id="step-title"></h3><p id="step-text"></p></div>
+          <div class="wizard-tools">
+            <button id="record-short" class="primary">Record 8 seconds</button>
+            <button id="record-long" class="secondary">Record 30 seconds</button>
+            <button id="freeze" class="secondary">Freeze now</button>
+            <input type="range" id="clip-slider" min="0" max="0" value="0" hidden aria-label="Choose a moment">
+            <span id="clip-label"></span>
           </div>
-          <div class="connection-actions">
-            <button id="connection" class="connection-pill"><span class="dot red"></span><span>Checking Roblox…</span><b>⌄</b></button>
-            <button id="fisch-button" class="fisch-button">◈ &nbsp; Fisch</button>
-          </div>
-        </section>
-        <div class="welcome-rule"></div>
-        <div id="dashboard-page"><section class="stats-grid">
-          <button class="stat-card" data-page="statistics"><span class="stat-symbol"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#fish-hook"></use></svg></span><span class="stat-value" id="fish-count">—</span><span class="stat-label">Catches Today</span><span class="stat-trend">↗</span></button>
-          <div class="stat-card"><span class="stat-symbol"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#clock"></use></svg></span><span class="stat-value" id="session-time">00:00:00</span><span class="stat-label">Session Time</span></div>
-          <button class="stat-card" data-page="statistics"><span class="stat-symbol"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#chart-bar"></use></svg></span><span class="stat-value" id="success-rate">—</span><span class="stat-label">Success Rate</span></button>
-          <button class="stat-card" data-page="statistics"><span class="stat-symbol"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#award"></use></svg></span><span class="stat-value" id="rank-level">Level 1</span><span class="stat-label">Zero Rank</span><span class="stat-trend">›</span></button>
-        </section>
-        <section class="dashboard-row">
-          <article class="panel fishing-panel">
-            <div class="panel-heading">
-              <div class="heading-icon"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#fish-hook"></use></svg></div><div><h2>Auto Fishing</h2><p>Sit back, relax and let Zero Client do the work!</p></div>
-              <span class="state-pill" id="fishing-state"><i></i> Idle</span>
-            </div>
-            <div class="fishing-body">
-              <div class="fishing-art"><img id="fishing-scene-art" src="../assets/fishing-scene.png" width="255" height="229" alt=""></div>
-              <div class="fishing-controls">
-                <button class="start-button" id="start-fishing"><svg><use href="../assets/tabler-filled.svg#player-play"></use></svg> Start Fishing</button>
-                <button class="stop-button" id="stop-fishing" disabled><svg><use href="../assets/tabler-filled.svg#player-stop"></use></svg> Stop Fishing</button>
-                <p id="start-hint">Roblox and a completed rod calibration are required.</p>
-              </div>
-              <div class="rod-select">
-                <div class="rod-title"><span>⌁</span> ROD SELECTION</div>
-                <select id="rod-select" aria-label="Active rod profile"><option value="">Loading profiles…</option></select>
-                <div class="switch-list">
-                  <label>Auto Reel<input type="checkbox" id="auto-reel"><span class="switch"></span></label>
-                  <label>Auto Cast<input type="checkbox" id="auto-cast" checked><span class="switch"></span></label>
-                  <label>Auto Shake<input type="checkbox" id="auto-shake"><span class="switch"></span></label>
-                  <label title="Explicit caught/lost result detection is always active in the guarded engine">Auto Catch <small class="always-on">AUTO</small><input type="checkbox" id="auto-catch" checked disabled><span class="switch"></span></label>
-                </div>
-              </div>
-            </div>
-          </article>
-          <article class="panel detector-panel">
-            <div class="panel-heading detector-heading">
-              <div class="heading-icon"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#target"></use></svg></div><div><h2>Detector Status</h2><p>Live system diagnostics</p></div>
-              <span class="check-pill" id="detector-summary">Check Setup</span>
-            </div>
-            <div class="detector-layout">
-              <div class="detector-list" id="detector-list">
-                <div data-detector="Cast Detection"><span>Cast Detection</span><b class="unknown">—</b></div>
-                <div data-detector="Bite Detection"><span>Bite Detection</span><b class="unknown">—</b></div>
-                <div data-detector="Reel Detection"><span>Reel Detection</span><b class="unknown">—</b></div>
-                <div data-detector="Catch Detection"><span>Catch Detection</span><b class="unknown">—</b></div>
-                <div data-detector="Screen Capture"><span>Screen Capture</span><b class="unknown">—</b></div>
-              </div>
-              <div class="capture-preview"><div class="preview-label">LIVE CAPTURE</div><div class="preview-inner" id="capture-preview"><span id="preview-placeholder">Waiting for screen capture</span><img id="preview-image" alt="Live captured screen preview"></div></div>
-            </div>
-            <div class="detector-footer"><span id="detector-live"><i class="dot grey"></i> Detectors Idle</span><button id="test-detectors">Test detectors →</button></div>
-          </article>
-        </section>
-        <section class="bottom-grid">
-          <article class="panel quick-panel">
-            <div class="panel-heading compact"><div class="heading-icon"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#bolt"></use></svg></div><div><h2>Quick Actions</h2></div></div>
-            <div class="quick-actions">
-              <button data-action="calibrate"><span><svg><use href="../assets/tabler-filled.svg#target"></use></svg></span>Calibrate Screen</button>
-              <button data-action="test"><span><svg><use href="../assets/tabler-filled.svg#chart-bar"></use></svg></span>Test Detectors</button>
-              <button data-action="settings"><span><svg><use href="../assets/tabler-filled.svg#settings"></use></svg></span>Open Settings</button>
-              <button data-action="logs"><span><svg><use href="../assets/tabler-filled.svg#file-text"></use></svg></span>View Logs</button>
-            </div>
-          </article>
-          <article class="panel activity-panel">
-            <div class="panel-heading compact"><div class="heading-icon"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#file-text"></use></svg></div><div><h2>Recent Activity</h2></div><button class="view-all" data-page="logs">View All →</button></div>
-            <div class="activity-empty" id="activity-empty">No activity recorded yet.</div>
-            <div id="activity-list"></div>
-          </article>
-          <article class="promo-panel">
-            <div class="promo-crown">♛</div><img src="../assets/mascot.png" width="192" height="177" alt="" class="promo-mascot" id="promo-mascot">
-            <div class="promo-copy"><h2>Zero Client</h2><p>The ultimate Fisch macro experience.</p><button id="discord-button"><svg aria-hidden="true"><use href="../assets/tabler-filled.svg#brand-discord"></use></svg> Join our Discord</button></div>
-          </article>
-        </section></div>
-      <section id="page-view" class="page-view" hidden></section>
+          <div class="wizard-canvas"><canvas id="calibration-canvas" hidden></canvas><p id="canvas-empty">Open Fisch, then press Record. Zero Client switches to Roblox and only watches; it does not click anything.</p></div>
+          <div id="calibration-status" class="calibration-status" role="status"></div>
+          <div class="wizard-nav"><button id="step-back" class="secondary">Back</button><button id="step-next" class="secondary">Skip</button></div>
+        </div>
       </div>
-      <footer class="footer"><div><i class="dot purple"></i><span id="footer-status">Zero Client is ready!</span></div><div class="footer-right"><span>⌁ &nbsp; <b id="performance-status">Waiting for capture</b></span><i class="footer-divider"></i><span>♥ &nbsp; Made with ❤️ by Z3R0F</span></div></footer>
-    </main>
-  </div>
-  <div id="calibration-modal" class="calibration-modal" hidden>
-    <section class="calibration-dialog" role="dialog" aria-modal="true" aria-labelledby="calibration-title">
-      <header><div><h2 id="calibration-title">Screen Calibration</h2><p id="calibration-summary">Select a saved rod profile and a live frame.</p></div><button id="calibration-close" class="secondary">Close</button></header>
-      <div class="calibration-toolbar">
-        <label>Region / template <select id="calibration-stage"><option value="cast">Cast</option><option value="shake">Shake</option><option value="bite">Bite</option><option value="reel">Reel</option><option value="progress">Progress</option><option value="catch">Catch result</option><option value="failure">Failure result</option><option value="rod_identity">Rod identity</option></select></label>
-        <label>Colour sample <select id="calibration-colour"><option value="cast_target">Cast target</option><option value="cast_indicator">Cast indicator</option><option value="reel_rectangle">Reel rectangle</option><option value="reel_target">Reel target</option><option value="progress_fill">Progress fill</option></select></label>
-      </div>
-      <p class="muted-note">Drag a tight rectangle over the live capture. Save a region for search bounds, a template for visual matching, or a colour sample for HSV detection. This calibration screen sends no game input.</p>
-      <div class="calibration-frame-wrap"><canvas id="calibration-canvas"></canvas></div>
-      <div id="calibration-status" class="calibration-status">Waiting for capture.</div>
-      <footer><button id="calibration-save-region" class="primary">Save Region</button><button id="calibration-save-template" class="secondary">Save Template</button><button id="calibration-save-colour" class="secondary">Save Colour</button><button id="calibration-clear-region" class="danger">Clear Region</button></footer>
     </section>
   </div>
+
+  <div id="dialog" class="modal" hidden>
+    <form class="dialog" id="dialog-form" role="dialog" aria-modal="true">
+      <h2 id="dialog-title"></h2>
+      <div id="dialog-body"></div>
+      <div class="dialog-actions"><button type="button" class="secondary" id="dialog-cancel">Cancel</button><button type="submit" class="primary" id="dialog-ok">OK</button></div>
+    </form>
+  </div>
   <div id="toast" role="status"></div>
-  <script src="app.js"></script>
+</div>
+<script src="app.js"></script>
 </body>
 </html>

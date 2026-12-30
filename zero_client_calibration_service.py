@@ -8,7 +8,10 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Callable
 
+from PIL import ImageStat
+
 from fisch_calibration import FischCalibration, FischCalibrationBundle
+from fisch_calibration import required_regions, required_templates
 from fisch_detection import NormalizedRegion
 from fisch_vision import HSVRange
 
@@ -78,14 +81,13 @@ class CalibrationWorkspaceService:
 
     def snapshot(self):
         rod, frame, profile, detectors = self._context()
-        required = ["cast", "bite", "reel", "progress", "catch", "failure"]
-        if profile.shake_required:
-            required.append("shake")
+        required = required_regions(profile.shake_required)
         missing_regions = [name for name in required if getattr(profile.regions, name) is None]
         colour_names = tuple(COLOUR_STAGES)
         missing_colours = [name for name in colour_names if getattr(detectors, name) is None]
         saved_templates = self.template_store.list_stages(rod.name)
-        missing_templates = [name for name in required if name not in saved_templates]
+        missing_templates = [name for name in required_templates(profile.shake_required)
+                             if name not in saved_templates]
         return {
             "rod": rod.name,
             "frameWidth": frame.width,
@@ -129,6 +131,11 @@ class CalibrationWorkspaceService:
         bottom = max(0, min(frame.height, round((y + height) * frame.height)))
         if right - left < 4 or bottom - top < 4:
             raise ValueError("Template selection must be at least 4 × 4 captured pixels.")
+        area = getattr(profile.regions, stage, None)
+        if area is not None and (
+                right - left > round(area.width * frame.width) + 1
+                or bottom - top > round(area.height * frame.height) + 1):
+            raise ValueError("That box is bigger than the search area. Draw a tighter box.")
         self.template_store.save(rod.name, stage, frame.crop((left, top, right, bottom)))
         return self.snapshot()
 
@@ -143,7 +150,15 @@ class CalibrationWorkspaceService:
         bottom = max(0, min(frame.height, round((y + height) * frame.height)))
         if right - left < 2 or bottom - top < 2:
             raise ValueError("Colour sample must be at least 2 × 2 captured pixels.")
-        pixels = list(frame.crop((left, top, right, bottom)).convert("HSV").getdata())
+        sample = frame.crop((left, top, right, bottom)).convert("HSV")
+        pixels = list(sample.getdata())
+        median = ImageStat.Stat(sample).median
+        if median[1] < 60 and median[2] >= 90:
+            neutral = HSVRange(hue_min=0, hue_max=255, saturation_min=0,
+                               saturation_max=min(255, max(70, median[1] + 45)),
+                               value_min=max(0, median[2] - 50), value_max=255)
+            self.calibration_store.save(profile, replace(detectors, **{detector: neutral}))
+            return self.snapshot()
         pixels = [p for p in pixels if p[1] >= 32 and p[2] >= 32]
         if not pixels:
             raise ValueError("Selected area has no sufficiently saturated visible colour.")

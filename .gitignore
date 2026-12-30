@@ -6,3 +6,5 @@ venv/
 .vscode/
 .idea/
 *.png
+# The interface artwork must be committed.
+!web/assets/*.png

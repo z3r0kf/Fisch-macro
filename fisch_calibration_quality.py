@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from PIL import ImageStat
 
+from fisch_calibration import required_regions, required_templates
+
 
 @dataclass(frozen=True)
 class CalibrationQualityReport:
@@ -27,9 +29,8 @@ def assess_calibration_quality(profile, detectors, templates) -> CalibrationQual
     if capture_size is None:
         errors.append("Capture dimensions are not locked; save a fresh calibration frame.")
     regions = getattr(profile, "regions", None)
-    required = ["cast", "bite", "reel", "progress", "catch", "failure"]
-    if getattr(profile, "shake_required", True):
-        required.append("shake")
+    shake = getattr(profile, "shake_required", True)
+    required = required_regions(shake)
     for stage in required:
         region = getattr(regions, stage, None) if regions is not None else None
         if region is None:
@@ -45,7 +46,7 @@ def assess_calibration_quality(profile, detectors, templates) -> CalibrationQual
     if templates is None:
         errors.append("Template store is unavailable.")
     else:
-        for stage in required:
+        for stage in required_templates(shake):
             try:
                 template = templates.load(profile.rod_name, stage)
             except (FileNotFoundError, OSError, ValueError):

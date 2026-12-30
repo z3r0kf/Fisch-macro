@@ -17,6 +17,21 @@ from fisch_detection import NormalizedRegion
 from fisch_vision import HSVRange
 
 SCHEMA_VERSION = 1
+
+
+def required_regions(shake_required: bool) -> list[str]:
+    """Screen areas that must be marked before Auto Fishing can start.
+
+    Bite, failure and rod_identity are optional: the reel minigame appearing is
+    itself the bite, and a lost fish is inferred when the reel closes without a
+    catch message.
+    """
+    return ["cast", "reel", "progress", "catch"] + (["shake"] if shake_required else [])
+
+
+def required_templates(shake_required: bool) -> list[str]:
+    """Pictures that must be captured. Cast/reel/progress use colour instead."""
+    return ["catch"] + (["shake"] if shake_required else [])
 _PROFILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _'()+.-]{0,63}$")
 
 
@@ -32,10 +47,8 @@ class RegionSet:
     rod_identity: NormalizedRegion | None = None
 
     def ready_for_standard_fishing(self, shake_required: bool = True) -> bool:
-        required = [self.cast, self.bite, self.reel, self.progress, self.catch, self.failure]
-        if shake_required:
-            required.append(self.shake)
-        return all(region is not None for region in required)
+        return all(getattr(self, name) is not None
+                   for name in required_regions(shake_required))
 
 
 @dataclass(frozen=True)

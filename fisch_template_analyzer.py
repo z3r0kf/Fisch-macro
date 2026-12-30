@@ -31,6 +31,17 @@ class FischTemplateAnalyzer:
         self.stride = stride
         self._template_cache: dict[str, Image.Image] = {}
 
+    def has(self, stage: str) -> bool:
+        """True when a picture for this stage has been captured."""
+        if stage in self._template_cache:
+            return True
+        try:
+            self._template_cache[stage] = self.templates.load(
+                self.calibration.rod_name, stage).copy()
+        except (FileNotFoundError, OSError):
+            return False
+        return True
+
     def detect(self, frame: Image.Image, stage: SignalStage) -> FischSignal:
         if not isinstance(stage, str) or stage not in _STAGES:
             raise ValueError("unsupported Fisch signal stage")
