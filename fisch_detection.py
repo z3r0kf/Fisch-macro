@@ -170,6 +170,12 @@ def detect_cast_bar(
     return BarDetection(reading, confidence, "cast bar detected")
 
 
+# Fisch tints the control bar dark red while the fish is outside it (reported
+# by other screen macros; the exact shade is not confirmed by the game). It is
+# only trusted when it matches the bar that was just seen.
+OUTSIDE_BAR = HSVRange(244, 12, saturation_min=110, value_min=45, value_max=205)
+
+
 def detect_reel_controls(
     frame: Image.Image,
     region: NormalizedRegion,
@@ -178,8 +184,13 @@ def detect_reel_controls(
     target_color: HSVRange,
     min_area: int = 3,
     minimum_confidence: float = 0.65,
+    previous_width: Optional[float] = None,
 ) -> ReelDetection:
-    """Measure controlled rectangle and moving target in a calibrated reel ROI."""
+    """Measure controlled rectangle and moving target in a calibrated reel ROI.
+
+    previous_width is the bar width, as a share of the region, seen a moment
+    ago. It allows the bar to be followed after it changes to its red tint.
+    """
     crop = region.crop(frame)
     rectangles = _components(crop, rectangle_color, min_area)
     targets = _components(crop, target_color, min_area)
@@ -187,6 +198,19 @@ def detect_reel_controls(
     if target is not None:
         rectangles = _merge_split_bar(rectangles, max(target.width * 2, round(crop.width * 0.04)))
     rectangle = _unambiguous_largest(rectangles)
+    if target is not None and previous_width is not None:
+        expected = previous_width * crop.width
+
+        def same_bar(item):
+            return item is not None and abs(item.width - expected) <= expected * 0.15
+
+        if not same_bar(rectangle):
+            tinted = _merge_split_bar(
+                _components(crop, OUTSIDE_BAR, min_area),
+                max(target.width * 2, round(crop.width * 0.04)))
+            matches = [item for item in tinted if same_bar(item)]
+            if len(matches) == 1:
+                rectangle = matches[0]
     if rectangle is None or target is None:
         return ReelDetection(None, 0.0, "reel rectangle or target is missing/ambiguous")
     # Fisch's standard reel minigame is laid out horizontally: the white

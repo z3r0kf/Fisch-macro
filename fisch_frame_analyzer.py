@@ -47,6 +47,7 @@ class FischFrameAnalyzer:
         self.calibration = calibration
         self.detectors = detectors
         self.templates = FischTemplateAnalyzer(calibration, templates, stride=stride)
+        self._bar_width: float | None = None
 
     def detect(self, frame: Image.Image, *,
                stages: set[str] | frozenset[str] | None = None) -> FischFrameSignals:
@@ -116,6 +117,8 @@ class FischFrameAnalyzer:
         if colour_minigame:
             requested = requested | {"reel"}
 
+        if "reel" not in requested:
+            self._bar_width = None  # the next reel may have a different bar
         if "reel" in requested and regions.reel is not None:
             if self.detectors.reel_rectangle is not None and self.detectors.reel_target is not None:
                 reel = detect_reel_controls(
@@ -123,7 +126,11 @@ class FischFrameAnalyzer:
                     rectangle_color=self.detectors.reel_rectangle,
                     target_color=self.detectors.reel_target,
                     minimum_confidence=min(thresholds.reel_confidence, COLOUR_CONFIDENCE["reel"]),
+                    previous_width=self._bar_width,
                 )
+                if reel.reading is not None:
+                    self._bar_width = (reel.reading.rectangle_bottom
+                                       - reel.reading.rectangle_top)
             else:
                 reel = ReelDetection(None, 0.0, "reel HSV calibration is missing")
         else:
