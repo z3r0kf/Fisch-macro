@@ -331,17 +331,19 @@ const PAGES = {
   },
   logs() {
     return heading("Logs", "What Zero Client has been doing.") +
-      card("", `<div class="actions"><input id="log-filter" class="text-input" placeholder="Filter…"><button class="secondary" id="refresh-logs">Refresh</button><button class="secondary" id="copy-logs">Copy</button><button class="secondary" id="export-logs">Save to file</button><button class="danger" id="clear-logs">Clear</button></div><pre id="log-output" class="log-output">Loading…</pre>`);
+      card("", `<div class="actions"><button class="primary" id="copy-report">Copy report</button><input id="log-filter" class="text-input" placeholder="Filter…"><button class="secondary" id="refresh-logs">Refresh</button><button class="secondary" id="copy-logs">Copy</button><button class="secondary" id="export-logs">Save to file</button><button class="danger" id="clear-logs">Clear</button></div><pre id="log-output" class="log-output">Loading…</pre>`);
   },
   rods() {
     return heading("Rod Profiles", "Each rod keeps its own calibration.") +
       `<div class="actions"><button class="primary" id="add-profile">Add rod</button><button class="secondary" id="page-calibrate">Calibrate the selected rod</button></div>` +
+      card("Enchant checker", `<div id="enchant-checker"><p class="note">Loading…</p></div>`) +
       workspace.profiles.map((p, i) => card("", `<div class="profile"><div><strong>${esc(p.name)}</strong><p class="note">${p.minigame_type === "standard" ? "Standard minigame" : "Custom minigame (not supported yet)"} · ${p.shake_required ? "Shake" : "No shake"}${p.name === workspace.activeRod ? " · Selected" : ""}</p></div><div class="inline"><button class="${p.name === workspace.activeRod ? "primary" : "secondary"}" data-select="${i}">${p.name === workspace.activeRod ? "Selected" : "Select"}</button><button class="secondary" data-edit="${i}">Edit</button><button class="secondary" data-copy="${i}">Duplicate</button><button class="danger" data-delete="${i}">Delete</button></div></div>`)).join("");
   },
   support() {
     return heading("Support", "Getting set up, and where to ask for help.") +
       card("First time", `<ol class="steps"><li>Open Fisch in the Roblox desktop app and hold your rod.</li><li>Check the top right says Connected.</li><li>Press Calibrate Screen and follow each step.</li><li>Press Start Fishing. ${esc(workspace.keybinds.emergency_stop)} stops everything at any time.</li><li>If you resize the Roblox window, calibrate again.</li></ol>`) +
       card("Before you fish", `<ul class="steps"><li>In Roblox settings, turn off Higher Brightness, Higher Saturation and Wind Shake. They change the colours you calibrated.</li><li>If passive progress markers cover the bars, tone them down or turn them off in Fisch's settings.</li><li>Turn off HDR, Night light and colour filters in Windows.</li><li>Cast from a dock or pier into open water, not from beach sand or while swimming.</li><li>Close the chat and player list so they do not cover shake buttons.</li><li>Keep the camera still and the Roblox window the same size after calibrating.</li></ul>`) +
+      card("Something not working?", `<p class="note">Try to fish once, then copy a report and paste it where you are asking for help. It is text only: your settings, calibration boxes and colours, what the detectors see and what happened. No pictures, and your display name is left out.</p><div class="actions"><button class="primary" id="copy-report">Copy report</button></div>`) +
       card("Community", `<p class="note">Ask for help and get release news on Discord.</p><div class="actions"><button class="primary" id="support-discord">Join Discord</button></div>`);
   },
 };
@@ -396,6 +398,7 @@ const WIRE = {
     const load = async () => { const r = await act("get_logs"); if (r.ok && page === "logs") { text = r.value; show(); } };
     $("log-filter").oninput = show;
     on("refresh-logs", load);
+    on("copy-report", copyReport);
     on("copy-logs", async () => {
       try { await navigator.clipboard.writeText(text); toast("Log copied."); }
       catch { toast("Copy was blocked. Use Save to file instead."); }
@@ -409,6 +412,7 @@ const WIRE = {
     load();
   },
   rods() {
+    loadEnchants();
     on("add-profile", () => editProfile(null));
     on("page-calibrate", () => openCalibration());
     const bind = (key, fn) => document.querySelectorAll(`[data-${key}]`).forEach(b => b.onclick = () => fn(workspace.profiles[Number(b.dataset[key])]));
@@ -421,8 +425,59 @@ const WIRE = {
       reload();
     });
   },
-  support() { on("support-discord", () => act("open_discord")); },
+  support() {
+    on("support-discord", () => act("open_discord"));
+    on("copy-report", copyReport);
+  },
 };
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch {
+    const box = document.createElement("textarea");
+    box.value = text;
+    document.body.append(box);
+    box.select();
+    const copied = document.execCommand("copy");
+    box.remove();
+    return copied;
+  }
+}
+
+async function copyReport() {
+  const result = await act("get_report");
+  if (!result.ok) return;
+  const copied = await copyText(result.value);
+  // Always shown, so it can be checked, or selected by hand if copying was blocked.
+  dialog({
+    title: copied ? "Report copied" : "Select the text and press Ctrl+C",
+    body: `<textarea class="report-text" readonly>${esc(result.value)}</textarea>`,
+    ok: "Done", cancel: "",
+  });
+}
+
+const barWidth = v => v === null ? "not measured yet" : `${Math.round(v * 100)}% of the track`;
+
+function showEnchants(data) {
+  const host = $("enchant-checker");
+  if (!host) return;
+  const select = (id, label, value) => `<label class="inline">${label} <select class="text-input" id="${id}"><option value="">None</option>${data.names.map(n => `<option ${n === value ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
+  host.innerHTML = `<p class="note">Pick the enchants on ${esc(data.rod)} to see what they change.</p>` +
+    `<div class="actions">${select("enchant-first", "Enchant", data.enchants[0])}${select("enchant-second", "Second enchant", data.enchants[1])}</div>` +
+    (data.effects.length ? `<ul class="steps">${data.effects.map(line => `<li>${esc(line)}</li>`).join("")}</ul>` : "") +
+    `<p class="note">Measured bar width: ${barWidth(data.now)}${data.before === null ? "" : `, was ${barWidth(data.before)} before the last enchant change`}. Some fish change it too.</p>`;
+  const save = async () => {
+    const result = await act("set_enchants", $("enchant-first").value, $("enchant-second").value);
+    if (result.ok) showEnchants(result.value);
+  };
+  $("enchant-first").onchange = save;
+  $("enchant-second").onchange = save;
+}
+
+async function loadEnchants() {
+  const result = await act("get_enchants");
+  if (result.ok) showEnchants(result.value);
+}
 
 async function editProfile(profile) {
   const p = profile || { name: "", shake_required: true, minigame_type: "standard", minigame_name: "", lure_speed_percent: null, variant_name: "", mastery_unlocked: false };

@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from statistics import median
 
 from PIL import Image
 
@@ -30,6 +31,7 @@ from zero_client_capture_service import ScreenCaptureWorker
 from zero_client_core import APP_DIR, SessionStats, SettingsStore, create_logger
 from zero_client_features import FeatureSettingsStore
 from zero_client_hotkey_service import HotkeyRegistrationService
+from zero_client_rod_notes import RodNotes
 from zero_client_input import (
     PynputBackend, SafeInputController, WindowsManualInputMonitor, roblox_is_foreground)
 from zero_client_window import discover_roblox_window, window_binding_changed
@@ -123,6 +125,10 @@ class ZeroClientService:
         self._errors: list[dict] = []
         self._error_id = 0
         self.activity: deque = deque(maxlen=40)
+        self.history: deque = deque(maxlen=60)  # for the report
+        self.reels: deque = deque(maxlen=5)
+        self._reel = None
+        self.rod_notes = RodNotes(data / "rod-notes.json")
         self.detector_seen: dict[str, bool] = {}
         self._probe_due = 0.0
         self._probe_analyzer = None
@@ -214,7 +220,52 @@ class ZeroClientService:
                 {"id": self._error_id, "title": title, "message": message}]
             if not getattr(self._unreleased_inputs, "held_inputs", None):
                 self.status_text = f"{title}: {message.splitlines()[0]}"
+        self._remember(f"{title}: {message}")
         self.add_activity(f"{title}: {message.splitlines()[0]}", "error")
+
+    def _remember(self, text: str) -> None:
+        self.history.append(f"{datetime.now():%H:%M:%S} {text}")
+
+    def _track_reel(self, update) -> None:
+        """Note how each reel went, for the report and the enchant checker."""
+        if update.state.value != "REELING":
+            self._finish_reel(update.state.value.replace("_", " ").lower())
+            return
+        if update.signals is None:
+            return
+        if self._reel is None:
+            self._reel = {"started": self.clock(), "seen": 0, "frames": 0,
+                          "inside": 0, "widths": [], "progress": None}
+        reel = self._reel
+        reel["frames"] += 1
+        if update.signals.progress.progress is not None:
+            reel["progress"] = update.signals.progress.progress
+        reading = update.signals.reel.reading
+        if reading is not None:
+            reel["seen"] += 1
+            reel["widths"].append(reading.rectangle_bottom - reading.rectangle_top)
+            reel["inside"] += reading.rectangle_top <= reading.target_center <= reading.rectangle_bottom
+
+    def _finish_reel(self, ended: str) -> None:
+        reel, self._reel = self._reel, None
+        if reel is None or not reel["frames"]:
+            return
+        width = median(reel["widths"]) if reel["widths"] else None
+        profile = self.active_profile()
+        if width is not None and len(reel["widths"]) >= 10 and profile is not None:
+            try:
+                self.rod_notes.add_width(profile.name, width)
+            except OSError as exc:
+                self.logger.warning("Could not save rod notes: %s", exc)
+        seen = reel["seen"]
+        progress = reel["progress"]
+        self.reels.append(
+            f"{datetime.now():%H:%M:%S} lasted {self.clock() - reel['started']:.1f}s, "
+            f"bar found {100 * seen / reel['frames']:.0f}% of {reel['frames']} pictures, "
+            f"fish inside bar {100 * reel['inside'] / seen if seen else 0:.0f}%, "
+            f"bar width {'unknown' if width is None else f'{width * 100:.0f}%'}, "
+            f"last progress {'unknown' if progress is None else f'{progress * 100:.0f}%'}, "
+            f"then {ended}")
 
     @property
     def last_error(self) -> dict | None:
@@ -543,6 +594,8 @@ class ZeroClientService:
                 if update.state != self._last_state:
                     self.logger.info("Auto Fishing state: %s: %s", update.state.value, update.reason)
                     self._last_state = update.state
+                    self._remember(f"{update.state.value}: {update.reason}")
+                self._track_reel(update)
                 self.status_text = f"{update.state.value.replace('_', ' ').title()}: {update.reason}"
                 if update.state.value in {"ERROR", "STOPPED"} and not failure:
                     failure = update.reason
@@ -580,6 +633,7 @@ class ZeroClientService:
             if engine is not None:
                 self._record_outcomes(engine.metrics)
                 self.stats.stop_fishing()
+            self._finish_reel("fishing stopped")
             held = getattr(inputs, "held_inputs", frozenset())
             self._unreleased_inputs = inputs if held else None
             for warning in warnings:

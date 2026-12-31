@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-31 — Copy report and enchant checker
+- Copy report (Support and Logs pages): a text summary of calibration, detectors, the last five reels and recent events. No pictures; home folder and display name removed.
+- Enchant checker (Rod Profiles page): what the chosen enchants change, and the measured bar width before and after.
+- Added a harder end-to-end simulation (momentum bar, red tint, rising cast fill, moving shake button); three catches in a row. Live Fisch is still untested.
+
 ## 2026-12-30 — Reel fixes from wiki and macro research
 - Fixed: a reel bar with momentum stopped the macro about two seconds into a fish ("direction mismatch"). Steering now looks ahead, and the safety stop only fires when the bar does not react.
 - The bar is still followed when it turns dark red with the fish outside it.

@@ -32,6 +32,10 @@ loses focus or you close the app. If you resize the Roblox window, calibrate aga
 The lost-fish steps are optional: without them, a reel that closes with no catch message counts as a
 lost fish.
 
+## When something goes wrong
+Try one cast, then press **Copy report** on the Support or Logs page and paste the text where you are
+asking for help. The **Enchant checker** on the Rod Profiles page shows what your enchants change.
+
 ## What works and what does not
 - Standard reel minigame: cast, perfect-cast timing, shake, reel, catch counting, recovery.
 - Rod profiles, statistics, logs, hotkeys, hourly aquarium reminder.

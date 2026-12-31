@@ -12,9 +12,11 @@ import webbrowser
 from pathlib import Path
 
 from fisch_calibration import _PROFILE_NAME
+from fisch_enchants import NAMES as ENCHANT_NAMES, describe as describe_enchants
 from zero_client_calibration_service import CalibrationWorkspaceService
 from zero_client_core import LOG_FILE, VERSION, check_latest_release
 from zero_client_dpi import enable_windows_dpi_awareness
+from zero_client_report import build_report
 
 ROOT = Path(__file__).resolve().parent
 DISCORD_URL = "https://discord.gg/wfUGV2Gy5J"
@@ -237,6 +239,32 @@ class ZeroClientBridge:
             LOG_FILE.write_text("", encoding="utf-8")
             self._service.logger.info("Log history cleared.")
         return self._call(clear)
+
+    # ---- report and enchants ---------------------------------------------
+    def get_report(self):
+        return self._call(lambda: build_report(self._service), lock=False)
+
+    def _enchant_state(self):
+        service = self._service
+        profile = service.active_profile()
+        if profile is None:
+            raise RuntimeError("Choose a rod profile first.")
+        notes = service.rod_notes.rod(profile.name)
+        return {"rod": profile.name, "names": list(ENCHANT_NAMES),
+                "enchants": notes["enchants"], "effects": describe_enchants(notes["enchants"]),
+                "before": notes["before"], "now": notes["now"]}
+
+    def get_enchants(self):
+        return self._call(self._enchant_state)
+
+    def set_enchants(self, first, second=""):
+        def save():
+            chosen = [name for name in (first, second) if name]
+            if any(name not in ENCHANT_NAMES for name in chosen):
+                raise ValueError("That enchant is not in the list.")
+            self._service.rod_notes.set_enchants(self._enchant_state()["rod"], chosen)
+            return self._enchant_state()
+        return self._call(save)
 
     # ---- calibration ------------------------------------------------------
     def test_detectors(self):
