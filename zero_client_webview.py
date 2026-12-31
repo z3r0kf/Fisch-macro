@@ -29,6 +29,8 @@ SETTING_BOUNDS = {
 EDITABLE_AUTOMATIONS = {"auto_reel", "auto_shake", "perfect_cast", "auto_equip_rod",
                         "aquarium_reminder"}
 
+CLIP_LONGEST = 60.0  # long enough for a whole catch
+
 
 def _image_data(frame, *, limit=None, quality=72):
     if frame is None:
@@ -300,10 +302,13 @@ class ZeroClientBridge:
         return self._call(read)
 
     def record_clip(self, seconds=8):
-        return self._call(lambda: self._service.record_clip(max(4.0, min(30.0, float(seconds)))))
+        return self._call(lambda: self._service.record_clip(max(4.0, min(CLIP_LONGEST, float(seconds)))))
 
     def close_calibration(self):
         return self._call(self._service.unfreeze)
+
+    def stop_clip(self):
+        return self._call(self._service.stop_clip)
 
     def freeze_picture(self):
         def freeze():

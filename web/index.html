@@ -123,13 +123,14 @@
         <div class="wizard-main">
           <div class="wizard-instruction"><h3 id="step-title"></h3><p id="step-text"></p></div>
           <div class="wizard-tools">
-            <button id="record-short" class="primary">Record 8 seconds</button>
-            <button id="record-long" class="secondary">Record 30 seconds</button>
+            <button id="record-long" class="primary">Record a whole catch (60s)</button>
+            <button id="record-stop" class="primary" hidden>Stop recording</button>
+            <button id="record-short" class="secondary">Record 8s</button>
             <button id="freeze" class="secondary">Freeze now</button>
-            <input type="range" id="clip-slider" min="0" max="0" value="0" hidden aria-label="Choose a moment">
+            <button id="clip-back" class="secondary" hidden aria-label="Earlier picture">‹</button><input type="range" id="clip-slider" min="0" max="0" value="0" hidden aria-label="Choose a moment"><button id="clip-forward" class="secondary" hidden aria-label="Later picture">›</button>
             <span id="clip-label"></span>
           </div>
-          <div class="wizard-canvas"><canvas id="calibration-canvas" hidden></canvas><p id="canvas-empty">Open Fisch, then press Record. Zero Client switches to Roblox and only watches; it does not click anything.</p></div>
+          <div class="wizard-canvas"><canvas id="calibration-canvas" hidden></canvas><p id="canvas-empty">Open Fisch, then press Record a whole catch. Zero Client switches to Roblox and only watches: cast, shake, reel and land one fish yourself. Then use that one recording for every step.</p></div>
           <div id="calibration-status" class="calibration-status" role="status"></div>
           <div class="wizard-nav"><button id="step-back" class="secondary">Back</button><button id="step-next" class="secondary">Skip</button></div>
         </div>

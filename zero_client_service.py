@@ -42,6 +42,7 @@ FISHING_INTERVAL = 0.03
 FOCUS_WAIT_SECONDS = 6.0
 CLIP_SECONDS = 8.0
 CLIP_STEP = 0.2
+CLIP_FRAMES = 120  # most pictures kept from one recording
 AQUARIUM_REMINDER_SECONDS = 3600.0
 COLOUR_NAMES = ("cast_target", "cast_indicator", "reel_rectangle", "reel_target", "progress_fill")
 
@@ -822,7 +823,7 @@ class ZeroClientService:
         with self.lock:
             self._clip = []
             self.frozen_frame = None
-            self._clip_step = max(CLIP_STEP, seconds / 60.0)
+            self._clip_step = max(CLIP_STEP, seconds / CLIP_FRAMES)
             self._clip_next = self.clock()
             self._clip_until = self.clock() + seconds
         try:
@@ -838,6 +839,11 @@ class ZeroClientService:
         stream = io.BytesIO()
         frame.save(stream, format="PNG", compress_level=1)
         self._clip.append(stream.getvalue())
+
+    def stop_clip(self) -> None:
+        """End a recording early and keep what it has."""
+        with self.lock:
+            self._clip_until = 0.0
 
     def clip_status(self) -> dict:
         return {"recording": self.clock() < self._clip_until, "frames": len(self._clip),

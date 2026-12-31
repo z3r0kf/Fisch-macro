@@ -497,17 +497,17 @@ async function editProfile(profile) {
 
 /* ---- calibration wizard ---- */
 const STEPS = [
-  { group: "1. Cast meter", key: "cast", kind: "region", name: "cast", title: "Box the cast meter area", text: "Record while you hold the mouse to charge a cast. Drag a box around the whole cast meter, with a little space around it." },
+  { group: "1. Cast meter", key: "cast", kind: "region", name: "cast", title: "Box the cast meter area", text: "Find the moment you were charging a cast. Drag a box around the whole cast meter, with a little space around it." },
   { group: "1. Cast meter", key: "cast", kind: "colour", name: "cast_target", zoom: "cast", title: "Pick the green zone colour", text: "Drag a tiny box inside the green (perfect) zone of the meter. Include only green." },
   { group: "1. Cast meter", key: "cast", kind: "colour", name: "cast_indicator", zoom: "cast", title: "Pick the colour that rises", text: "Drag a tiny box inside the fill (or marker) that moves up the meter towards the green zone." },
-  { group: "2. Shake", key: "shake", shake: true, kind: "region", name: "shake", title: "Box where shake buttons appear", text: "Record while a shake button is showing. Drag a large box covering every place the button can pop up." },
+  { group: "2. Shake", key: "shake", shake: true, kind: "region", name: "shake", title: "Box where shake buttons appear", text: "Find a moment with a shake button showing. Drag a large box covering every place the button can pop up." },
   { group: "2. Shake", key: "shake", shake: true, kind: "template", name: "shake", title: "Box one shake button", text: "Drag a tight box around the shake button itself." },
-  { group: "3. Reel", key: "reel", kind: "region", name: "reel", title: "Box the reel bar", text: "Record while the reeling minigame is open. Drag a box around the whole horizontal bar." },
+  { group: "3. Reel", key: "reel", kind: "region", name: "reel", title: "Box the reel bar", text: "Find a moment in the reeling minigame. Drag a box around the whole horizontal bar." },
   { group: "3. Reel", key: "reel", kind: "colour", name: "reel_rectangle", zoom: "reel", title: "Pick the white bar colour", text: "Choose a picture where the fish is inside your bar, so the bar is white, not red. Drag a small box inside it and avoid the fish icon." },
   { group: "3. Reel", key: "reel", kind: "colour", name: "reel_target", zoom: "reel", title: "Pick the fish colour", text: "Drag a tiny box inside the fish marker you have to follow." },
   { group: "4. Progress", key: "progress", kind: "region", name: "progress", title: "Box the progress bar", text: "Drag a box around the whole progress bar under the reel, including the empty part." },
   { group: "4. Progress", key: "progress", kind: "colour", name: "progress_fill", zoom: "progress", title: "Pick the progress fill colour", text: "Drag a tiny box inside the filled part of the progress bar." },
-  { group: "5. Catch message", key: "catch", kind: "region", name: "catch", title: "Box where the catch message appears", text: "Record while you land a fish. Drag a box around the area where the catch message shows." },
+  { group: "5. Catch message", key: "catch", kind: "region", name: "catch", title: "Box where the catch message appears", text: "Find the moment you landed the fish. Drag a box around the area where the catch message shows." },
   { group: "5. Catch message", key: "catch", kind: "template", name: "catch", zoom: "catch", title: "Box the words that never change", text: "Drag a tight box around wording that is the same for every fish. Leave out the fish name and weight." },
   { group: "Optional: lost fish", key: "failure", optional: true, kind: "region", name: "failure", title: "Box the lost-fish message", text: "Fisch shows \"It got away..\" above your character when a fish escapes. Box that area, keeping the camera still. If you skip this, the reel closing without a catch message counts as a lost fish." },
   { group: "Optional: lost fish", key: "failure", optional: true, kind: "template", name: "failure", zoom: "failure", title: "Box the lost-fish words", text: "Drag a tight box around the fixed wording." },
@@ -638,9 +638,10 @@ function move(direction) {
 function syncClip() {
   const clip = wizard.status.clip, slider = $("clip-slider");
   for (const id of ["record-short", "record-long", "freeze"]) $(id).disabled = clip.recording;
-  slider.hidden = clip.recording || !clip.frames;
+  $("record-stop").hidden = !clip.recording;
+  slider.hidden = $("clip-back").hidden = $("clip-forward").hidden = clip.recording || !clip.frames;
   slider.max = Math.max(0, clip.frames - 1);
-  $("clip-label").textContent = clip.recording ? `Recording… ${clip.secondsLeft}s. Play in Roblox now.` : clip.frames ? "Slide to the right moment" : "";
+  $("clip-label").textContent = clip.recording ? `Recording… ${clip.secondsLeft}s. Play in Roblox now.` : clip.frames ? "Slide to this step's moment" : "";
 }
 async function record(seconds) {
   const started = await api("record_clip", seconds);
@@ -660,7 +661,7 @@ async function record(seconds) {
     if (!frames) { say("Nothing was recorded. Keep the Roblox window visible and try again.", "bad"); return; }
     $("clip-slider").value = frames - 1;
     pickFrame(frames - 1);
-    say("Recording finished. Come back to Zero Client and slide to the right moment.", "good");
+    say("Recording finished. Slide to this step's moment, or use the arrows for one picture at a time.", "good");
   }, 500);
 }
 let pickWanted = null, picking = false;
@@ -678,7 +679,15 @@ async function pickFrame(index) {
   picking = false;
 }
 $("record-short").onclick = () => record(8);
-$("record-long").onclick = () => record(30);
+$("record-long").onclick = () => record(60);
+function nudge(by) {
+  const slider = $("clip-slider");
+  slider.value = Number(slider.value) + by; // the slider keeps it in range
+  pickFrame(Number(slider.value));
+}
+$("clip-back").onclick = () => nudge(-1);
+$("clip-forward").onclick = () => nudge(1);
+$("record-stop").onclick = () => api("stop_clip");
 $("freeze").onclick = async () => {
   const result = await api("freeze_picture");
   if (result.ok) { showPicture(result.value); say("Picture frozen."); } else say(result.error, "bad");

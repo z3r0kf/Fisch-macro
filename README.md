@@ -22,8 +22,9 @@ Windows scaling still need to be tried on a PC.
 
 ## First time
 1. Open Fisch in the Roblox desktop app (from roblox.com or the Microsoft Store) and hold your rod. The top right should say **Connected**.
-2. Press **Calibrate Screen**. For each group, press **Record**, play that moment in Roblox, come back,
-   slide to the right frame and drag a box. It moves to the next step by itself.
+2. Press **Calibrate Screen**, then **Record a whole catch**. Cast, shake, reel and land one fish in
+   Roblox yourself, come back and press **Stop recording**. For each step, slide to that moment (the
+   arrows move one picture at a time) and drag a box. It moves to the next step by itself.
 3. Press **Test Detectors**, then **Start Fishing**.
 
 **F6** starts or stops. **F7** stops everything and releases the mouse. Fishing also stops if Roblox
