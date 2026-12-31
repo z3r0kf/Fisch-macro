@@ -341,7 +341,7 @@ const PAGES = {
   support() {
     return heading("Support", "Getting set up, and where to ask for help.") +
       card("First time", `<ol class="steps"><li>Open Fisch in the Roblox desktop app and hold your rod.</li><li>Check the top right says Connected.</li><li>Press Calibrate Screen and follow each step.</li><li>Press Start Fishing. ${esc(workspace.keybinds.emergency_stop)} stops everything at any time.</li><li>If you resize the Roblox window, calibrate again.</li></ol>`) +
-      card("Before you fish", `<ul class="steps"><li>In Roblox settings, turn off Higher Brightness, Higher Saturation and Wind Shake. They change the colours you calibrated.</li><li>Turn off HDR, Night light and colour filters in Windows.</li><li>Cast from a dock or pier into open water, not from beach sand or while swimming.</li><li>Close the chat and player list so they do not cover shake buttons.</li><li>Keep the camera still and the Roblox window the same size after calibrating.</li></ul>`) +
+      card("Before you fish", `<ul class="steps"><li>In Roblox settings, turn off Higher Brightness, Higher Saturation and Wind Shake. They change the colours you calibrated.</li><li>If passive progress markers cover the bars, tone them down or turn them off in Fisch's settings.</li><li>Turn off HDR, Night light and colour filters in Windows.</li><li>Cast from a dock or pier into open water, not from beach sand or while swimming.</li><li>Close the chat and player list so they do not cover shake buttons.</li><li>Keep the camera still and the Roblox window the same size after calibrating.</li></ul>`) +
       card("Community", `<p class="note">Ask for help and get release news on Discord.</p><div class="actions"><button class="primary" id="support-discord">Join Discord</button></div>`);
   },
 };
@@ -443,7 +443,7 @@ async function editProfile(profile) {
 const STEPS = [
   { group: "1. Cast meter", key: "cast", kind: "region", name: "cast", title: "Box the cast meter area", text: "Record while you hold the mouse to charge a cast. Drag a box around the whole cast meter, with a little space around it." },
   { group: "1. Cast meter", key: "cast", kind: "colour", name: "cast_target", zoom: "cast", title: "Pick the green zone colour", text: "Drag a tiny box inside the green (perfect) zone of the meter. Include only green." },
-  { group: "1. Cast meter", key: "cast", kind: "colour", name: "cast_indicator", zoom: "cast", title: "Pick the moving marker colour", text: "Drag a tiny box inside the marker that moves along the meter." },
+  { group: "1. Cast meter", key: "cast", kind: "colour", name: "cast_indicator", zoom: "cast", title: "Pick the colour that rises", text: "Drag a tiny box inside the fill (or marker) that moves up the meter towards the green zone." },
   { group: "2. Shake", key: "shake", shake: true, kind: "region", name: "shake", title: "Box where shake buttons appear", text: "Record while a shake button is showing. Drag a large box covering every place the button can pop up." },
   { group: "2. Shake", key: "shake", shake: true, kind: "template", name: "shake", title: "Box one shake button", text: "Drag a tight box around the shake button itself." },
   { group: "3. Reel", key: "reel", kind: "region", name: "reel", title: "Box the reel bar", text: "Record while the reeling minigame is open. Drag a box around the whole horizontal bar." },

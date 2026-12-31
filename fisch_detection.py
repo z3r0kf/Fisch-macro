@@ -158,6 +158,10 @@ def detect_cast_bar(
     top = target.top / height
     bottom = target.bottom / height
     position = indicator.centroid_y / height
+    if indicator.height > max(target.height, height * 0.15):
+        # A fill rising from the bottom rather than a small marker: its leading
+        # (top) edge is what reaches the zone. One pixel up counts touching.
+        position = max(0, indicator.top - 1) / height
     confidence = min(target.confidence, indicator.confidence)
     if confidence < minimum_confidence:
         return BarDetection(None, confidence, "cast detection confidence is below threshold")

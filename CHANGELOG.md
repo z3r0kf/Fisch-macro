@@ -4,6 +4,8 @@
 - Fixed: a reel bar with momentum stopped the macro about two seconds into a fish ("direction mismatch"). Steering now looks ahead, and the safety stop only fires when the bar does not react.
 - The bar is still followed when it turns dark red with the fish outside it.
 - Support page lists the Roblox and Windows settings that affect detection; calibration hints updated, including the "It got away.." message.
+- Fixed: perfect cast could never trigger on a meter that fills upwards, because the middle of the fill was tracked instead of its leading edge.
+- One missed cast-meter frame mid-charge no longer stops the macro.
 - Checked in simulation only.
 
 ## 2026-12-29 — Fishing fixes, new interface, Tk removed

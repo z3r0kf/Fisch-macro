@@ -228,6 +228,7 @@ class FischAutomationEngine:
         self.last_reason = "engine created"
         self.recovery_count = 0
         self._cast_absent_frames = 0
+        self._cast_last_seen: float | None = None
         self._cast_ui_seen = False
         self._catch_absent_frames = 0
         self._recovery_clear_frames = 0
@@ -453,15 +454,19 @@ class FischAutomationEngine:
                 self._cast_ui_seen = False
                 self._cast_absent_frames = 0
                 self.cast_controller.start()
+                self._cast_last_seen = None
                 self._transition(FishingState.CAST_CHARGE, "started cast charge")
             elif self.state == FishingState.CAST_CHARGE:
                 if signals.cast.reading is None:
-                    cast_started = self.cast_controller.started_at
-                    missing_for = (self.clock() - cast_started
-                                   if cast_started is not None else self.timeouts.cast_detection_grace)
+                    # Timed from the last good reading, so one bad frame in the
+                    # middle of a charge does not stop the macro.
+                    last_seen = (self._cast_last_seen if self._cast_last_seen is not None
+                                 else self.cast_controller.started_at)
+                    missing_for = (self.clock() - last_seen
+                                   if last_seen is not None else self.timeouts.cast_detection_grace)
                     if missing_for > self.timeouts.cast_detection_grace:
                         self._enter_error(
-                            "cast meter was not confidently detected after the initial press; "
+                            "cast meter was not confidently detected while charging; "
                             "input released and automation disarmed rather than guessing whether "
                             "a cast occurred")
                     else:
@@ -471,6 +476,7 @@ class FischAutomationEngine:
                     # the cast UI appeared. Record it before releasing; the
                     # meter normally disappears as soon as the cast is sent.
                     self._cast_ui_seen = True
+                    self._cast_last_seen = self.clock()
                     result = self.cast_controller.update(signals.cast.reading)
                     if result.status == "released":
                         self._transition(FishingState.CAST_VERIFY, result.reason)
