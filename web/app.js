@@ -465,7 +465,8 @@ function showEnchants(data) {
   host.innerHTML = `<p class="note">Pick the enchants on ${esc(data.rod)} to see what they change.</p>` +
     `<div class="actions">${select("enchant-first", "Enchant", data.enchants[0])}${select("enchant-second", "Second enchant", data.enchants[1])}</div>` +
     (data.effects.length ? `<ul class="steps">${data.effects.map(line => `<li>${esc(line)}</li>`).join("")}</ul>` : "") +
-    `<p class="note">Measured bar width: ${barWidth(data.now)}${data.before === null ? "" : `, was ${barWidth(data.before)} before the last enchant change`}. Some fish change it too.</p>`;
+    `<p class="note">Measured bar width: ${barWidth(data.now)}${data.before === null ? "" : `, was ${barWidth(data.before)} before the last enchant change`}. Some fish change it too.</p>` +
+    `<p class="note">Reel steering for this rod: ${data.steering}, learned from ${data.reelsLearned} reel${data.reelsLearned === 1 ? "" : "s"}. It adjusts as you fish and starts again when you change enchants.</p>`;
   const save = async () => {
     const result = await act("set_enchants", $("enchant-first").value, $("enchant-second").value);
     if (result.ok) showEnchants(result.value);

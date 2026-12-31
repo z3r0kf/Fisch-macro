@@ -28,7 +28,8 @@ class Inputs:
         pass
 
 
-def play(seed, *, accel=1.5, width=0.25, delay=2, mapping=1, fps=30, seconds=20):
+def play(seed, *, accel=1.5, width=0.25, delay=2, mapping=1, fps=30, seconds=20,
+         lookahead=0.4):
     """Return (abort reason or None, share of time the fish was inside the bar).
 
     delay is how many frames old the picture is; mapping is 1 for a working
@@ -37,7 +38,7 @@ def play(seed, *, accel=1.5, width=0.25, delay=2, mapping=1, fps=30, seconds=20)
     rng = random.Random(seed)
     now = [0.0]
     inputs = Inputs()
-    reel = ReelController(inputs, clock=lambda: now[0])
+    reel = ReelController(inputs, clock=lambda: now[0], lookahead=lookahead)
     bar, speed, fish, goal, change = 0.5, 0.0, 0.5, 0.5, 0.0
     seen = [(bar, fish)] * (delay + 1)
     inside = frames = 0

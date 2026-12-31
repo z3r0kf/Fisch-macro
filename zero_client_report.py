@@ -63,6 +63,8 @@ def build_report(service) -> str:
                      f"{'shake' if profile.requires_shake else 'no shake'})")
         lines.append(f"Enchants: {', '.join(notes['enchants']) or 'not set'}; "
                      f"bar width before {_percent(notes['before'])}, now {_percent(notes['now'])}")
+        lines.append(f"Reel steering: {notes['steering']:g} from "
+                     f"{sum(len(v) for v in notes['scores'].values())} reels")
         loaded = service.load_calibration(profile)
         if loaded is None:
             lines.append("Calibration: none")

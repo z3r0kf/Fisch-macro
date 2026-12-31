@@ -168,7 +168,7 @@ class RectangleController:
     steers for where the bar and fish are heading, not just where they are.
     """
     def __init__(self, hold_direction: int = 1, deadband: float = 0.004,
-                 minimum_confidence: float = 0.85, lookahead: float = 0.25):
+                 minimum_confidence: float = 0.85, lookahead: float = 0.4):
         if type(hold_direction) is not int or hold_direction not in (-1, 1):
             raise ValueError("hold_direction must be integer -1 or 1")
         if not _finite_number(deadband) or not 0 <= deadband <= 0.25:

@@ -126,7 +126,7 @@ class ReelController:
                  control: Literal["left", "space"] = "left",
                  hold_direction: int = 1,
                  minimum_confidence: float = 0.85,
-                 lookahead: float = 0.25,
+                 lookahead: float = 0.4,
                  startup_lock_seconds: float = 1.2,
                  unlock_progress_threshold: float = 0.20,
                  minimum_progress_confidence: float = 0.85,
@@ -173,7 +173,8 @@ class ReelController:
         self._samples: deque[tuple[float, float, float]] = deque()
         self._command: bool | None = None
         self._command_since = 0.0
-        self._command_velocity = 0.0
+        self._command_worst = 0.0  # fastest speed seen against the command
+        self._command_frames = 0
 
     def _velocities(self, now: float, reading: RectangleReading) -> tuple[float, float]:
         """Bar and fish speed in tracks per second over the last few frames."""
@@ -194,7 +195,14 @@ class ReelController:
                           velocity: float) -> str | None:
         if self._command is None:
             return None
-        if now - self._command_since < self._no_response_timeout:
+        sign = self.controller.hold_direction * (1 if self._command else -1)
+        towards = velocity * sign
+        self._command_worst = min(self._command_worst, towards)
+        self._command_frames += 1
+        # On a slow PC the pictures lag behind the input and the bar takes a
+        # while to reverse, so allow twice the setting and several pictures.
+        if (now - self._command_since < max(0.6, 2 * self._no_response_timeout)
+                or self._command_frames < 6):
             return None
         sign = self.controller.hold_direction * (1 if self._command else -1)
         # A bar resting against the end it is being pushed towards is correct.
@@ -203,8 +211,9 @@ class ReelController:
                 or (sign < 0 and reading.rectangle_top <= 0.06)):
             return None
         epsilon = 0.03
-        if velocity * sign > epsilon or (velocity - self._command_velocity) * sign > epsilon:
-            self._command_since, self._command_velocity = now, velocity
+        if towards > epsilon or towards > self._command_worst + epsilon:
+            self._command_since, self._command_frames = now, 0
+            self._command_worst = towards
             return None
         if velocity * sign < -epsilon:
             return ("reel input direction mismatch: observed bar movement contradicts "
@@ -285,7 +294,9 @@ class ReelController:
             self.inputs.release_space()
         if decision.hold != self._command:
             self._command = decision.hold
-            self._command_since, self._command_velocity = now, velocity
+            self._command_since, self._command_frames = now, 0
+            self._command_worst = velocity * (self.controller.hold_direction
+                                              * (1 if decision.hold else -1))
         self.inputs.tick()
         return decision
 

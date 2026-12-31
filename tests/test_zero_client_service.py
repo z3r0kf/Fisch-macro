@@ -1,4 +1,5 @@
 """The background service: start errors, focus, hotkeys, saving and shutdown."""
+import logging
 import tempfile
 import time
 import unittest
@@ -76,6 +77,11 @@ class ServiceTestCase(unittest.TestCase):
             service._unreleased_inputs = service._unreleased_runtime = None
             service.worker = None
             service.shutdown()
+        # Windows cannot delete the temporary folder while the log file is open.
+        logger = logging.getLogger("zero_client")
+        for handler in list(logger.handlers):
+            handler.close()
+            logger.removeHandler(handler)
         for item in self.patches:
             item.stop()
         self.temp.cleanup()

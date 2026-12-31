@@ -237,7 +237,9 @@ class ZeroClientService:
             return
         if self._reel is None:
             self._reel = {"started": self.clock(), "seen": 0, "frames": 0,
-                          "inside": 0, "widths": [], "progress": None}
+                          "inside": 0, "widths": [], "progress": None,
+                          "auto": self.automation_prefs.auto_reel,
+                          "steering": self.automation_engine.reel_controller.controller.lookahead}
         reel = self._reel
         reel["frames"] += 1
         if update.signals.progress.progress is not None:
@@ -254,9 +256,18 @@ class ZeroClientService:
             return
         width = median(reel["widths"]) if reel["widths"] else None
         profile = self.active_profile()
+        engine = self.automation_engine
+        steering = reel["steering"]
         if width is not None and len(reel["widths"]) >= 10 and profile is not None:
             try:
                 self.rod_notes.add_width(profile.name, width)
+                # A reel cut short by stopping says nothing about the steering.
+                if ended != "fishing stopped" and reel["auto"] and len(reel["widths"]) >= 20:
+                    self.rod_notes.add_reel(profile.name, steering,
+                                            reel["inside"] / reel["seen"])
+                if engine is not None:
+                    engine.reel_controller.controller.lookahead = (
+                        self.rod_notes.next_steering(profile.name))
             except OSError as exc:
                 self.logger.warning("Could not save rod notes: %s", exc)
         seen = reel["seen"]
@@ -267,7 +278,7 @@ class ZeroClientService:
             f"fish inside bar {100 * reel['inside'] / seen if seen else 0:.0f}%, "
             f"bar width {'unknown' if width is None else f'{width * 100:.0f}%'}, "
             f"last progress {'unknown' if progress is None else f'{progress * 100:.0f}%'}, "
-            f"then {ended}")
+            f"steering {steering:g}, then {ended}")
 
     @property
     def last_error(self) -> dict | None:
@@ -526,7 +537,8 @@ class ZeroClientService:
                 post_catch_delay=max(0.0, min(10.0, settings.post_catch_delay_ms / 1000.0))),
             shake_stable_frames=max(1, min(30, round(settings.shake_delay_ms / 50))),
             reel_minimum_confidence=0.5 + max(1, min(100, settings.reel_sensitivity)) / 500.0,
-            reel_response_timeout=max(0.1, min(1.5, settings.reel_response_timeout_ms / 1000.0)))
+            reel_response_timeout=max(0.1, min(1.5, settings.reel_response_timeout_ms / 1000.0)),
+            reel_lookahead=self.rod_notes.next_steering(profile.name))
 
     def _identify_rod(self):
         match = identify_rod_profile(

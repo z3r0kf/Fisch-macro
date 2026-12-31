@@ -252,7 +252,9 @@ class ZeroClientBridge:
         notes = service.rod_notes.rod(profile.name)
         return {"rod": profile.name, "names": list(ENCHANT_NAMES),
                 "enchants": notes["enchants"], "effects": describe_enchants(notes["enchants"]),
-                "before": notes["before"], "now": notes["now"]}
+                "before": notes["before"], "now": notes["now"],
+                "steering": notes["steering"],
+                "reelsLearned": sum(len(v) for v in notes["scores"].values())}
 
     def get_enchants(self):
         return self._call(self._enchant_state)

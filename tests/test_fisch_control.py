@@ -186,25 +186,18 @@ class ControlTests(unittest.TestCase):
 
     def test_reel_direction_is_verified_from_observed_bar_response(self):
         reel = ReelController(self.inputs, control="left", hold_direction=1, clock=self.clock)
-        # Target is to the right, so the controller holds left mouse.
-        first = reel.update(
-            RectangleReading(.1, .3, .7, .8, .99),
-            progress=ProgressDetection(.3, .99, "ok"))
-        self.assertTrue(first.hold)
-        self.assertIn("left", self.inputs.held_inputs)
-        # A bar that keeps moving left while held contradicts the configured
-        # hold-right mapping; the controller must release and flag it.
-        self.clock.advance(.2)
-        second = reel.update(
-            RectangleReading(.08, .28, .7, .8, .99),
-            progress=ProgressDetection(.3, .99, "ok"))
-        self.assertTrue(second.hold)
-        self.clock.advance(.2)
-        third = reel.update(
-            RectangleReading(.05, .25, .7, .8, .99),
-            progress=ProgressDetection(.3, .99, "ok"))
-        self.assertIsNone(third.hold)
-        self.assertIn("direction mismatch", third.reason)
+        left, decision = .4, None
+        # Target is far right, so the bar is held, yet it keeps moving left.
+        for _ in range(12):
+            decision = reel.update(
+                RectangleReading(left, left + .2, .8, .9, .99),
+                progress=ProgressDetection(.3, .99, "ok"))
+            if decision.hold is None:
+                break
+            self.clock.advance(.1)
+            left -= .02 + .002 * _
+        self.assertIsNone(decision.hold)
+        self.assertIn("direction mismatch", decision.reason)
         self.assertFalse(self.inputs.held_inputs)
 
     def test_reel_verifies_passive_leftward_movement_when_released(self):
@@ -227,7 +220,7 @@ class ControlTests(unittest.TestCase):
         first = reel.update(reading, progress=ProgressDetection(.3, .99, "ok"))
         self.assertTrue(first.hold)
         result = first
-        for _ in range(5):
+        for _ in range(12):
             self.clock.advance(.1)
             result = reel.update(reading, progress=ProgressDetection(.3, .99, "ok"))
             if "response not observed" in result.reason:

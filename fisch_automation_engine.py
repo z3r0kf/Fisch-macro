@@ -113,6 +113,7 @@ class FischAutomationEngine:
         shake_stable_frames: int | None = None,
         reel_minimum_confidence: float | None = None,
         reel_response_timeout: float = 0.35,
+        reel_lookahead: float = 0.4,
     ):
         if profile.minigame_type != "standard":
             raise ValueError(
@@ -213,7 +214,8 @@ class FischAutomationEngine:
             minimum_confidence=(reel_minimum_confidence
                                 if reel_minimum_confidence is not None
                                 else min(thresholds.reel_confidence, COLOUR_CONFIDENCE["reel"])),
-            no_response_timeout=reel_response_timeout)
+            no_response_timeout=reel_response_timeout,
+            lookahead=reel_lookahead)
         self.bite_gate = TemplateStabilityGate(
             thresholds.stable_frames, thresholds.bite_confidence)
         self.minigame_gate = TemplateStabilityGate(

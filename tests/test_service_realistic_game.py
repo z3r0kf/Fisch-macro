@@ -36,6 +36,8 @@ class Game:
         self.speed, self.goal, self.retarget, self.spot = 0.0, 560.0, 0.0, SHAKE_AT
         self.rng = random.Random(7)
         self.reel_frames = self.inside_frames = self.red_frames = self.perfect = 0
+        self.releases = []
+        self.shakes = True
 
     def go(self, phase):
         self.phase, self.since = phase, time.monotonic()
@@ -54,6 +56,7 @@ class Game:
             self.advance()
             self.held = False
             if self.phase == "cast":
+                self.releases.append(round(self.marker, 1))
                 self.perfect += 104 <= self.marker < 141  # what the drawn picture shows
                 self.spot = SHAKE_SPOTS[(self.caught + 1) % len(SHAKE_SPOTS)]
                 self.go("wait")
@@ -80,7 +83,12 @@ class Game:
         if self.phase == "cast":
             self.marker = max(100.0, self.marker - 180 * step)
         elif self.phase == "wait" and now - self.since > .6:
-            self.go("shake")
+            if self.shakes:
+                self.go("shake")
+            else:
+                self.bar, self.fill, self.speed, self.fish = 340.0, .3, 0.0, 385.0
+                self.retarget = 0.0
+                self.go("reel")
         elif self.phase == "reel":
             for _ in range(4):
                 part = step / 4
@@ -155,7 +163,15 @@ class Screen:
 class RealisticGameTests(ServiceTestCase):
     def test_catch_three_fish_in_a_row(self):
         from zero_client_webview import ZeroClientBridge
+        self.play(Game())
+
+    def test_rod_without_shake_goes_straight_to_the_reel(self):
         game = Game()
+        game.shakes = False
+        self.play(game, shakes=False)
+
+    def play(self, game, shakes=True):
+        from zero_client_webview import ZeroClientBridge
         target = WindowTarget(hwnd=1, process_id=1, executable="RobloxPlayerBeta.exe",
                               title="Roblox", left=0, top=0, right=W, bottom=H, dpi=96,
                               client=(0, 0, W, H))
@@ -165,6 +181,10 @@ class RealisticGameTests(ServiceTestCase):
             input_factory=lambda check: SafeInputController(
                 game, focus_check=check, max_hold_seconds=.5))
         bridge = ZeroClientBridge(service)
+        if not shakes:
+            result = bridge.save_rod_profile({"name": "Instant Rod", "shake_required": False})
+            self.assertTrue(result["ok"], result.get("error"))
+            bridge.select_rod_profile("Instant Rod")
 
         def save(kind, name, rect, phase):
             service.frozen_frame = game.render(phase)
@@ -176,8 +196,9 @@ class RealisticGameTests(ServiceTestCase):
         save("region", "cast", box(790, 90, 834, 330), "cast")
         save("colour", "cast_target", box(806, 108, 818, 136), "cast")
         save("colour", "cast_indicator", box(806, 260, 818, 300), "cast")
-        save("region", "shake", box(150, 120, 650, 330), "shake-setup")
-        save("template", "shake", box(300, 190, 370, 260), "shake-setup")
+        if shakes:
+            save("region", "shake", box(150, 120, 650, 330), "shake-setup")
+            save("template", "shake", box(300, 190, 370, 260), "shake-setup")
         game.bar, game.fish, game.fill = 300.0, 380.0, .5
         save("region", "reel", box(198, 418, 762, 462), "reel")
         save("colour", "reel_rectangle", box(320, 430, 350, 448), "reel")
@@ -199,9 +220,9 @@ class RealisticGameTests(ServiceTestCase):
         state = bridge.get_state()["value"]
         self.assertGreaterEqual(state["catches"], 3, f"{game.phase}: {service.status_text}")
         self.assertEqual(state["losses"], 0)
-        self.assertGreaterEqual(game.perfect, 3, "casts released inside the green zone")
+        self.assertGreaterEqual(game.perfect, 3, f"casts released inside the green zone; marker at release: {game.releases}")
         self.assertGreater(game.inside_frames / game.reel_frames, .6)
-        self.assertGreaterEqual(len(game.clicks), 3)
+        self.assertEqual(len(game.clicks) >= 3, shakes)
         bridge.stop_fishing()
         report = bridge.get_report()["value"]
         for expected in ("box reel", "colour reel_rectangle", "fish inside bar", "CATCH_CONFIRMATION"):
