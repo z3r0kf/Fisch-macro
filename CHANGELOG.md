@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-31 — Screen capture on Windows
+- Fixed: searching for the Roblox window crashed on every Windows PC, so nothing could be recorded or fished.
+- The Windows build now runs the real window, capture and input calls, which earlier tests replaced.
+
 ## 2026-12-31 — Per-rod learning and Windows fixes
 - Each rod learns its own reel steering and starts again when its enchants change.
 - Fixed false "direction mismatch" stops on slow PCs, and two failures in the Windows build.

@@ -72,6 +72,9 @@ def build_report(service) -> str:
             lines.append("Calibration: none")
             return
         calibration, detectors = loaded
+        if calibration.capture_size is None:
+            lines.append("Calibration: started, but no picture has been saved yet")
+            return
         width, height = calibration.capture_size
         lines.append(f"Calibrated at {width}x{height}")
         for field in dataclasses.fields(calibration.regions):

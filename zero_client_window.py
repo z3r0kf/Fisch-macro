@@ -97,8 +97,10 @@ def discover_roblox_window() -> WindowTarget | None:
 
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    # ctypes.wintypes has no ready-made type for this callback.
+    enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     enum_windows = user32.EnumWindows
-    enum_windows.argtypes = [wintypes.WNDENUMPROC, wintypes.LPARAM]
+    enum_windows.argtypes = [enum_proc, wintypes.LPARAM]
     enum_windows.restype = wintypes.BOOL
     get_text_length = user32.GetWindowTextLengthW
     get_text_length.argtypes = [wintypes.HWND]
@@ -134,7 +136,7 @@ def discover_roblox_window() -> WindowTarget | None:
     skipped_windows.clear()
     PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
-    @wintypes.WNDENUMPROC
+    @enum_proc
     def visit(hwnd, _lparam):
         if not is_visible(hwnd):
             return True
