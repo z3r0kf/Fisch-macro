@@ -21,7 +21,7 @@ Windows scaling still need to be tried on a PC.
 - Cast from a dock or pier into open water, not from beach sand or while swimming.
 
 ## First time
-1. Open Fisch in the Roblox desktop app and hold your rod. The top right should say **Connected**.
+1. Open Fisch in the Roblox desktop app (from roblox.com or the Microsoft Store) and hold your rod. The top right should say **Connected**.
 2. Press **Calibrate Screen**. For each group, press **Record**, play that moment in Roblox, come back,
    slide to the right frame and drag a box. It moves to the next step by itself.
 3. Press **Test Detectors**, then **Start Fishing**.

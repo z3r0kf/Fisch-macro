@@ -33,6 +33,7 @@ from zero_client_features import FeatureSettingsStore
 from zero_client_hotkey_service import HotkeyRegistrationService
 from zero_client_rod_notes import RodNotes
 from zero_client_input import (
+    roblox_is_under_point,
     PynputBackend, SafeInputController, WindowsManualInputMonitor, roblox_is_foreground)
 from zero_client_window import discover_roblox_window, window_binding_changed
 
@@ -176,8 +177,11 @@ class ZeroClientService:
         monitor = WindowsManualInputMonitor(
             lambda _reason: None,
             ignored_virtual_keys=self._hotkey_codes()) if os.name == "nt" else None
-        return SafeInputController(PynputBackend(), focus_check=focus_check,
-                                   max_hold_seconds=0.5, manual_input_monitor=monitor)
+        controller = SafeInputController(PynputBackend(), focus_check=focus_check,
+                                         max_hold_seconds=0.5, manual_input_monitor=monitor)
+        if os.name == "nt":
+            controller.point_check = roblox_is_under_point
+        return controller
 
     def _hotkey_codes(self) -> tuple[int, ...]:
         """Windows key codes of the bound hotkeys, so pressing one is not a takeover."""
@@ -241,6 +245,8 @@ class ZeroClientService:
                           "auto": self.automation_prefs.auto_reel,
                           "steering": self.automation_engine.reel_controller.controller.lookahead}
         reel = self._reel
+        # Any stretch played by hand means this reel says nothing about the steering.
+        reel["auto"] = reel["auto"] and self.automation_prefs.auto_reel
         reel["frames"] += 1
         if update.signals.progress.progress is not None:
             reel["progress"] = update.signals.progress.progress
@@ -262,7 +268,8 @@ class ZeroClientService:
             try:
                 self.rod_notes.add_width(profile.name, width)
                 # A reel cut short by stopping says nothing about the steering.
-                if ended != "fishing stopped" and reel["auto"] and len(reel["widths"]) >= 20:
+                if (ended in ("catch confirmation", "recovery") and reel["auto"]
+                        and len(reel["widths"]) >= 20):
                     self.rod_notes.add_reel(profile.name, steering,
                                             reel["inside"] / reel["seen"])
                 if engine is not None:

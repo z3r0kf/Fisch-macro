@@ -70,10 +70,14 @@ def region_intersects_window(region: dict[str, int], window: WindowTarget) -> bo
 
 
 def _is_roblox_candidate(executable: str, title: str) -> bool:
-    return (
-        ntpath.basename(executable).casefold() == "robloxplayerbeta.exe"
-        and isinstance(title, str) and "roblox" in title.casefold()
-    )
+    if not isinstance(title, str) or "roblox" not in title.casefold():
+        return False
+    name = ntpath.basename(executable).casefold()
+    if name in ("robloxplayerbeta.exe", "windows10universal.exe"):
+        return True
+    # The Microsoft Store version can show its window through the Windows app
+    # host, which serves other apps too, so the title must be exactly "Roblox".
+    return name == "applicationframehost.exe" and title.strip().casefold() == "roblox"
 
 
 # Windows titled "Roblox" that were passed over at the last search, for the report.

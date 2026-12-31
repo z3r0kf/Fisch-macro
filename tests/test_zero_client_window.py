@@ -19,6 +19,12 @@ class RobloxWindowDetectionTests(unittest.TestCase):
         self.assertFalse(_is_roblox_candidate(r"C:\\Other\\RobloxStudioBeta.exe", "Roblox"))
         self.assertFalse(_is_roblox_candidate(self.window.executable, "Settings"))
 
+    def test_microsoft_store_roblox_is_recognised(self):
+        self.assertTrue(_is_roblox_candidate("Windows10Universal.exe", "Roblox"))
+        self.assertTrue(_is_roblox_candidate("ApplicationFrameHost.exe", "Roblox"))
+        self.assertFalse(_is_roblox_candidate("ApplicationFrameHost.exe", "Roblox tips - News"))
+        self.assertFalse(_is_roblox_candidate("explorer.exe", "Roblox"))
+
     def test_region_overlap_handles_negative_monitor_coordinates(self):
         self.assertTrue(region_intersects_window(
             {"left": -200, "top": 100, "width": 500, "height": 300}, self.window))

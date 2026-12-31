@@ -527,6 +527,7 @@ async function openCalibration(group) {
   wizard.index = wanted >= 0 ? wanted : Math.max(0, unfinished);
   $("calibration-modal").hidden = false;
   say("");
+  if (state && !state.robloxFound) say("Roblox is not found, so nothing can be recorded. Open Fisch and keep its window visible, not minimised.", "bad");
   syncClip();
   const picture = await api("calibration_picture");
   if (picture.ok && picture.value) showPicture(picture.value);

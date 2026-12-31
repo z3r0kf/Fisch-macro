@@ -13,6 +13,7 @@ import os
 import threading
 import time
 from typing import Callable, Protocol
+from zero_client_window import _is_roblox_candidate
 
 
 class InputBackend(Protocol):
@@ -119,9 +120,32 @@ def roblox_is_foreground() -> bool:
             if not kernel32.QueryFullProcessImageNameW(
                     handle, 0, buffer, ctypes.byref(length)):
                 return False
-            return is_roblox_player_process(buffer.value)
+            if is_roblox_player_process(buffer.value):
+                return True
+            # Microsoft Store Roblox runs under other program names.
+            title = ctypes.create_unicode_buffer(256)
+            user32.GetWindowTextW.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int)
+            user32.GetWindowTextW(hwnd, title, len(title))
+            return _is_roblox_candidate(buffer.value, title.value)
         finally:
             kernel32.CloseHandle(handle)
+    except Exception:
+        return False
+
+
+def roblox_is_under_point(x: int, y: int) -> bool:
+    """Whether a click at this screen point would land on the focused window."""
+    try:
+        from ctypes import wintypes
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.WindowFromPoint.argtypes = [wintypes.POINT]
+        user32.WindowFromPoint.restype = wintypes.HWND
+        user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+        user32.GetAncestor.restype = wintypes.HWND
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        under = user32.WindowFromPoint(wintypes.POINT(x, y))
+        # 2 is GA_ROOT: the top-level window that owns whatever is under the point.
+        return bool(under) and user32.GetAncestor(under, 2) == user32.GetForegroundWindow()
     except Exception:
         return False
 
@@ -332,6 +356,8 @@ class SafeInputController:
         if not 0.02 <= max_hold_seconds <= 0.5:
             raise ValueError("max_hold_seconds must be between 0.02 and 0.5")
         self.aim_point: tuple[int, int] | None = None
+        # Given a screen point, says whether a click there would reach Roblox.
+        self.point_check: Callable[[int, int], bool] | None = None
         self.backend = backend
         self.focus_check = focus_check
         self.max_hold_seconds = max_hold_seconds
@@ -406,12 +432,20 @@ class SafeInputController:
                 self._armed = False
             raise RuntimeError("Roblox lost foreground focus; inputs released and controller disarmed")
 
+    def _check_point(self, x: int, y: int) -> None:
+        if self.point_check is not None and not self.point_check(x, y):
+            self._armed = False
+            raise RuntimeError("Another window is covering Roblox. Move it away, or turn off "
+                               "Always on top, then start again")
+
     def _press(self, name: str) -> None:
         with self._lock:
             self._check_ready()
             move = getattr(self.backend, "move_to", None)
-            if name == "left" and self.aim_point and move and name not in self._held:
-                move(*self.aim_point)
+            if name == "left" and self.aim_point and name not in self._held:
+                self._check_point(*self.aim_point)
+                if move:
+                    move(*self.aim_point)
             now = self.clock()
             if name in self._held:
                 # A fresh control-loop command is a heartbeat. If the loop stalls,
@@ -487,6 +521,7 @@ class SafeInputController:
             self._check_ready()
             if "left" in self._held:
                 raise RuntimeError("cannot issue a click while the left button is already held")
+            self._check_point(x, y)
             # A click backend can fail after the physical press but before it
             # confirms release. Track ownership before calling it so the
             # independent watchdog can retry release after any partial failure.

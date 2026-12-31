@@ -8,6 +8,7 @@ import dataclasses
 from datetime import datetime
 import platform
 from pathlib import Path
+import re
 
 from zero_client_core import LOG_FILE, VERSION
 import zero_client_window
@@ -18,9 +19,10 @@ _PRIVATE_SETTINGS = {"username"}
 
 def _private(text: str) -> str:
     home = Path.home()
-    for value in (str(home), home.as_posix()):
+    # Error messages show Windows paths with doubled backslashes, in any case.
+    for value in (str(home).replace("\\", "\\\\"), str(home), home.as_posix()):
         if len(value) > 3:
-            text = text.replace(value, "~")
+            text = re.sub(re.escape(value), "~", text, flags=re.IGNORECASE)
     return text
 
 

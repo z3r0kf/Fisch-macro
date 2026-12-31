@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-31 — Per-rod learning and Windows fixes
+- Each rod learns its own reel steering and starts again when its enchants change.
+- Fixed false "direction mismatch" stops on slow PCs, and two failures in the Windows build.
+- The macro refuses to click if another window is covering Roblox.
+- Microsoft Store Roblox is recognised (not tried on a real PC).
+- Copy report removes the Windows user folder however it is written; failed or hand-played reels no longer train the steering.
+
 ## 2026-12-31 — Copy report and enchant checker
 - Copy report (Support and Logs pages): a text summary of calibration, detectors, the last five reels and recent events. No pictures; home folder and display name removed.
 - Enchant checker (Rod Profiles page): what the chosen enchants change, and the measured bar width before and after.
