@@ -57,7 +57,9 @@ class Game:
             self.held = False
             if self.phase == "cast":
                 self.releases.append(round(self.marker, 1))
-                self.perfect += 104 <= self.marker < 141  # what the drawn picture shows
+                # The green zone is drawn down to pixel 140, so a fill edge at 141.x
+                # already touches it on screen and may be released there.
+                self.perfect += 104 <= self.marker < 142
                 self.spot = SHAKE_SPOTS[(self.caught + 1) % len(SHAKE_SPOTS)]
                 self.go("wait")
 
