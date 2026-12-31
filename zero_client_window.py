@@ -76,6 +76,10 @@ def _is_roblox_candidate(executable: str, title: str) -> bool:
     )
 
 
+# Windows titled "Roblox" that were passed over at the last search, for the report.
+skipped_windows: list[str] = []
+
+
 def discover_roblox_window() -> WindowTarget | None:
     """Find the largest visible, non-minimized Roblox Player top-level window.
 
@@ -123,6 +127,7 @@ def discover_roblox_window() -> WindowTarget | None:
     close_handle.restype = wintypes.BOOL
 
     candidates: list[WindowTarget] = []
+    skipped_windows.clear()
     PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
     @wintypes.WNDENUMPROC
@@ -153,6 +158,9 @@ def discover_roblox_window() -> WindowTarget | None:
         finally:
             close_handle(handle)
         if not _is_roblox_candidate(executable, title):
+            # Only a title of exactly "Roblox": other titles can hold private page names.
+            if title.strip().casefold() == "roblox":
+                skipped_windows.append(ntpath.basename(executable))
             return True
         rect = wintypes.RECT()
         if not get_rect(hwnd, ctypes.byref(rect)):

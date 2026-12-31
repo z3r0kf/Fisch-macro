@@ -10,6 +10,7 @@ import platform
 from pathlib import Path
 
 from zero_client_core import LOG_FILE, VERSION
+import zero_client_window
 
 LOG_LINES = 40
 _PRIVATE_SETTINGS = {"username"}
@@ -39,6 +40,9 @@ def build_report(service) -> str:
         target = service.window_finder()
         if target is None:
             lines.append("Roblox window: not found")
+            if zero_client_window.skipped_windows:
+                lines.append("Windows called Roblox from other programs: "
+                             + ", ".join(sorted(set(zero_client_window.skipped_windows))))
         else:
             left, top, right, bottom = target.client or (target.left, target.top,
                                                           target.right, target.bottom)

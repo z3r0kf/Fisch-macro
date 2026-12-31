@@ -222,6 +222,8 @@ class ZeroClientService:
                 self.status_text = f"{title}: {message.splitlines()[0]}"
         self._remember(f"{title}: {message}")
         self.add_activity(f"{title}: {message.splitlines()[0]}", "error")
+        if "\n" in message:
+            self.logger.info("Details: %s", " ".join(message.splitlines()[1:]))
 
     def _remember(self, text: str) -> None:
         self.history.append(f"{datetime.now():%H:%M:%S} {text}")
@@ -790,7 +792,14 @@ class ZeroClientService:
         """Keep a short series of frames so the player can pick the right moment."""
         if self.fishing or self.starting:
             raise RuntimeError("Stop Auto Fishing before calibrating.")
-        self.start_monitor()
+        try:
+            self.start_monitor()
+        except Exception as exc:
+            # The calibration window shows this; keep it for the log and report too.
+            message = str(exc) or type(exc).__name__
+            self._remember(f"Could not record: {message}")
+            self.logger.warning("Could not record: %s", message)
+            raise
         with self.lock:
             self._clip = []
             self.frozen_frame = None
