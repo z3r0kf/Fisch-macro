@@ -281,6 +281,9 @@ class ZeroClientBridge:
             if profile is None:
                 raise RuntimeError("Choose a rod profile first.")
             loaded = service.load_calibration(profile)
+            clip = service.clip_status()
+            if not clip["recording"]:
+                self._keep_on_top(True)
             regions = colours = []
             if loaded:
                 calibration, detectors = loaded
@@ -288,24 +291,43 @@ class ZeroClientBridge:
                            if getattr(calibration.regions, f.name) is not None]
                 colours = [f.name for f in dataclasses.fields(detectors)
                            if getattr(detectors, f.name) is not None]
+            templates = service.template_store.list_stages(profile.name)
+            picture = service.calibration_frame()
+            # Boxes made at another window size do not count as done.
+            resized = bool(loaded and picture is not None and loaded[0].capture_size
+                           and tuple(loaded[0].capture_size) != picture.size)
+            if resized:
+                regions = templates = []
             return {
                 "rod": profile.name, "shake": profile.requires_shake,
                 "custom": profile.minigame_type != "standard",
                 "regions": regions, "colours": colours,
                 "boxes": {name: dataclasses.asdict(getattr(loaded[0].regions, name))
                           for name in regions} if loaded else {},
-                "templates": service.template_store.list_stages(profile.name),
+                "templates": templates,
+                "resized": resized,
                 "problems": service.readiness(),
-                "hasPicture": service.calibration_frame() is not None,
-                "clip": service.clip_status(),
+                "hasPicture": picture is not None,
+                "clip": clip,
             }
         return self._call(read)
 
+    def _keep_on_top(self, allowed):
+        """An always-on-top window would cover the game in the recording."""
+        if self._window and self._service.settings.always_on_top:
+            self._window.on_top = allowed
+
     def record_clip(self, seconds=8):
-        return self._call(lambda: self._service.record_clip(max(4.0, min(CLIP_LONGEST, float(seconds)))))
+        def record():
+            self._service.record_clip(max(4.0, min(CLIP_LONGEST, float(seconds))))
+            self._keep_on_top(False)
+        return self._call(record)
 
     def close_calibration(self):
-        return self._call(self._service.unfreeze)
+        def close():
+            self._service.unfreeze()
+            self._keep_on_top(True)
+        return self._call(close)
 
     def stop_clip(self):
         return self._call(self._service.stop_clip)
@@ -337,7 +359,7 @@ class ZeroClientBridge:
     def _save_calibration(self, method, name, rect):
         def save():
             if self._service.frozen_frame is None:
-                raise RuntimeError("Freeze the picture first.")
+                raise RuntimeError("Record first, then choose a moment with the slider.")
             getattr(self._calibration, method)(name, rect)
             self._service.forget_probe_cache()
         return self._call(save)

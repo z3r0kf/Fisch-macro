@@ -224,7 +224,7 @@ class BridgeTests(ServiceTestCase):
 
     def test_calibration_needs_a_still_picture(self):
         result = self.bridge.save_calibration_region("cast", {"x": 0, "y": 0, "width": 1, "height": 1})
-        self.assertIn("Freeze", result["error"])
+        self.assertIn("Record first", result["error"])
         self.service.last_frame = Image.new("RGB", (100, 50), (250, 250, 250))
         self.service.freeze()
         self.service.last_frame = Image.new("RGB", (100, 50), (0, 0, 0))

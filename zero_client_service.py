@@ -104,6 +104,7 @@ class ZeroClientService:
         self.running = False
         self.closing = False
         self.last_frame = None
+        self._game_frame = None  # newest picture taken with Roblox in front
         self.frozen_frame = None
         self.region = None
         self.window_target = None
@@ -357,7 +358,7 @@ class ZeroClientService:
             if self.worker is not None and self.worker.is_alive():
                 raise RuntimeError("Screen capture is still stopping. Try again in a moment.")
             self.window_target, self.region = self._find_region()
-            self.last_frame = None
+            self.last_frame = self._game_frame = None
             self.stop_event = threading.Event()
             self.frames = queue.Queue(maxsize=2)
             self.capture_health.reset()
@@ -399,7 +400,7 @@ class ZeroClientService:
                 return
             self.running = False
             self.stop_event.set()
-            self.last_frame = None
+            self.last_frame = self._game_frame = None
             self.detector_seen = {}
             self._clip_until = 0.0
             self.stats.stop()
@@ -801,6 +802,8 @@ class ZeroClientService:
         signals = self._analyse(frame)
         if signals is None:
             raise RuntimeError("The window size differs from the calibrated size. Calibrate again.")
+        self._remember("Detector test match: catch "
+                       f"{signals.catch.confidence:.0%}, shake {signals.shake.confidence:.0%}")
         return {"Cast meter": signals.cast.reading is not None,
                 "Reel bar": signals.reel.reading is not None,
                 "Progress": signals.progress.progress is not None,
@@ -832,6 +835,9 @@ class ZeroClientService:
             pass
 
     def _collect_clip(self, frame) -> None:
+        if self.require_roblox and not self.focus_check():
+            return  # another window may be covering the game
+        self._game_frame = frame
         now = self.clock()
         if now >= self._clip_until or now < self._clip_next:
             return
@@ -859,7 +865,9 @@ class ZeroClientService:
         """Hold the current picture still while the player draws on it."""
         if self.last_frame is None:
             raise RuntimeError("No picture yet. Open Roblox, then use Record.")
-        self.frozen_frame = self.last_frame.copy()
+        # Clicking this button brings Zero Client forward, possibly over the game,
+        # so prefer the last picture taken while Roblox was in front.
+        self.frozen_frame = (self._game_frame or self.last_frame).copy()
 
     def unfreeze(self) -> None:
         with self.lock:

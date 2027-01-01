@@ -40,6 +40,7 @@ class CalibrationWorkspaceServiceTests(unittest.TestCase):
         self.assertEqual(profile.capture_size, (200, 100))
 
     def test_template_save_crops_exact_selected_pixels(self):
+        ImageDraw.Draw(self.frame).rectangle((60, 30, 70, 40), fill="white")
         self.service.save_template("cast", {"x": .2, "y": .2, "width": .3, "height": .5})
         template = self.service.template_store.load("Standard Rod", "cast")
         self.assertEqual(template.size, (60, 50))
@@ -60,6 +61,54 @@ class CalibrationWorkspaceServiceTests(unittest.TestCase):
         ):
             with self.subTest(rect=rect), self.assertRaises(ValueError):
                 self.service.save_region("cast", rect)
+
+    def test_a_resized_window_forgets_boxes_and_pictures_but_keeps_colours(self):
+        ImageDraw.Draw(self.frame).rectangle((60, 30, 70, 40), fill="white")
+        box = {"x": .2, "y": .2, "width": .3, "height": .5}
+        self.service.save_region("cast", box)
+        self.service.save_region("catch", box)
+        self.service.save_template("catch", box)
+        self.service.save_colour("cast_target", box)
+        self.frame = self.frame.resize((400, 200))
+        with self.assertRaisesRegex(ValueError, "changed size"):
+            self.service.save_template("catch", box)
+        state = self.service.save_region("cast", box)
+        self.assertEqual(state["savedTemplates"], [])
+        self.assertIsNone(state["regions"]["catch"])
+        self.assertNotIn("cast_target", state["missingColours"])
+
+    def test_boxes_that_could_never_work_are_refused(self):
+        with self.assertRaisesRegex(ValueError, "too small"):
+            self.service.save_region("cast", {"x": .2, "y": .2, "width": .02, "height": .5})
+        with self.assertRaisesRegex(ValueError, "too plain"):
+            self.service.save_template("shake", {"x": 0, "y": 0, "width": .1, "height": .1})
+        self.service.save_region("catch", {"x": .2, "y": .2, "width": .3, "height": .5})
+        with self.assertRaisesRegex(ValueError, "inside the area"):
+            self.service.save_template("catch", {"x": .1, "y": .2, "width": .3, "height": .4})
+
+    def sampled(self, colours):
+        self.frame = Image.new("RGB", (200, 100))
+        draw = ImageDraw.Draw(self.frame)
+        for x in range(200):
+            draw.line((x, 0, x, 99), fill=colours[x % len(colours)])
+        self.service.save_colour("reel_target", {"x": 0, "y": 0, "width": 1, "height": 1})
+        return self.service.calibration_store.load("Standard Rod")[1].reel_target
+
+    def test_red_stays_red_and_does_not_match_other_colours(self):
+        rule = self.sampled([(220, 30, 50), (220, 50, 30)])
+        self.assertGreater(rule.hue_min, rule.hue_max)  # wraps through red
+        for colour in ((220, 30, 50), (220, 50, 30), (220, 30, 30)):
+            self.assertTrue(self.matches(rule, colour), colour)
+        for colour in ((30, 220, 60), (40, 60, 220)):
+            self.assertFalse(self.matches(rule, colour), colour)
+
+    def test_dull_and_dark_colours_match_what_was_sampled(self):
+        for colour in ((70, 75, 82), (60, 60, 60)):
+            self.assertTrue(self.matches(self.sampled([colour]), colour), colour)
+
+    @staticmethod
+    def matches(rule, colour):
+        return rule.matches(*Image.new("RGB", (1, 1), colour).convert("HSV").getpixel((0, 0)))
 
     def test_busy_fishing_session_blocks_calibration_changes(self):
         service = CalibrationWorkspaceService(

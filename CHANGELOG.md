@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027-01-01 — Calibration faults
+- After a Roblox window resize, the boxes and button pictures show as not done. Drawing one again clears the old ones; colours are kept.
+- Recording only keeps pictures taken while Roblox is in front, and "Always on top" is paused while recording.
+- Red, dull and dark colours can be picked reliably.
+- Boxes that could never work (too small, too plain, outside their area) are refused with a reason.
+- A cast meter that Test Detectors could read might never release; fixed.
+- The wizard shows why a finished calibration is still not ready.
+
 ## 2026-12-31 — Shorter calibration
 - Record one whole catch (up to 60 seconds) and use it for every step, instead of recording each moment separately.
 - Stop recording ends it early; arrow buttons move one picture at a time.

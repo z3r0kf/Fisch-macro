@@ -191,10 +191,12 @@ class FischAutomationEngine:
         self._next_cast_not_before = 0.0
         self.analyzer = analyzer or FischFrameAnalyzer(calibration, detectors, templates)
         self.machine = FishingStateMachine(shake_required=profile.requires_shake)
+        thresholds = calibration.thresholds
+        # The same bar the detector uses, or a meter it can read never releases.
         self.cast_controller = CastChargeController(
             inputs, clock=clock, timeout_seconds=self.timeouts.cast_charge,
+            minimum_confidence=min(thresholds.cast_confidence, COLOUR_CONFIDENCE["cast"]),
             perfect_cast_enabled=self.perfect_cast_enabled)
-        thresholds = calibration.thresholds
         if shake_stable_frames is not None and (
                 type(shake_stable_frames) is not int or not 1 <= shake_stable_frames <= 30):
             raise ValueError("shake_stable_frames must be an integer from 1 to 30")

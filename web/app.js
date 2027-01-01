@@ -530,6 +530,9 @@ async function openCalibration(group) {
   if (state && !state.robloxFound) say("Roblox is not found, so nothing can be recorded. Open Fisch and keep its window visible, not minimised.", "bad");
   syncClip();
   const picture = await api("calibration_picture");
+  const status = await api("calibration_status");
+  if (!wizard) return;
+  if (status.ok) wizard.status = status.value;
   if (picture.ok && picture.value) showPicture(picture.value);
   else showPicture("");
 }
@@ -548,7 +551,10 @@ function renderWizard() {
   const { status, index } = wizard;
   const step = STEPS[index];
   const left = STEPS.filter(stepNeeded).length;
-  $("calibration-summary").textContent = `${status.rod} · ${left ? `${left} step${left === 1 ? "" : "s"} left` : "All required steps done"}. Keep the Roblox window the same size.`;
+  const progress = left ? `${left} step${left === 1 ? "" : "s"} left` : "All required steps done";
+  $("calibration-summary").textContent = status.resized
+    ? `${status.rod} · ${progress}. The Roblox window changed size, so draw the boxes and button pictures again.`
+    : `${status.rod} · ${progress}. Keep the Roblox window the same size.`;
   let group = "", html = "";
   STEPS.forEach((s, i) => {
     if (!stepShown(s)) return;
@@ -632,7 +638,11 @@ function move(direction) {
   do { i += direction; } while (STEPS[i] && !stepShown(STEPS[i]));
   if (STEPS[i]) wizard.index = i;
   wizard.box = null;
-  if (!STEPS.some(stepNeeded)) say("All required steps are saved. Press Done, then Test Detectors.", "good");
+  if (!STEPS.some(stepNeeded)) {
+    const problem = wizard.status.problems[0];
+    if (problem) say(problem, "bad");
+    else say("All required steps are saved. Press Done, then Test Detectors.", "good");
+  }
   renderWizard();
 }
 function syncClip() {
@@ -647,6 +657,7 @@ async function record(seconds) {
   const started = await api("record_clip", seconds);
   if (!started.ok) { say(started.error, "bad"); return; }
   say("");
+  showPicture(""); // the old picture can no longer be drawn on
   wizard.status.clip = { recording: true, frames: 0, secondsLeft: seconds };
   syncClip();
   clearInterval(wizard.timer);
@@ -658,7 +669,7 @@ async function record(seconds) {
     if (result.value.clip.recording) return;
     clearInterval(wizard.timer);
     const frames = result.value.clip.frames;
-    if (!frames) { say("Nothing was recorded. Keep the Roblox window visible and try again.", "bad"); return; }
+    if (!frames) { say("Nothing was recorded. Roblox has to be the window in front: press Record, click into Roblox if it does not switch by itself, and play there.", "bad"); return; }
     $("clip-slider").value = frames - 1;
     pickFrame(frames - 1);
     say("Recording finished. Slide to this step's moment, or use the arrows for one picture at a time.", "good");

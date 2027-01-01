@@ -8,9 +8,11 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Callable
 
+import math
+
 from PIL import ImageStat
 
-from fisch_calibration import FischCalibration, FischCalibrationBundle
+from fisch_calibration import FischCalibration, FischCalibrationBundle, RegionSet
 from fisch_calibration import required_regions, required_templates
 from fisch_detection import NormalizedRegion
 from fisch_vision import HSVRange
@@ -25,6 +27,23 @@ COLOUR_STAGES = {
     "reel_target": "reel",
     "progress_fill": "progress",
 }
+
+
+def _percentile(items, p):
+    return items[min(len(items) - 1, max(0, round((len(items) - 1) * p)))]
+
+
+def _hue_span(hues):
+    """Middle 80% of the hues, measured round the colour wheel so red works.
+
+    A result with minimum above maximum wraps through red.
+    """
+    angles = [h * math.tau / 256 for h in hues]
+    centre = round(math.atan2(sum(map(math.sin, angles)), sum(map(math.cos, angles)))
+                   * 256 / math.tau) % 256
+    offsets = sorted((h - centre + 128) % 256 - 128 for h in hues)
+    return ((centre + _percentile(offsets, .10)) % 256,
+            (centre + _percentile(offsets, .90)) % 256)
 
 
 class CalibrationWorkspaceService:
@@ -79,6 +98,14 @@ class CalibrationWorkspaceService:
             raise ValueError("Selection rectangle must fit inside the captured frame.")
         return x, y, width, height
 
+    def _forget_other_size(self, rod, frame, profile):
+        """Boxes and pictures only fit the window size they were made at."""
+        if profile.capture_size is None or tuple(profile.capture_size) == frame.size:
+            return profile
+        for stage in self.template_store.list_stages(rod.name):
+            self.template_store.delete(rod.name, stage)
+        return replace(profile, regions=RegionSet(), capture_size=None)
+
     def snapshot(self):
         rod, frame, profile, detectors = self._context()
         required = required_regions(profile.shake_required)
@@ -114,6 +141,9 @@ class CalibrationWorkspaceService:
             raise ValueError("Unsupported calibration region.")
         x, y, width, height = self._validate_rect(rect)
         rod, frame, profile, detectors = self._context()
+        if width * frame.width < 8 or height * frame.height < 8:
+            raise ValueError("That box is too small. Drag a bigger one.")
+        profile = self._forget_other_size(rod, frame, profile)
         region = NormalizedRegion(x, y, width, height)
         updated = replace(profile, regions=replace(profile.regions, **{stage: region}),
                           capture_size=(frame.width, frame.height))
@@ -131,12 +161,20 @@ class CalibrationWorkspaceService:
         bottom = max(0, min(frame.height, round((y + height) * frame.height)))
         if right - left < 4 or bottom - top < 4:
             raise ValueError("Template selection must be at least 4 × 4 captured pixels.")
+        if profile.capture_size is not None and tuple(profile.capture_size) != frame.size:
+            raise ValueError("The Roblox window changed size. Draw the area boxes again first.")
         area = getattr(profile.regions, stage, None)
         if area is not None and (
-                right - left > round(area.width * frame.width) + 1
-                or bottom - top > round(area.height * frame.height) + 1):
-            raise ValueError("That box is bigger than the search area. Draw a tighter box.")
-        self.template_store.save(rod.name, stage, frame.crop((left, top, right, bottom)))
+                left < round(area.x * frame.width) - 2
+                or top < round(area.y * frame.height) - 2
+                or right > round((area.x + area.width) * frame.width) + 2
+                or bottom > round((area.y + area.height) * frame.height) + 2):
+            raise ValueError("Keep this box inside the area you boxed in the step before.")
+        picture = frame.crop((left, top, right, bottom))
+        if ImageStat.Stat(picture.convert("L")).stddev[0] < 2.0:
+            raise ValueError("That picture is too plain to recognise. "
+                             "Include the words or the edge of the button.")
+        self.template_store.save(rod.name, stage, picture)
         return self.snapshot()
 
     def save_colour(self, detector, rect):
@@ -153,29 +191,27 @@ class CalibrationWorkspaceService:
         sample = frame.crop((left, top, right, bottom)).convert("HSV")
         pixels = list(sample.getdata())
         median = ImageStat.Stat(sample).median
-        if median[1] < 60 and median[2] >= 90:
-            neutral = HSVRange(hue_min=0, hue_max=255, saturation_min=0,
-                               saturation_max=min(255, max(70, median[1] + 45)),
-                               value_min=max(0, median[2] - 50), value_max=255)
-            self.calibration_store.save(profile, replace(detectors, **{detector: neutral}))
-            return self.snapshot()
-        pixels = [p for p in pixels if p[1] >= 32 and p[2] >= 32]
-        if not pixels:
-            raise ValueError("Selected area has no sufficiently saturated visible colour.")
-        hues = sorted(p[0] for p in pixels)
-        sats = sorted(p[1] for p in pixels)
-        vals = sorted(p[2] for p in pixels)
-        def percentile(items, p):
-            return items[min(len(items)-1, max(0, round((len(items)-1)*p)))]
-        hue_min, hue_max = percentile(hues, .10), percentile(hues, .90)
-        sat_min = max(40, percentile(sats, .10))
-        value_min = max(25, percentile(vals, .10))
-        value_max = min(255, max(value_min, percentile(vals, .99)))
-        sampled = HSVRange(hue_min=hue_min, hue_max=hue_max,
-                           saturation_min=sat_min, value_min=value_min,
-                           value_max=value_max, hue_tolerance=3)
-        updated = replace(detectors, **{detector: sampled})
-        self.calibration_store.save(profile, updated)
+        if median[1] < 60:  # white, grey or another washed-out colour
+            value_max = 255 if median[2] >= 90 else median[2] + 50
+            rule = HSVRange(hue_min=0, hue_max=255, saturation_min=0,
+                            saturation_max=min(255, max(70, median[1] + 45)),
+                            value_min=max(0, median[2] - 50), value_max=value_max)
+        else:
+            pixels = [p for p in pixels if p[1] >= 32 and p[2] >= 32]
+            if not pixels:
+                raise ValueError("That colour is too dark to pick out. "
+                                 "Choose a picture where it is brighter.")
+            hue_min, hue_max = _hue_span([p[0] for p in pixels])
+            sats = sorted(p[1] for p in pixels)
+            vals = sorted(p[2] for p in pixels)
+            # A little slack: the game's lighting moves colours between frames.
+            sat_min = max(40, _percentile(sats, .10) - 15)
+            value_min = max(25, _percentile(vals, .10) - 20)
+            value_max = min(255, max(value_min, _percentile(vals, .99) + 20))
+            rule = HSVRange(hue_min=hue_min, hue_max=hue_max,
+                            saturation_min=sat_min, value_min=value_min,
+                            value_max=value_max, hue_tolerance=3)
+        self.calibration_store.save(profile, replace(detectors, **{detector: rule}))
         return self.snapshot()
 
     def clear_region(self, stage):
