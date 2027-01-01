@@ -25,7 +25,9 @@ Windows scaling still need to be tried on a PC.
 2. Press **Calibrate Screen**, then **Record a whole catch**. Cast, shake, reel and land one fish in
    Roblox yourself, come back and press **Stop recording**. For each step, slide to that moment (the
    arrows move one picture at a time) and drag a box. It moves to the next step by itself.
-3. Press **Test Detectors**, then **Start Fishing**.
+3. Press **Check my recording** to see what each detector found in it. Draw again anything marked
+   "Not seen" or warned about.
+4. Press **Test Detectors**, then **Start Fishing**.
 
 **F6** starts or stops. **F7** stops everything and releases the mouse. Fishing also stops if Roblox
 loses focus or you close the app. If you resize the Roblox window, calibrate again.

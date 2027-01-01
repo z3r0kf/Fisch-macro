@@ -26,6 +26,7 @@ from fisch_frame_analyzer import FischFrameAnalyzer
 from fisch_runtime import FischAutomationRuntime
 from fisch_templates import FischTemplateStore
 from rod_profiles import RodProfileStore, identify_rod_profile
+from zero_client_check import check_clip
 from zero_client_capture_health import CaptureHealthMonitor
 from zero_client_capture_service import ScreenCaptureWorker
 from zero_client_core import APP_DIR, SessionStats, SettingsStore, create_logger
@@ -63,6 +64,11 @@ def _focus_window(target) -> None:
     if ctypes.windll.user32.IsIconic(target.hwnd):
         ctypes.windll.user32.ShowWindow(target.hwnd, 9)
     ctypes.windll.user32.SetForegroundWindow(target.hwnd)
+
+
+def _open_picture(data: bytes):
+    with Image.open(io.BytesIO(data)) as image:
+        return image.convert("RGB").copy()
 
 
 class ZeroClientService:
@@ -142,6 +148,8 @@ class ZeroClientService:
         self._clip: list[bytes] = []
         self._clip_until = 0.0
         self._clip_next = 0.0
+        self._clip_index: int | None = None
+        self.last_check: list[str] = []
         self._clip_step = CLIP_STEP
 
         if self.automation_prefs.aquarium_reminder:
@@ -825,6 +833,7 @@ class ZeroClientService:
             raise
         with self.lock:
             self._clip = []
+            self._clip_index = None
             self.frozen_frame = None
             self._clip_step = max(CLIP_STEP, seconds / CLIP_FRAMES)
             self._clip_next = self.clock()
@@ -858,11 +867,41 @@ class ZeroClientService:
     def select_clip_frame(self, index: int) -> None:
         if not 0 <= index < len(self._clip):
             raise ValueError("That moment is not in the recording.")
-        with Image.open(io.BytesIO(self._clip[index])) as image:
-            self.frozen_frame = image.convert("RGB").copy()
+        self.frozen_frame = _open_picture(self._clip[index])
+        self._clip_index = index
+
+    def clip_context(self):
+        """(chosen picture, picture count, reader) while a recording is being boxed."""
+        clip, chosen = list(self._clip), self._clip_index
+        if chosen is None or chosen >= len(clip):
+            return None
+        return chosen, len(clip), lambda index: _open_picture(clip[index])
+
+    def check_recording(self) -> dict:
+        """Run every recorded picture through the detectors, clicking nothing."""
+        profile = self.active_profile()
+        loaded = self.load_calibration(profile) if profile else None
+        with self.lock:
+            clip = list(self._clip)
+        if not clip:
+            raise RuntimeError("Record a catch first, then check it.")
+        if loaded is None:
+            raise RuntimeError("Draw the boxes first, then check the recording.")
+        if _open_picture(clip[0]).size != loaded[0].capture_size:
+            raise RuntimeError("The Roblox window changed size since the boxes were drawn. "
+                               "Draw them again on this recording.")
+        result = check_clip(
+            FischFrameAnalyzer(loaded[0], self._tuned(loaded[1]), self.template_store),
+            (_open_picture(data) for data in clip), shake=profile.requires_shake,
+            lost=loaded[0].regions.failure is not None)
+        self.last_check = [f"{datetime.now():%H:%M} {profile.name}, {len(clip)} pictures"]
+        self.last_check += [f"  {row['name']}: {row['summary']}" for row in result["rows"]]
+        self.last_check += [f"  warning: {text}" for text in result["warnings"]]
+        return result
 
     def freeze(self) -> None:
         """Hold the current picture still while the player draws on it."""
+        self._clip_index = None
         if self.last_frame is None:
             raise RuntimeError("No picture yet. Open Roblox, then use Record.")
         # Clicking this button brings Zero Client forward, possibly over the game,
@@ -873,6 +912,7 @@ class ZeroClientService:
         with self.lock:
             self.frozen_frame = None
             self._clip = []
+            self._clip_index = None
             self._clip_until = 0.0
 
     def calibration_frame(self):

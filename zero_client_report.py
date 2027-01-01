@@ -55,6 +55,11 @@ def build_report(service) -> str:
                      + (f", picture {frame.width}x{frame.height}" if frame else ""))
         lines.append(f"Status: {service.status_text}")
 
+    def check():
+        if service.last_check:
+            lines.append("Recording check at " + service.last_check[0])
+            lines.extend(service.last_check[1:])
+
     def rod():
         profile = service.active_profile()
         if profile is None:
@@ -126,7 +131,7 @@ def build_report(service) -> str:
             lines.append("Log tail:")
             lines.extend(f"  {entry}" for entry in tail)
 
-    for part in (window, rod, settings, detectors, history, log):
+    for part in (window, rod, check, settings, detectors, history, log):
         lines.append("")
         _safe(lines, part)
     text = _private("\n".join(lines))

@@ -404,6 +404,56 @@ def _best_positions(search: Image.Image, needle: Image.Image, count: int):
     return found
 
 
+def _fast_length(n: int) -> int:
+    """Next size with only 2, 3 and 5 as factors, which the FFT handles quickly."""
+    while True:
+        left = n
+        for factor in (2, 3, 5):
+            while left % factor == 0:
+                left //= factor
+        if left == 1:
+            return n
+        n += 1
+
+
+def _masked_match(search: Image.Image, needle: Image.Image, mask):
+    """Best and second-best error over the masked pixels, at every position.
+
+    This runs at full size: shrinking would blur thin lettering into whatever
+    happens to be behind it.
+    """
+    source = np.asarray(search, dtype=np.float64)
+    target = np.asarray(needle, dtype=np.float64)
+    weight = mask.astype(np.float64)
+    (sh, sw), (th, tw) = source.shape, target.shape
+    # Wrap-around only reaches rows and columns that are cut off below.
+    shape = (_fast_length(sh), _fast_length(sw))
+    source32 = source.astype(np.float32)
+    image, squared = np.fft.rfft2(source32, shape), np.fft.rfft2(source32 * source32, shape)
+
+    def correlate(spectrum, kernel):
+        flipped = np.fft.rfft2(kernel[::-1, ::-1].astype(np.float32), shape)
+        return np.fft.irfft2(spectrum * flipped, shape)[th - 1:sh, tw - 1:sw]
+
+    squares = (correlate(squared, weight) - 2.0 * correlate(image, weight * target)
+               + (weight * target * target).sum())
+    found = []
+    for _ in range(6):
+        row, column = divmod(int(np.argmin(squares)), squares.shape[1])
+        if not np.isfinite(squares[row, column]):
+            break
+        patch = source[row:row + th, column:column + tw]
+        error = float(np.abs(patch - target)[mask].mean()) / 255.0
+        found.append((error, (column, row)))
+        squares[max(0, row - th // 2):row + th // 2 + 1,
+                max(0, column - tw // 2):column + tw // 2 + 1] = np.inf
+    best, best_xy = min(found)
+    second = min((error for error, (x, y) in found
+                  if abs(x - best_xy[0]) >= tw or abs(y - best_xy[1]) >= th),
+                 default=float("inf"))
+    return best, second, best_xy
+
+
 def detect_visual_template(
     frame: Image.Image,
     region: NormalizedRegion,
@@ -411,13 +461,15 @@ def detect_visual_template(
     *,
     minimum_confidence: float = 0.94,
     stride: int = 24,
+    mask=None,
 ) -> TemplateDetection:
     """Find a same-scale UI template with vectorized coarse-to-fine matching.
 
     Larger templates are searched at quarter resolution over every position. The
     closest candidates are refined against original pixels, preserving exact
     bounds and rejecting duplicate matches. A slower sampled Pillow-only
-    fallback remains available without NumPy.
+    fallback remains available without NumPy. With a mask, only the marked
+    pixels are compared, so scenery behind the words or button does not count.
     """
     if not 0.0 <= minimum_confidence <= 1.0:
         raise ValueError("minimum_confidence must be between 0 and 1")
@@ -433,6 +485,11 @@ def detect_visual_template(
         return TemplateDetection(False, None, 0.0, "template is larger than search region")
     if ImageStat.Stat(needle).stddev[0] < 2.0:
         return TemplateDetection(False, None, 0.0, "template has too little visual detail")
+
+    if mask is not None and np is not None and mask.shape == (th, tw):
+        best, second, best_xy = _masked_match(search, needle, mask)
+        return _template_result(frame, region, (tw, th), best, second, best_xy,
+                                minimum_confidence)
 
     scale = 0.25 if tw >= 16 and th >= 16 else 1.0
     coarse_w, coarse_h = max(1, round(sw * scale)), max(1, round(sh * scale))
@@ -477,6 +534,13 @@ def detect_visual_template(
             error, _ = refine(point, exclude=best_xy)
             second_error = min(second_error, error)
 
+    return _template_result(frame, region, (tw, th), best_error, second_error, best_xy,
+                            minimum_confidence)
+
+
+def _template_result(frame, region, size, best_error, second_error, best_xy,
+                     minimum_confidence) -> TemplateDetection:
+    tw, th = size
     if second_error - best_error < 0.01:
         return TemplateDetection(False, None, max(0.0, 1.0 - best_error),
                                  "multiple similarly strong template matches are ambiguous")

@@ -5,6 +5,7 @@ import hashlib
 import re
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 _STAGES = {"cast", "shake", "bite", "reel", "progress", "catch", "failure", "rod_identity"}
@@ -36,7 +37,21 @@ class FischTemplateStore:
         temporary = path.with_suffix(".png.tmp")
         image.convert("RGB").save(temporary, format="PNG")
         temporary.replace(path)
+        path.with_suffix(".mask").unlink(missing_ok=True)  # it belonged to the old picture
         return path
+
+    def save_mask(self, rod_name: str, stage: str, mask) -> None:
+        """Remember which pixels of the saved picture are worth comparing."""
+        path = self._path(rod_name, stage).with_suffix(".mask")
+        Image.fromarray(mask.astype("uint8") * 255).save(path, format="PNG")
+
+    def load_mask(self, rod_name: str, stage: str):
+        """The saved mask as a boolean array, or None to compare every pixel."""
+        try:
+            with Image.open(self._path(rod_name, stage).with_suffix(".mask")) as image:
+                return np.asarray(image.convert("L")) > 127
+        except (FileNotFoundError, OSError):
+            return None
 
     def load(self, rod_name: str, stage: str) -> Image.Image:
         path = self._path(rod_name, stage)
@@ -45,6 +60,7 @@ class FischTemplateStore:
 
     def delete(self, rod_name: str, stage: str) -> bool:
         path = self._path(rod_name, stage)
+        path.with_suffix(".mask").unlink(missing_ok=True)
         try:
             path.unlink()
             return True

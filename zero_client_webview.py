@@ -57,6 +57,7 @@ class ZeroClientBridge:
             template_store=service.template_store,
             frame_provider=service.calibration_frame,
             rod_provider=service.active_profile,
+            clip_provider=service.clip_context,
             busy_provider=lambda: service.fishing or service.starting)
 
     def _call(self, action, *, lock=True):
@@ -332,6 +333,10 @@ class ZeroClientBridge:
     def stop_clip(self):
         return self._call(self._service.stop_clip)
 
+    def check_recording(self):
+        # Takes a few seconds, so it must not hold up the rest of the window.
+        return self._call(self._service.check_recording, lock=False)
+
     def freeze_picture(self):
         def freeze():
             self._service.freeze()
@@ -360,8 +365,9 @@ class ZeroClientBridge:
         def save():
             if self._service.frozen_frame is None:
                 raise RuntimeError("Record first, then choose a moment with the slider.")
-            getattr(self._calibration, method)(name, rect)
+            saved = getattr(self._calibration, method)(name, rect)
             self._service.forget_probe_cache()
+            return {"sceneryIgnored": saved.get("sceneryIgnored", 0)}
         return self._call(save)
 
     def save_calibration_region(self, stage, rect):

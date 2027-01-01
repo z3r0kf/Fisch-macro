@@ -14,7 +14,8 @@ from PIL import ImageStat
 
 from fisch_calibration import FischCalibration, FischCalibrationBundle, RegionSet
 from fisch_calibration import required_regions, required_templates
-from fisch_detection import NormalizedRegion
+from fisch_detection import NormalizedRegion, detect_visual_template
+from zero_client_mask import learn_mask
 from fisch_vision import HSVRange
 
 
@@ -52,12 +53,14 @@ class CalibrationWorkspaceService:
     def __init__(self, *, calibration_store, template_store,
                  frame_provider: Callable[[], object],
                  rod_provider: Callable[[], object],
-                 busy_provider: Callable[[], bool] = lambda: False):
+                 busy_provider: Callable[[], bool] = lambda: False,
+                 clip_provider: Callable[[], object] = lambda: None):
         self.calibration_store = calibration_store
         self.template_store = template_store
         self._frame_provider = frame_provider
         self._rod_provider = rod_provider
         self._busy_provider = busy_provider
+        self._clip_provider = clip_provider
 
     def _context(self):
         if self._busy_provider():
@@ -175,7 +178,38 @@ class CalibrationWorkspaceService:
             raise ValueError("That picture is too plain to recognise. "
                              "Include the words or the edge of the button.")
         self.template_store.save(rod.name, stage, picture)
-        return self.snapshot()
+        ignored = self._ignore_scenery(rod, profile, stage, picture,
+                                       (left, top, right, bottom), frame.size)
+        return {**self.snapshot(), "sceneryIgnored": ignored}
+
+    @staticmethod
+    def _matches_too_often(profile, stage, picture, mask, count, frame_at) -> bool:
+        """Buttons and messages come and go; something always there is scenery."""
+        area = getattr(profile.regions, stage, None)
+        if area is None:
+            return True
+        threshold = getattr(profile.thresholds, f"{stage}_confidence")
+        looked = range(0, count, max(1, count // 40))
+        hits = sum(detect_visual_template(
+            frame_at(index), area, picture, minimum_confidence=threshold,
+            mask=mask).detected for index in looked)
+        return hits > len(looked) / 2
+
+    def _ignore_scenery(self, rod, profile, stage, picture, box, size) -> int:
+        """Percent of the picture found to be moving background and left out."""
+        clip = self._clip_provider()
+        if clip is None:
+            return 0
+        chosen, count, frame_at = clip
+        if frame_at(chosen).size != size:
+            return 0
+        mask, _, changing = learn_mask(
+            picture, chosen, count, lambda index: frame_at(index).crop(box))
+        if mask is None or self._matches_too_often(profile, stage, picture, mask,
+                                                   count, frame_at):
+            return 0
+        self.template_store.save_mask(rod.name, stage, mask)
+        return round(changing * 100)
 
     def save_colour(self, detector, rect):
         if detector not in COLOUR_STAGES:

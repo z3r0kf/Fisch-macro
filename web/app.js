@@ -630,7 +630,8 @@ async function saveBox() {
   wizard.box = null;
   if (!status.ok) { say(status.error, "bad"); drawPicture(); return; }
   wizard.status = status.value;
-  say(`Saved: ${step.title.toLowerCase()}.`, "good");
+  const ignored = saved.value?.sceneryIgnored;
+  say(`Saved: ${step.title.toLowerCase()}.${ignored ? ` Moving scenery in ${ignored}% of the box will be ignored.` : ""}`, "good");
   move(1);
 }
 function move(direction) {
@@ -649,6 +650,7 @@ function syncClip() {
   const clip = wizard.status.clip, slider = $("clip-slider");
   for (const id of ["record-short", "record-long", "freeze"]) $(id).disabled = clip.recording;
   $("record-stop").hidden = !clip.recording;
+  $("check-recording").hidden = clip.recording || !clip.frames;
   slider.hidden = $("clip-back").hidden = $("clip-forward").hidden = clip.recording || !clip.frames;
   slider.max = Math.max(0, clip.frames - 1);
   $("clip-label").textContent = clip.recording ? `Recording… ${clip.secondsLeft}s. Play in Roblox now.` : clip.frames ? "Slide to this step's moment" : "";
@@ -698,6 +700,19 @@ function nudge(by) {
 }
 $("clip-back").onclick = () => nudge(-1);
 $("clip-forward").onclick = () => nudge(1);
+$("check-recording").onclick = async () => {
+  const button = $("check-recording");
+  button.disabled = true;
+  say("Checking every picture. This can take a little while…");
+  const result = await api("check_recording");
+  button.disabled = false;
+  if (!wizard) return;
+  if (!result.ok) { say(result.error, "bad"); return; }
+  say("");
+  const rows = result.value.rows.map(r => `<div class="setting-row"><strong>${esc(r.name)}</strong><span class="${r.seen ? "good" : "bad"}">${esc(r.summary)}</span></div>`).join("");
+  const warnings = result.value.warnings.map(w => `<p class="message">${esc(w)}</p>`).join("");
+  dialog({ title: "Recording check", body: `${rows}${warnings}<p class="note">“Seen” means the detector found it in at least one recorded picture. Nothing was clicked. Copy report includes these results.</p>`, cancel: "" });
+};
 $("record-stop").onclick = () => api("stop_clip");
 $("freeze").onclick = async () => {
   const result = await api("freeze_picture");

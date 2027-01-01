@@ -30,6 +30,7 @@ class FischTemplateAnalyzer:
         self.templates = templates
         self.stride = stride
         self._template_cache: dict[str, Image.Image] = {}
+        self._mask_cache: dict[str, object] = {}
 
     def has(self, stage: str) -> bool:
         """True when a picture for this stage has been captured."""
@@ -62,10 +63,13 @@ class FischTemplateAnalyzer:
             except FileNotFoundError:
                 return FischSignal(stage, TemplateDetection(
                     False, None, 0.0, f"{stage} template has not been captured"))
+        if stage not in self._mask_cache:
+            self._mask_cache[stage] = self.templates.load_mask(self.calibration.rod_name, stage)
         threshold = getattr(self.calibration.thresholds, f"{stage}_confidence")
         result = detect_visual_template(
             frame, region, template,
             minimum_confidence=threshold, stride=self.stride,
+            mask=self._mask_cache[stage],
         )
         return FischSignal(stage, result)
 

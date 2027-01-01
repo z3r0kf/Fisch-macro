@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-01 — Moving scenery and recording check
+- Catch, shake and lost-fish pictures boxed from a recording learn which pixels stay still and ignore the water and sky behind them. If that cannot be told safely, the whole picture is matched as before.
+- "Check my recording" runs every recorded picture through the detectors and warns about likely false matches. Copy report includes the results.
+- Tried on simulated screens only.
+
 ## 2027-01-01 — Calibration faults
 - After a Roblox window resize, the boxes and button pictures show as not done. Drawing one again clears the old ones; colours are kept.
 - Recording only keeps pictures taken while Roblox is in front, and "Always on top" is paused while recording.
