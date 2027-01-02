@@ -3,7 +3,7 @@
 It only reads the screen and sends ordinary mouse and keyboard input. It never
 reads or changes Roblox memory and never bypasses game protections.
 """
-from zero_client_webview import main
+import zero_client_boot
 
 if __name__ == "__main__":
-    main()
+    zero_client_boot.start()

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-02 — Updates without reinstalling
+- The Update button downloads only the app's code and page, then restarts. Installing once more is needed to get the part that does this.
+- A copy that fails to load, or never shows its window, is dropped in favour of the installed one. A newer installer always wins.
+- The Windows build runs the finished program with and without an update to check which copy starts.
+
 ## 2027-01-02 — Update button
 - The version card (bottom left) now downloads and installs a newer build, keeping settings and calibration. Installed copies ask Windows for permission; the portable exe replaces itself. Copies run from source cannot update.
 - The app looks for a newer build when it starts. Builds are numbered 0.1.N.

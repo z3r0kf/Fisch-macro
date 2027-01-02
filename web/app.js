@@ -254,12 +254,12 @@ async function checkUpdates(quiet) {
   const result = await (quiet ? api : act)("check_updates", quiet);
   if (!result.ok) { if (!quiet) $("version-status").textContent = `${version()} • Check failed`; return; }
   if (!result.value) return; // checking at start is switched off
-  const { latest, tag, canInstall, url } = result.value;
+  const { latest, tag, canInstall, appOnly, url } = result.value;
   if (!tag) { $("version-status").textContent = `${version()} • No updates published`; return; }
   $("version-status").textContent = latest ? `${version()} • Latest Version` : `${version()} • Update to ${tag}`;
   if (latest || quiet) return;
   const body = canInstall
-    ? `<p class="message">Zero Client will close, install ${esc(tag)} and open again. Your settings and calibration are kept.</p>`
+    ? `<p class="message">Zero Client will ${appOnly ? "download the new app files and restart" : `close, install ${esc(tag)} and open again`}. Your settings and calibration are kept.</p>`
     : `<p class="message">${esc(tag)} is out, but this copy cannot update itself. Download it from:\n${esc(url)}</p>`;
   if (!await dialog({ title: `Update to ${tag}?`, body, ok: canInstall ? "Update" : "OK", cancel: canInstall ? "Not now" : "" }) || !canInstall) return;
   $("version-status").textContent = "Downloading update…";

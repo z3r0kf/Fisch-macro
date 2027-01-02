@@ -9,11 +9,15 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import urllib.request
+import zipfile
 from pathlib import Path
+
+import zero_client_boot as boot
 
 REPOSITORY = "z3r0kf/Fisch-macro"
 RELEASES = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=10"
@@ -48,16 +52,24 @@ def latest_release(current: str, how: str, timeout: float = 8) -> dict:
     if not published:
         return {"tag": "", "latest": True, "asset": None, "url": ""}
     newest = max(published, key=lambda r: numbers(r["tag_name"]))
+    assets = {item.get("name", ""): item for item in newest.get("assets", [])}
+    # Just the app's code when the installed program can run it, else all of it.
+    version = newest["tag_name"].lstrip("vV")
+    small = f"ZeroClient-App-r{boot.RUNTIME}-{version}.zip"
+    if how != "source" and small in assets:
+        name = small
+    elif how == "installed":
+        name = next((n for n in assets
+                     if n.startswith("ZeroClient-Setup-") and n.endswith(".exe")), "")
+    else:
+        name = "ZeroClient.exe"
     asset = None
-    for item in newest.get("assets", []):
-        name = item.get("name", "")
-        wanted = (name.startswith("ZeroClient-Setup-") and name.endswith(".exe")
-                  if how == "installed" else name == "ZeroClient.exe")
-        if wanted:
-            asset = {"name": name, "url": item.get("browser_download_url", ""),
-                     "size": item.get("size", 0), "digest": item.get("digest") or ""}
+    if name in assets:
+        item = assets[name]
+        asset = {"name": name, "url": item.get("browser_download_url", ""),
+                 "size": item.get("size", 0), "digest": item.get("digest") or ""}
     return {"tag": newest["tag_name"], "url": newest.get("html_url", ""), "asset": asset,
-            "latest": numbers(newest["tag_name"]) <= numbers(current)}
+            "appOnly": name == small, "latest": numbers(newest["tag_name"]) <= numbers(current)}
 
 
 def download(asset: dict, folder: Path, timeout: float = 30) -> Path:
@@ -106,11 +118,44 @@ def remove_leftovers() -> None:
             pass  # still closing; it goes next time
 
 
+LARGEST_APP = 100 * 1024 * 1024  # unpacked
+
+
+def unpack_app(archive: Path, build: int) -> Path:
+    """Unpack an app update and make it the copy that starts next time."""
+    target, staging = boot.HOME / str(build), boot.HOME / f"{build}.new"
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True)
+    try:
+        with zipfile.ZipFile(archive) as packed:
+            if sum(item.file_size for item in packed.infolist()) > LARGEST_APP:
+                raise ValueError("That update is far too large. Nothing was changed.")
+            for item in packed.infolist():
+                parts = item.filename.split("/")
+                if ".." in parts or not parts[0] or any(c in item.filename for c in "\\:"):
+                    raise ValueError("That update holds an unsafe file name. Nothing was changed.")
+            packed.extractall(staging)
+        needed = ("zero_client_webview.py", "web/index.html", "zero_client_build.py")
+        if not all((staging / name).is_file() for name in needed):
+            raise ValueError("That update is incomplete. Nothing was changed.")
+        shutil.rmtree(target, ignore_errors=True)
+        os.replace(staging, target)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    boot.write_pointer({"build": build, "runtime": boot.RUNTIME, "starts": 0, "confirmed": False})
+    return target
+
+
 def install(asset: dict, how: str) -> None:
     """Download and start the new version. The caller then closes this one."""
     # A one-file build must not hand its temporary folder on to the new one.
     os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
-    if how == "installed":
+    if how != "source" and asset.get("name", "").endswith(".zip"):
+        with tempfile.TemporaryDirectory(prefix="zero-client-update-") as folder:
+            archive = download(asset, Path(folder))
+            unpack_app(archive, numbers(archive.stem.rsplit("-", 1)[-1])[-1])
+        subprocess.Popen([sys.executable], close_fds=True)
+    elif how == "installed":
         setup = download(asset, Path(tempfile.mkdtemp(prefix="zero-client-update-")))
         # Opened through the shell so Windows can ask for permission to install.
         os.startfile(setup, arguments="/SILENT /NORESTART /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /UPDATE")

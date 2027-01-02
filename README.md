@@ -16,8 +16,11 @@ Windows scaling still need to be tried on a PC.
 `dist\installer\ZeroClient-Setup-0.1.0.exe`.
 
 ## Updating
-Click the version at the bottom left, then **Update**. Zero Client closes, installs the newer build and
-reopens; settings and calibration are kept. Copies run from source cannot do this.
+Click the version at the bottom left, then **Update**. Usually only the app's own files are downloaded
+(under 1 MB) and Zero Client restarts: no installer and no Windows permission prompt. They are kept in
+`.zero-client\app` in your user folder, and if a new copy will not start, the one you installed is used.
+A full install is only needed when an update brings a new library. Settings and calibration are kept.
+Copies run from source cannot do this.
 
 ## Before you fish
 - In Roblox settings turn off **Higher Brightness**, **Higher Saturation** and **Wind Shake**.

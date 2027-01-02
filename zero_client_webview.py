@@ -14,6 +14,7 @@ from pathlib import Path
 from fisch_calibration import _PROFILE_NAME
 from fisch_enchants import NAMES as ENCHANT_NAMES, describe as describe_enchants
 from zero_client_calibration_service import CalibrationWorkspaceService
+import zero_client_boot as boot
 import zero_client_update as updates
 from zero_client_core import LOG_FILE, VERSION
 from zero_client_dpi import enable_windows_dpi_awareness
@@ -70,6 +71,7 @@ class ZeroClientBridge:
 
     # ---- dashboard --------------------------------------------------------
     def get_state(self):
+        boot.confirm()  # the page is asking, so this copy works
         def read():
             service = self._service
             stats, prefs = service.stats, service.automation_prefs
@@ -472,7 +474,8 @@ class ZeroClientBridge:
             release = updates.latest_release(VERSION, how)
             self._release = release
             return {"tag": release["tag"], "latest": release["latest"], "url": release["url"],
-                    "canInstall": how != "source" and release["asset"] is not None}
+                    "canInstall": how != "source" and release["asset"] is not None,
+                    "appOnly": release.get("appOnly", False)}
         return self._call(check, lock=False)  # network: keep Stop responsive
 
     def install_update(self):
@@ -490,7 +493,7 @@ class ZeroClientBridge:
             try:
                 updates.install(release["asset"], how)
                 self._service.logger.info("Updating to %s", release["tag"])
-                if how == "portable":
+                if how == "portable" or release["asset"]["name"].endswith(".zip"):
                     # Let this answer reach the page before the window goes.
                     threading.Timer(0.8, self.close).start()
                     restarting = True

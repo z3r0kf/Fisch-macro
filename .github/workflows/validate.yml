@@ -34,6 +34,28 @@ jobs:
         run: |
           if (!(Test-Path "dist/ZeroClient.exe")) { throw "Windows executable was not produced" }
           if ((Get-Item "dist/ZeroClient.exe").Length -lt 1000000) { throw "Executable is unexpectedly small" }
+      - name: Package the app-only update
+        run: python tools/make_app_update.py ${{ github.run_number }}
+      - name: Check the built program runs its own copy, then an update
+        shell: pwsh
+        run: |
+          $env:USERPROFILE = Join-Path $env:RUNNER_TEMP "ZeroClientSelfTest"
+          New-Item -ItemType Directory -Force $env:USERPROFILE | Out-Null
+          $env:ZERO_CLIENT_SELFTEST = Join-Path $env:RUNNER_TEMP "selftest.json"
+          function Run-SelfTest {
+            Remove-Item $env:ZERO_CLIENT_SELFTEST -ErrorAction SilentlyContinue
+            Start-Process -FilePath "dist/ZeroClient.exe" -Wait
+            Get-Content $env:ZERO_CLIENT_SELFTEST -Raw | ConvertFrom-Json
+          }
+          $first = Run-SelfTest
+          if ($first.version -ne "0.1.${{ github.run_number }}") { throw "Built-in copy reported $($first.version)" }
+          $newer = ${{ github.run_number }} + 1
+          python tools/make_app_update.py $newer "$env:RUNNER_TEMP/update"
+          python -c "import sys, pathlib, zero_client_update as u; u.unpack_app(pathlib.Path(sys.argv[1]), int(sys.argv[2]))" (Get-ChildItem "$env:RUNNER_TEMP/update/*.zip").FullName $newer
+          if ($LASTEXITCODE -ne 0) { throw "Could not unpack the update" }
+          $second = Run-SelfTest
+          if ($second.version -ne "0.1.$newer") { throw "The update was not used: $($second.version)" }
+          if (!$second.root.EndsWith("$newer")) { throw "The update's page was not used: $($second.root)" }
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
       - name: Build Windows installer
@@ -67,6 +89,7 @@ jobs:
           path: |
             dist/installer/ZeroClient-Setup-*.exe
             dist/ZeroClient.exe
+            dist/app/ZeroClient-App-*.zip
           if-no-files-found: error
 
   # The newest Python, for people who run from source.
@@ -100,7 +123,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = @((Get-ChildItem dist -Recurse -Filter "*.exe").FullName)
+          $files = @((Get-ChildItem dist -Recurse -Include "*.exe", "*.zip").FullName)
           gh release create "v0.1.${{ github.run_number }}" $files --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Zero Client 0.1.${{ github.run_number }} (test build)" --notes "Automatic build of ${{ github.sha }}. Not yet proven in Fisch."
           if ($LASTEXITCODE -ne 0) { throw "Publishing failed" }
 
