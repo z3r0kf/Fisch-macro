@@ -14,7 +14,7 @@ class CalibrationQualityReport:
     warnings: tuple[str, ...]
 
 
-def assess_calibration_quality(profile, detectors, templates) -> CalibrationQualityReport:
+def assess_calibration_quality(profile, detectors, templates, reel: bool = True) -> CalibrationQualityReport:
     """Check profile geometry, capture scale, colour channels and templates.
 
     This report is deliberately stricter than profile deserialization. It does
@@ -30,7 +30,7 @@ def assess_calibration_quality(profile, detectors, templates) -> CalibrationQual
         errors.append("Capture dimensions are not locked; save a fresh calibration frame.")
     regions = getattr(profile, "regions", None)
     shake = getattr(profile, "shake_required", True)
-    required = required_regions(shake)
+    required = required_regions(shake, reel)
     for stage in required:
         region = getattr(regions, stage, None) if regions is not None else None
         if region is None:
@@ -41,7 +41,8 @@ def assess_calibration_quality(profile, detectors, templates) -> CalibrationQual
             pixel_height = region.height * capture_size[1]
             if pixel_width < 8 or pixel_height < 8:
                 errors.append(f"{stage} region is too small at the saved capture size.")
-    if detectors is None or not getattr(detectors, "configured", False):
+    if detectors is None or not (detectors.configured if reel else
+                                 detectors.cast_target and detectors.cast_indicator):
         errors.append("One or more calibrated HSV detector channels are missing.")
     if templates is None:
         errors.append("Template store is unavailable.")

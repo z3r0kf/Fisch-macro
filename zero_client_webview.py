@@ -301,6 +301,7 @@ class ZeroClientBridge:
                 regions = templates = []
             return {
                 "rod": profile.name, "shake": profile.requires_shake,
+                "reel": service.settings.reel_minigame,
                 "custom": profile.minigame_type != "standard",
                 "regions": regions, "colours": colours,
                 "boxes": {name: dataclasses.asdict(getattr(loaded[0].regions, name))
@@ -312,6 +313,12 @@ class ZeroClientBridge:
                 "clip": clip,
             }
         return self._call(read)
+
+    def set_reel_minigame(self, enabled):
+        def save():
+            self._service.settings_store.update(reel_minigame=bool(enabled))
+            self._service.reload_settings()
+        return self._call(save)
 
     def _keep_on_top(self, allowed):
         """An always-on-top window would cover the game in the recording."""

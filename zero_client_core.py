@@ -38,6 +38,7 @@ class Settings:
  colour_tolerance:int=0
  reel_response_timeout_ms:int=350
  post_catch_delay_ms:int=1000
+ reel_minigame:bool=False  # off: the game reels the fish in by itself
 
 class SettingsStore:
  def __init__(self):

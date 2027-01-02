@@ -341,7 +341,8 @@ class ZeroClientService:
         if loaded is None:
             return [f"Calibrate the screen for {profile.name} first."]
         calibration, detectors = loaded
-        quality = assess_calibration_quality(calibration, detectors, self.template_store)
+        quality = assess_calibration_quality(calibration, detectors, self.template_store,
+                                             self.settings.reel_minigame)
         return list(quality.errors)
 
     # ---- capture ----------------------------------------------------------
@@ -555,7 +556,8 @@ class ZeroClientService:
             shake_stable_frames=max(1, min(30, round(settings.shake_delay_ms / 50))),
             reel_minimum_confidence=0.5 + max(1, min(100, settings.reel_sensitivity)) / 500.0,
             reel_response_timeout=max(0.1, min(1.5, settings.reel_response_timeout_ms / 1000.0)),
-            reel_lookahead=self.rod_notes.next_steering(profile.name))
+            reel_lookahead=self.rod_notes.next_steering(profile.name),
+            reel_minigame=settings.reel_minigame)
 
     def _identify_rod(self):
         match = identify_rod_profile(
@@ -778,10 +780,15 @@ class ZeroClientService:
                              and detectors.reel_target and detectors.progress_fill),
                 "catch": bool(regions.catch and "catch" in templates),
             }
+        if not self.settings.reel_minigame:
+            configured["cast"] = bool(loaded and loaded[0].regions.cast
+                                      and loaded[1].cast_target and loaded[1].cast_indicator)
         now = self.clock()
         result = []
         for key, label in (("cast", "Cast Detection"), ("bite", "Bite Detection"),
                            ("reel", "Reel Detection"), ("catch", "Catch Detection")):
+            if key in ("bite", "reel") and not self.settings.reel_minigame:
+                continue
             if not configured.get(key):
                 state = "setup"
             elif now - self.detector_seen.get(key, -1e9) < 2.0:
@@ -812,9 +819,10 @@ class ZeroClientService:
             raise RuntimeError("The window size differs from the calibrated size. Calibrate again.")
         self._remember("Detector test match: catch "
                        f"{signals.catch.confidence:.0%}, shake {signals.shake.confidence:.0%}")
+        reel = self.settings.reel_minigame
         return {"Cast meter": signals.cast.reading is not None,
-                "Reel bar": signals.reel.reading is not None,
-                "Progress": signals.progress.progress is not None,
+                "Reel bar": signals.reel.reading is not None if reel else None,
+                "Progress": signals.progress.progress is not None if reel else None,
                 "Catch message": signals.catch.detected,
                 "Shake button": signals.shake.detected if profile.requires_shake else None}
 
@@ -893,7 +901,8 @@ class ZeroClientService:
         result = check_clip(
             FischFrameAnalyzer(loaded[0], self._tuned(loaded[1]), self.template_store),
             (_open_picture(data) for data in clip), shake=profile.requires_shake,
-            lost=loaded[0].regions.failure is not None)
+            lost=loaded[0].regions.failure is not None,
+            reel=self.settings.reel_minigame)
         self.last_check = [f"{datetime.now():%H:%M} {profile.name}, {len(clip)} pictures"]
         self.last_check += [f"  {row['name']}: {row['summary']}" for row in result["rows"]]
         self.last_check += [f"  warning: {text}" for text in result["warnings"]]

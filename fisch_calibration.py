@@ -19,14 +19,21 @@ from fisch_vision import HSVRange
 SCHEMA_VERSION = 1
 
 
-def required_regions(shake_required: bool) -> list[str]:
+# The catch message is searched for on the whole screen, and never needs more
+# than this to count: the words sit over whatever the camera happens to show.
+WHOLE_SCREEN = NormalizedRegion(0.0, 0.0, 1.0, 1.0)
+CATCH_CONFIDENCE = 0.96
+
+
+def required_regions(shake_required: bool, reel: bool = True) -> list[str]:
     """Screen areas that must be marked before Auto Fishing can start.
 
     Bite, failure and rod_identity are optional: the reel minigame appearing is
     itself the bite, and a lost fish is inferred when the reel closes without a
     catch message.
     """
-    return ["cast", "reel", "progress", "catch"] + (["shake"] if shake_required else [])
+    return (["cast"] + (["reel", "progress"] if reel else []) + ["catch"]
+            + (["shake"] if shake_required else []))
 
 
 def required_templates(shake_required: bool) -> list[str]:

@@ -38,6 +38,8 @@ class Game:
         self.reel_frames = self.inside_frames = self.red_frames = self.perfect = 0
         self.releases = []
         self.shakes = True
+        self.automatic = False  # the game reels the fish in by itself
+        self.meter_hidden = False
 
     def go(self, phase):
         self.phase, self.since = phase, time.monotonic()
@@ -76,7 +78,7 @@ class Game:
             if self.phase == "shake" and left <= x <= left + 70 and top <= y <= top + 70:
                 self.bar, self.fill, self.speed, self.fish = 340.0, .3, 0.0, 385.0
                 self.retarget = 0.0
-                self.go("reel")
+                self.go("auto" if self.automatic else "reel")
 
     # picture --------------------------------------------------------------
     def advance(self):
@@ -91,6 +93,9 @@ class Game:
                 self.bar, self.fill, self.speed, self.fish = 340.0, .3, 0.0, 385.0
                 self.retarget = 0.0
                 self.go("reel")
+        elif self.phase == "auto" and now - self.since > 1.5:
+            self.caught += 1
+            self.go("result")
         elif self.phase == "reel":
             for _ in range(4):
                 part = step / 4
@@ -119,7 +124,7 @@ class Game:
             frame = Image.new("RGB", (W, H), (18, 52, 84))
             draw = ImageDraw.Draw(frame)
             draw.point((random.randrange(W), 0), fill=(random.randrange(255), 0, 0))
-            if phase == "cast":
+            if phase == "cast" and not self.meter_hidden:
                 draw.rectangle((800, 100, 824, 320), fill=(30, 30, 34))
                 draw.rectangle((803, 104, 821, 140), fill=(40, 220, 60))
                 draw.rectangle((803, int(self.marker), 821, 318), fill=(240, 240, 240))
@@ -172,7 +177,12 @@ class RealisticGameTests(ServiceTestCase):
         game.shakes = False
         self.play(game, shakes=False)
 
-    def play(self, game, shakes=True):
+    def test_game_that_reels_by_itself_even_with_no_cast_meter(self):
+        game = Game()
+        game.automatic = True
+        self.play(game, hide_meter=True)
+
+    def play(self, game, shakes=True, hide_meter=False):
         from zero_client_webview import ZeroClientBridge
         target = WindowTarget(hwnd=1, process_id=1, executable="RobloxPlayerBeta.exe",
                               title="Roblox", left=0, top=0, right=W, bottom=H, dpi=96,
@@ -183,6 +193,7 @@ class RealisticGameTests(ServiceTestCase):
             input_factory=lambda check: SafeInputController(
                 game, focus_check=check, max_hold_seconds=.5))
         bridge = ZeroClientBridge(service)
+        self.assertTrue(bridge.set_reel_minigame(not game.automatic)["ok"])
         if not shakes:
             result = bridge.save_rod_profile({"name": "Instant Rod", "shake_required": False})
             self.assertTrue(result["ok"], result.get("error"))
@@ -202,14 +213,18 @@ class RealisticGameTests(ServiceTestCase):
             save("region", "shake", box(150, 120, 650, 330), "shake-setup")
             save("template", "shake", box(300, 190, 370, 260), "shake-setup")
         game.bar, game.fish, game.fill = 300.0, 380.0, .5
-        save("region", "reel", box(198, 418, 762, 462), "reel")
-        save("colour", "reel_rectangle", box(320, 430, 350, 448), "reel")
-        save("colour", "reel_target", box(383, 428, 387, 450), "reel")
-        save("region", "progress", box(198, 470, 762, 486), "reel")
-        save("colour", "progress_fill", box(210, 474, 300, 481), "reel")
-        save("region", "catch", box(350, 50, 610, 110), "result")
-        save("template", "catch", box(372, 66, 528, 94), "result")
+        if game.automatic:
+            save("template", "catch", box(372, 66, 528, 94), "result")
+        else:
+            save("region", "reel", box(198, 418, 762, 462), "reel")
+            save("colour", "reel_rectangle", box(320, 430, 350, 448), "reel")
+            save("colour", "reel_target", box(383, 428, 387, 450), "reel")
+            save("region", "progress", box(198, 470, 762, 486), "reel")
+            save("colour", "progress_fill", box(210, 474, 300, 481), "reel")
+            save("region", "catch", box(350, 50, 610, 110), "result")
+            save("template", "catch", box(372, 66, 528, 94), "result")
         game.red_frames = 0
+        game.meter_hidden = hide_meter
         bridge.close_calibration()
         self.assertEqual(service.readiness(), [])
 
@@ -222,6 +237,12 @@ class RealisticGameTests(ServiceTestCase):
         state = bridge.get_state()["value"]
         self.assertGreaterEqual(state["catches"], 3, f"{game.phase}: {service.status_text}")
         self.assertEqual(state["losses"], 0)
+        if game.automatic:
+            self.assertGreaterEqual(len(game.clicks), 3)
+            self.assertIn("CATCH_CONFIRMATION", bridge.get_report()["value"])
+            bridge.stop_fishing()
+            self.assertFalse(game.held)
+            return
         self.assertGreaterEqual(game.perfect, 3, f"casts released inside the green zone; marker at release: {game.releases}")
         self.assertGreater(game.inside_frames / game.reel_frames, .6)
         self.assertEqual(len(game.clicks) >= 3, shakes)

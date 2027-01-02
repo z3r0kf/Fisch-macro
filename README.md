@@ -22,9 +22,11 @@ Windows scaling still need to be tried on a PC.
 
 ## First time
 1. Open Fisch in the Roblox desktop app (from roblox.com or the Microsoft Store) and hold your rod. The top right should say **Connected**.
-2. Press **Calibrate Screen**, then **Record a whole catch**. Cast, shake, reel and land one fish in
-   Roblox yourself, come back and press **Stop recording**. For each step, slide to that moment (the
-   arrows move one picture at a time) and drag a box. It moves to the next step by itself.
+2. Press **Calibrate Screen**, then **Record a whole catch**. Cast, shake and land one fish in Roblox
+   yourself, come back and press **Stop recording**. For each step, slide to that moment (the arrows move
+   one picture at a time) and drag a box. It moves to the next step by itself.
+   If your rod has a reel minigame, tick **My rod has a reel minigame** first. It is off by default,
+   for fish that reel in by themselves.
 3. Press **Check my recording** to see what each detector found in it. Draw again anything marked
    "Not seen" or warned about.
 4. Press **Test Detectors**, then **Start Fishing**.
@@ -32,8 +34,8 @@ Windows scaling still need to be tried on a PC.
 **F6** starts or stops. **F7** stops everything and releases the mouse. Fishing also stops if Roblox
 loses focus or you close the app. If you resize the Roblox window, calibrate again.
 
-The lost-fish steps are optional: without them, a reel that closes with no catch message counts as a
-lost fish.
+Anything unclear (no cast meter, no catch message for 90 seconds) casts again instead of stopping.
+Twenty misses in a row stop it.
 
 ## When something goes wrong
 Try one cast, then press **Copy report** on the Support or Logs page and paste the text where you are

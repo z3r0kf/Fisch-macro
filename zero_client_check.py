@@ -4,13 +4,15 @@ from __future__ import annotations
 STAGES = {"cast", "shake", "reel", "progress", "catch", "failure"}
 
 
-def check_clip(analyzer, frames, *, shake: bool, lost: bool) -> dict:
+def check_clip(analyzer, frames, *, shake: bool, lost: bool,
+               reel: bool = True) -> dict:
     """Count the pictures each detector recognises, and how close misses came."""
     names = [("cast", "Cast meter"), ("shake", "Shake button"), ("reel", "Reel bar"),
              ("progress", "Progress bar"), ("catch", "Catch message"),
              ("failure", "Lost-fish message")]
     names = [(key, name) for key, name in names
-             if (key != "shake" or shake) and (key != "failure" or lost)]
+             if (key != "shake" or shake) and (key != "failure" or lost)
+             and (key not in ("reel", "progress") or reel)]
     seen = {key: [] for key, _ in names}
     closest = {"shake": 0.0, "catch": 0.0, "failure": 0.0}
     total = 0

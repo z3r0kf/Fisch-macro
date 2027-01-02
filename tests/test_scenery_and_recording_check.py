@@ -132,7 +132,7 @@ class RecordingCheckTests(ServiceTestCase):
         self.assertTrue(result["ok"], result)
         rows = {row["name"]: row for row in result["value"]["rows"]}
         self.assertEqual(rows["Catch message"]["seen"], 6)
-        self.assertEqual(rows["Reel bar"]["seen"], 0)
+        self.assertNotIn("Reel bar", rows)  # this game reels by itself
         self.assertIn("Catch message: Seen in 6 of 13 pictures", build_report(service))
 
         service.template_store.delete("Standard Rod", "catch")

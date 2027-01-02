@@ -207,7 +207,7 @@ class BridgeTests(ServiceTestCase):
         state = self.bridge.get_state()
         self.assertTrue(state["ok"], state)
         self.assertEqual([d["state"] for d in state["value"]["detectors"]],
-                         ["setup"] * 4 + ["off"])
+                         ["setup"] * 2 + ["off"])  # no reel rows by default
         self.assertTrue(self.bridge.get_workspace_data()["ok"])
 
     def test_every_setting_is_validated_and_saved(self):

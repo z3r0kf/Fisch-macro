@@ -1,5 +1,12 @@
 # Changelog
 
+## 2027-01-02 — Games that reel by themselves, and fewer stops
+- No reel minigame by default: Zero Client clicks shake buttons, then waits for the catch message. Tick "My rod has a reel minigame" in Calibrate Screen if yours has one.
+- The catch words are searched for on the whole screen; there is no catch area box to draw.
+- A cast meter that cannot be seen no longer stops fishing: it lets go after a second and carries on.
+- Timeouts and unclear results now cast again. It still stops for F7, your own mouse or keyboard, Roblox losing focus or changing size, or 20 misses in a row.
+- Lost-fish steps removed from calibration.
+
 ## 2027-01-01 — Moving scenery and recording check
 - Catch, shake and lost-fish pictures boxed from a recording learn which pixels stay still and ignore the water and sky behind them. If that cannot be told safely, the whole picture is matched as before.
 - "Check my recording" runs every recorded picture through the detectors and warns about likely false matches. Copy report includes the results.

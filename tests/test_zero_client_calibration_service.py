@@ -82,9 +82,9 @@ class CalibrationWorkspaceServiceTests(unittest.TestCase):
             self.service.save_region("cast", {"x": .2, "y": .2, "width": .02, "height": .5})
         with self.assertRaisesRegex(ValueError, "too plain"):
             self.service.save_template("shake", {"x": 0, "y": 0, "width": .1, "height": .1})
-        self.service.save_region("catch", {"x": .2, "y": .2, "width": .3, "height": .5})
+        self.service.save_region("shake", {"x": .2, "y": .2, "width": .3, "height": .5})
         with self.assertRaisesRegex(ValueError, "inside the area"):
-            self.service.save_template("catch", {"x": .1, "y": .2, "width": .3, "height": .4})
+            self.service.save_template("shake", {"x": .1, "y": .2, "width": .3, "height": .4})
 
     def sampled(self, colours):
         self.frame = Image.new("RGB", (200, 100))

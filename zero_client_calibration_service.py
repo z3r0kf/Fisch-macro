@@ -12,7 +12,8 @@ import math
 
 from PIL import ImageStat
 
-from fisch_calibration import FischCalibration, FischCalibrationBundle, RegionSet
+from fisch_calibration import (
+    CATCH_CONFIDENCE, WHOLE_SCREEN, FischCalibration, FischCalibrationBundle, RegionSet)
 from fisch_calibration import required_regions, required_templates
 from fisch_detection import NormalizedRegion, detect_visual_template
 from zero_client_mask import learn_mask
@@ -166,6 +167,9 @@ class CalibrationWorkspaceService:
             raise ValueError("Template selection must be at least 4 × 4 captured pixels.")
         if profile.capture_size is not None and tuple(profile.capture_size) != frame.size:
             raise ValueError("The Roblox window changed size. Draw the area boxes again first.")
+        if stage == "catch":  # looked for anywhere on screen, so no area step
+            profile = replace(profile, capture_size=frame.size,
+                              regions=replace(profile.regions, catch=WHOLE_SCREEN))
         area = getattr(profile.regions, stage, None)
         if area is not None and (
                 left < round(area.x * frame.width) - 2
@@ -178,6 +182,8 @@ class CalibrationWorkspaceService:
             raise ValueError("That picture is too plain to recognise. "
                              "Include the words or the edge of the button.")
         self.template_store.save(rod.name, stage, picture)
+        if stage == "catch":
+            self.calibration_store.save(profile, detectors)
         ignored = self._ignore_scenery(rod, profile, stage, picture,
                                        (left, top, right, bottom), frame.size)
         return {**self.snapshot(), "sceneryIgnored": ignored}
@@ -189,10 +195,12 @@ class CalibrationWorkspaceService:
         if area is None:
             return True
         threshold = getattr(profile.thresholds, f"{stage}_confidence")
-        looked = range(0, count, max(1, count // 40))
+        if stage == "catch":  # judge it exactly as fishing will
+            threshold = min(threshold, CATCH_CONFIDENCE)
+        looked = range(0, count, max(1, count // 20))  # the whole screen is slow
         hits = sum(detect_visual_template(
             frame_at(index), area, picture, minimum_confidence=threshold,
-            mask=mask).detected for index in looked)
+            mask=mask, unique=stage != "catch").detected for index in looked)
         return hits > len(looked) / 2
 
     def _ignore_scenery(self, rod, profile, stage, picture, box, size) -> int:

@@ -8,7 +8,7 @@ and calibrated.
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 import time
 from typing import Callable
@@ -16,9 +16,10 @@ from typing import Callable
 from PIL import Image, ImageStat
 
 from fisch_calibration import (
-    FischCalibration, FischCalibrationBundle, required_regions, required_templates)
+    CATCH_CONFIDENCE, FischCalibration, FischCalibrationBundle, required_regions,
+    required_templates)
 from fisch_control import CastChargeController, ReelController, ShakePromptController
-from fisch_detection import TemplateStabilityGate
+from fisch_detection import TemplateDetection, TemplateStabilityGate
 from fisch_fishing_core import FishingState, FishingStateMachine, InvalidTransition
 from fisch_frame_analyzer import (
     COLOUR_CONFIDENCE, FischFrameAnalyzer, FischFrameSignals)
@@ -48,6 +49,11 @@ class FishingTimeouts:
     recovery_clear_timeout: float = 15.0
     # The catch message can appear a moment after the reel bar closes.
     result_grace: float = 3.0
+    # A cast meter that cannot be seen: hold this long, then let go regardless.
+    blind_cast: float = 1.0
+    blind_verify: float = 1.5
+    # No reel minigame: this long with no shake button and no catch, cast again.
+    catch_wait: float = 90.0
 
     def __post_init__(self):
         for name, value in self.__dict__.items():
@@ -106,7 +112,8 @@ class FischAutomationEngine:
         clock: Callable[[], float] = time.monotonic,
         screen_origin: tuple[int, int] = (0, 0),
         timeouts: FishingTimeouts | None = None,
-        max_recoveries: int = 3,
+        max_recoveries: int = 20,
+        reel_minigame: bool = True,
         auto_shake_enabled: bool = True,
         auto_reel_enabled: bool = True,
         perfect_cast_enabled: bool = True,
@@ -125,14 +132,15 @@ class FischAutomationEngine:
             raise ValueError("rod profile shake setting and calibration do not match")
         if calibration.capture_size is None:
             raise ValueError("capture dimensions are not calibrated")
-        needed_regions = required_regions(profile.requires_shake)
+        needed_regions = required_regions(profile.requires_shake, reel_minigame)
         missing_regions = [
             name for name in needed_regions
             if getattr(calibration.regions, name) is None
         ]
         if missing_regions:
             raise ValueError("missing calibrated regions: " + ", ".join(missing_regions))
-        if not detectors.configured:
+        if not (detectors.configured if reel_minigame
+                else detectors.cast_target and detectors.cast_indicator):
             raise ValueError("all cast/reel/progress HSV colours must be calibrated")
         needed_templates = required_templates(profile.requires_shake)
         saved_templates = set(templates.list_stages(profile.name))
@@ -158,8 +166,8 @@ class FischAutomationEngine:
             if sample.width < 4 or sample.height < 4 or ImageStat.Stat(sample).stddev[0] < 2.0:
                 raise ValueError(
                     f"{stage} template has too little visual detail; recapture a tighter UI sample")
-        if type(max_recoveries) is not int or not 1 <= max_recoveries <= 10:
-            raise ValueError("max_recoveries must be an integer from 1 to 10")
+        if type(max_recoveries) is not int or not 1 <= max_recoveries <= 50:
+            raise ValueError("max_recoveries must be an integer from 1 to 50")
         if (len(screen_origin) != 2
                 or any(type(value) is not int or not -32768 <= value <= 32767
                        for value in screen_origin)):
@@ -188,6 +196,9 @@ class FischAutomationEngine:
         self.clock = clock
         self.timeouts = timeouts or FishingTimeouts()
         self.max_recoveries = max_recoveries
+        self.reel_minigame = bool(reel_minigame)
+        self._shake_seen_at = 0.0
+        self._catch_stale, self._stale_gone = False, 0
         self._next_cast_not_before = 0.0
         self.analyzer = analyzer or FischFrameAnalyzer(calibration, detectors, templates)
         self.machine = FishingStateMachine(shake_required=profile.requires_shake)
@@ -223,7 +234,8 @@ class FischAutomationEngine:
         self.minigame_gate = TemplateStabilityGate(
             thresholds.stable_frames, thresholds.reel_confidence)
         self.catch_gate = TemplateStabilityGate(
-            thresholds.stable_frames, thresholds.catch_confidence)
+            thresholds.stable_frames,
+            min(thresholds.catch_confidence, CATCH_CONFIDENCE))
         self.failure_gate = TemplateStabilityGate(
             thresholds.stable_frames, thresholds.failure_confidence)
         self.state_started_at = clock()
@@ -341,6 +353,9 @@ class FischAutomationEngine:
         return EngineUpdate(self.state, self.last_reason, passive=self.passive_snapshot)
 
     def _timeout_for(self, state: FishingState) -> float | None:
+        if (not self.reel_minigame
+                and state in {FishingState.SHAKING, FishingState.DETECTING_BITE}):
+            return None  # waiting is timed from the last shake button instead
         return {
             FishingState.CAST_CHARGE: self.timeouts.cast_charge,
             FishingState.CAST_VERIFY: self.timeouts.cast_verify,
@@ -375,6 +390,17 @@ class FischAutomationEngine:
             self.last_reason = reason
         self.last_reason = reason
         self.metrics.errors += 1
+
+    def _let_go(self, reason: str) -> None:
+        self.cast_controller.cancel()
+        self._transition(FishingState.CAST_VERIFY, reason)
+
+    def _retry(self, reason: str) -> None:
+        self.machine.recover()
+        self.state_started_at = self.clock()
+        self.last_reason = reason
+        self.state_history.append(FishingStateEvent(
+            self.state_started_at, FishingState.RECOVERY, self.machine.state, reason))
 
     def _recover(self, reason: str) -> None:
         self.recovery_count += 1
@@ -417,7 +443,9 @@ class FischAutomationEngine:
                 FishingState.DETECTING_BITE: waiting,
                 FishingState.WAITING_FOR_MINIGAME: {"minigame"},
                 FishingState.REELING: (
-                    {"reel", "progress", "progress_ui", "minigame", "catch", "failure"}
+                    {"reel", "progress", "progress_ui", "minigame"}
+                    # The whole-screen catch search is slow: only once the reel has gone.
+                    | ({"catch", "failure"} if self._minigame_absent_frames else set())
                     if self.auto_reel_enabled else {"catch", "failure", "minigame"}),
                 FishingState.CATCH_CONFIRMATION: {
                     "catch", "failure", "minigame", "cast_ui", "progress_ui"},
@@ -425,27 +453,42 @@ class FischAutomationEngine:
                     "cast", "cast_ui", "shake", "bite", "minigame",
                     "catch", "failure", "progress_ui"},
             }.get(self.state, set())
+            if not self.reel_minigame:
+                analysis_stages = {
+                    FishingState.SHAKING: (
+                        {"shake", "catch"} if self.auto_shake_enabled else {"catch"}),
+                    FishingState.DETECTING_BITE: {"catch"},
+                    FishingState.CATCH_CONFIRMATION: {"catch"},
+                    FishingState.RECOVERY: {"cast", "shake", "catch"},
+                }.get(self.state, analysis_stages)
             self.inputs.manual_input_expected = (
                 (self.state == FishingState.SHAKING and not self.auto_shake_enabled)
                 or (self.state == FishingState.REELING and not self.auto_reel_enabled))
             signals = self.analyzer.detect(frame, stages=analysis_stages)
+            if self._catch_stale and "catch" in analysis_stages:
+                if signals.catch.detected:
+                    self._stale_gone = 0
+                    signals = replace(signals, catch=TemplateDetection(
+                        False, None, 0.0, "the same message is still on screen"))
+                else:
+                    self._stale_gone += 1
+                    self._catch_stale = self._stale_gone < 2
             if self.state == FishingState.REELING:
                 self.passive_snapshot = self.rod_runtime.update(self.clock())
             elapsed = self.clock() - self.state_started_at
             timeout = self._timeout_for(self.state)
             if (self.state == FishingState.RECOVERY
                     and elapsed > self.timeouts.recovery_clear_timeout):
-                self._enter_error("recovery UI did not clear; stopped to avoid an unsafe recast")
+                # Do not count a message that never leaves as another fish.
+                self._catch_stale = signals.catch.detected
+                self._retry("the catch picture stays on screen; casting again and ignoring it "
+                            "until it goes" if self._catch_stale
+                            else "something stayed on screen; casting again anyway")
                 return EngineUpdate(self.state, self.last_reason, signals)
             if timeout is not None and elapsed > timeout:
                 reason = f"{self.state.value.lower()} timed out after {elapsed:.1f}s"
-                if self.state in {
-                        FishingState.CATCH_CONFIRMATION,
-                        FishingState.CAST_CHARGE,
-                        FishingState.WAITING_FOR_MINIGAME,
-                        FishingState.REELING}:
-                    self._enter_error(
-                        reason + "; stopping rather than risking a recast without a confirmed result")
+                if self.state == FishingState.CAST_CHARGE:
+                    self._let_go("cast held as long as allowed; carrying on")
                 else:
                     self._recover(reason)
                 return EngineUpdate(self.state, self.last_reason, signals)
@@ -463,18 +506,18 @@ class FischAutomationEngine:
             elif self.state == FishingState.CAST_CHARGE:
                 if signals.cast.reading is None:
                     # Timed from the last good reading, so one bad frame in the
-                    # middle of a charge does not stop the macro.
-                    last_seen = (self._cast_last_seen if self._cast_last_seen is not None
-                                 else self.cast_controller.started_at)
-                    missing_for = (self.clock() - last_seen
-                                   if last_seen is not None else self.timeouts.cast_detection_grace)
-                    if missing_for > self.timeouts.cast_detection_grace:
-                        self._enter_error(
-                            "cast meter was not confidently detected while charging; "
-                            "input released and automation disarmed rather than guessing whether "
-                            "a cast occurred")
+                    # middle of a charge does not cut the cast short.
+                    seen = self._cast_last_seen
+                    if seen is None:
+                        waited, allowed = elapsed, min(self.timeouts.blind_cast,
+                                                       self.timeouts.cast_charge)
                     else:
-                        self.inputs.hold_left()  # short render grace only; never wait indefinitely
+                        waited = self.clock() - seen
+                        allowed = self.timeouts.cast_detection_grace
+                    if waited >= allowed:
+                        self._let_go("cast meter not seen; let go and carrying on")
+                    else:
+                        self.inputs.hold_left()
                 else:
                     # The calibrated cast meter is the positive evidence that
                     # the cast UI appeared. Record it before releasing; the
@@ -485,7 +528,7 @@ class FischAutomationEngine:
                     if result.status == "released":
                         self._transition(FishingState.CAST_VERIFY, result.reason)
                     elif result.status == "timeout":
-                        self._recover(result.reason)
+                        self._transition(FishingState.CAST_VERIFY, result.reason)
             elif self.state == FishingState.CAST_VERIFY:
                 if signals.cast.reading is not None or signals.cast_ui.detected:
                     self._cast_ui_seen = True
@@ -494,11 +537,32 @@ class FischAutomationEngine:
                     self._cast_absent_frames += 1
                 # A missing prompt is not proof that a cast happened. Require
                 # positive evidence that the cast UI appeared, then cleared.
-                if self._cast_ui_seen and self._cast_absent_frames >= 2:
-                    next_state = (
+                cleared = self._cast_ui_seen and self._cast_absent_frames >= 2
+                unseen = not self._cast_ui_seen and elapsed >= self.timeouts.blind_verify
+                if cleared or unseen:
+                    self._shake_seen_at = self.clock()
+                    self._transition(
                         FishingState.SHAKING if self.profile.requires_shake
-                        else FishingState.DETECTING_BITE)
-                    self._transition(next_state, "cast UI appeared and cleared; cast verified")
+                        else FishingState.DETECTING_BITE,
+                        "cast UI appeared and cleared; cast verified" if cleared
+                        else "cast meter never seen; watching for the fish anyway")
+            elif (not self.reel_minigame
+                    and self.state in {FishingState.SHAKING, FishingState.DETECTING_BITE}):
+                # The game reels by itself: click shake buttons until the catch
+                # message shows up.
+                if self.catch_gate.update(signals.catch):
+                    self.shake_controller.reset()
+                    self.catch_gate.reset()
+                    self._catch_absent_frames = 0
+                    self._transition(FishingState.CATCH_CONFIRMATION,
+                                     "explicit catch result detected")
+                else:
+                    if self.state == FishingState.SHAKING and self.auto_shake_enabled:
+                        # Only a fresh click shows the game is still busy.
+                        if self.shake_controller.update(signals.shake):
+                            self._shake_seen_at = self.clock()
+                    if self.clock() - self._shake_seen_at > self.timeouts.catch_wait:
+                        self._recover("no catch message appeared; casting again")
             elif (self.state in {FishingState.SHAKING, FishingState.DETECTING_BITE}
                     and not self.has_bite and self.minigame_gate.update(signals.minigame)):
                 self.shake_controller.reset()
@@ -580,9 +644,7 @@ class FischAutomationEngine:
                                 self.metrics.failures_confirmed += 1
                                 self._recover("fish lost: the reel closed and no catch message appeared")
                             else:
-                                self._enter_error(
-                                    "reel minigame disappeared without a confirmed catch or "
-                                    "reliable line-snap evidence; disarmed to prevent unsafe recast")
+                                self._recover("the reel closed with no result; casting again")
                     elif not self.auto_reel_enabled:
                         self.reel_controller.pause()
                     elif progress_valid and progress.progress <= 0.005:
@@ -595,9 +657,8 @@ class FischAutomationEngine:
                         if self._progress_complete_at is None:
                             self._progress_complete_at = self.clock()
                         elif self.clock() - self._progress_complete_at > self.timeouts.catch_result_timeout:
-                            self._enter_error(
-                                "progress reached full but no explicit catch result appeared; "
-                                "stopped without recasting")
+                            self._recover(
+                                "progress reached full but no catch message appeared")
                     else:
                         if self._progress_complete_at is not None:
                             # A confirmed progress rollback means the fish was
@@ -609,7 +670,7 @@ class FischAutomationEngine:
                             decision = self.reel_controller.update(
                                 signals.reel.reading, progress=signals.progress)
                             if decision.reason.startswith("reel input "):
-                                self._enter_error(decision.reason)
+                                self._recover(decision.reason)
             elif self.state == FishingState.CATCH_CONFIRMATION:
                 if (signals.catch.detected or signals.failure.detected
                         or signals.minigame.detected or signals.cast_ui.detected
@@ -640,12 +701,7 @@ class FischAutomationEngine:
                     self._recovery_clear_frames += 1
                 if (elapsed >= self.timeouts.recovery_delay
                         and self._recovery_clear_frames >= 2):
-                    previous = self.machine.state
-                    self.machine.recover()
-                    self.state_started_at = self.clock()
-                    self.last_reason = "recovery delay complete and game UI clear; retrying"
-                    self.state_history.append(FishingStateEvent(
-                        self.state_started_at, previous, self.machine.state, self.last_reason))
+                    self._retry("recovery delay complete and game UI clear; retrying")
             return EngineUpdate(self.state, self.last_reason, signals, self.passive_snapshot)
         except Exception as exc:
             self._enter_error(f"automation error: {exc}")

@@ -143,6 +143,7 @@ class EndToEndTests(ServiceTestCase):
             input_factory=lambda check: SafeInputController(
                 game, focus_check=check, max_hold_seconds=.5))
         bridge = ZeroClientBridge(service)
+        self.assertTrue(bridge.set_reel_minigame(True)["ok"])
 
         def save(kind, name, rect, phase):
             service.frozen_frame = game.render(phase)

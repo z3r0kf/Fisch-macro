@@ -5,6 +5,8 @@ It reports measurements only; it never sends game input.
 """
 from __future__ import annotations
 
+import time
+
 from dataclasses import dataclass, field
 
 from PIL import Image
@@ -47,6 +49,7 @@ class FischFrameAnalyzer:
         self.calibration = calibration
         self.detectors = detectors
         self.templates = FischTemplateAnalyzer(calibration, templates, stride=stride)
+        self._catch_hit, self._catch_looked = False, 0.0
         self._bar_width: float | None = None
 
     def detect(self, frame: Image.Image, *,
@@ -110,6 +113,13 @@ class FischFrameAnalyzer:
                 shake_result.confidence, shake_result.reason)
         else:
             shake = ShakePromptDetection(False, None, 0.0, "shake not requested this frame")
+        # Waiting on a game that reels by itself: while a shake button is up
+        # there is nothing caught yet, so skip the slow whole-screen search.
+        # Still look about once a second, so a picture that wrongly matches the
+        # shake button cannot hide real catches for ever.
+        if (requested == {"shake", "catch"} and shake.detected and not self._catch_hit
+                and time.monotonic() - self._catch_looked < 1.0):
+            requested = {"shake"}
         bite = (self.templates.detect(frame, "bite").detection
                 if "bite" in requested else missing_template("bite"))
         need_minigame = "minigame" in requested
@@ -177,6 +187,8 @@ class FischFrameAnalyzer:
                  if "catch" in requested else missing_template("catch"))
         failure = (self.templates.detect(frame, "failure").detection
                    if "failure" in requested else missing_template("failure"))
+        if "catch" in requested:
+            self._catch_hit, self._catch_looked = catch.detected, time.monotonic()
         return FischFrameSignals(
             cast=cast, cast_ui=cast_ui, shake=shake, bite=bite,
             minigame=minigame, reel=reel, progress=progress,

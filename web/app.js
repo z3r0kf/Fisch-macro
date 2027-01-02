@@ -502,18 +502,15 @@ const STEPS = [
   { group: "1. Cast meter", key: "cast", kind: "colour", name: "cast_indicator", zoom: "cast", title: "Pick the colour that rises", text: "Drag a tiny box inside the fill (or marker) that moves up the meter towards the green zone." },
   { group: "2. Shake", key: "shake", shake: true, kind: "region", name: "shake", title: "Box where shake buttons appear", text: "Find a moment with a shake button showing. Drag a large box covering every place the button can pop up." },
   { group: "2. Shake", key: "shake", shake: true, kind: "template", name: "shake", title: "Box one shake button", text: "Drag a tight box around the shake button itself." },
-  { group: "3. Reel", key: "reel", kind: "region", name: "reel", title: "Box the reel bar", text: "Find a moment in the reeling minigame. Drag a box around the whole horizontal bar." },
-  { group: "3. Reel", key: "reel", kind: "colour", name: "reel_rectangle", zoom: "reel", title: "Pick the white bar colour", text: "Choose a picture where the fish is inside your bar, so the bar is white, not red. Drag a small box inside it and avoid the fish icon." },
-  { group: "3. Reel", key: "reel", kind: "colour", name: "reel_target", zoom: "reel", title: "Pick the fish colour", text: "Drag a tiny box inside the fish marker you have to follow." },
-  { group: "4. Progress", key: "progress", kind: "region", name: "progress", title: "Box the progress bar", text: "Drag a box around the whole progress bar under the reel, including the empty part." },
-  { group: "4. Progress", key: "progress", kind: "colour", name: "progress_fill", zoom: "progress", title: "Pick the progress fill colour", text: "Drag a tiny box inside the filled part of the progress bar." },
-  { group: "5. Catch message", key: "catch", kind: "region", name: "catch", title: "Box where the catch message appears", text: "Find the moment you landed the fish. Drag a box around the area where the catch message shows." },
-  { group: "5. Catch message", key: "catch", kind: "template", name: "catch", zoom: "catch", title: "Box the words that never change", text: "Drag a tight box around wording that is the same for every fish. Leave out the fish name and weight." },
-  { group: "Optional: lost fish", key: "failure", optional: true, kind: "region", name: "failure", title: "Box the lost-fish message", text: "Fisch shows \"It got away..\" above your character when a fish escapes. Box that area, keeping the camera still. If you skip this, the reel closing without a catch message counts as a lost fish." },
-  { group: "Optional: lost fish", key: "failure", optional: true, kind: "template", name: "failure", zoom: "failure", title: "Box the lost-fish words", text: "Drag a tight box around the fixed wording." },
+  { group: "3. Reel", key: "reel", reel: true, kind: "region", name: "reel", title: "Box the reel bar", text: "Find a moment in the reeling minigame. Drag a box around the whole horizontal bar." },
+  { group: "3. Reel", key: "reel", reel: true, kind: "colour", name: "reel_rectangle", zoom: "reel", title: "Pick the white bar colour", text: "Choose a picture where the fish is inside your bar, so the bar is white, not red. Drag a small box inside it and avoid the fish icon." },
+  { group: "3. Reel", key: "reel", reel: true, kind: "colour", name: "reel_target", zoom: "reel", title: "Pick the fish colour", text: "Drag a tiny box inside the fish marker you have to follow." },
+  { group: "4. Progress", key: "progress", reel: true, kind: "region", name: "progress", title: "Box the progress bar", text: "Drag a box around the whole progress bar under the reel, including the empty part." },
+  { group: "4. Progress", key: "progress", reel: true, kind: "colour", name: "progress_fill", zoom: "progress", title: "Pick the progress fill colour", text: "Drag a tiny box inside the filled part of the progress bar." },
+  { group: "5. Catch message", key: "catch", kind: "template", name: "catch", title: "Box the words “You caught”", text: "Find the moment you landed a fish. Drag a tight box around just the words that are the same every time, such as “You caught”. Leave out the fish name and weight. The whole screen is searched, so the message can appear anywhere." },
 ];
 let wizard = null;
-const stepShown = s => !s.shake || wizard.status.shake;
+const stepShown = s => (!s.shake || wizard.status.shake) && (!s.reel || wizard.status.reel);
 const stepDone = s => wizard.status[s.kind === "region" ? "regions" : s.kind === "colour" ? "colours" : "templates"].includes(s.name);
 const stepNeeded = s => stepShown(s) && !s.optional && !stepDone(s);
 
@@ -563,6 +560,7 @@ function renderWizard() {
   });
   $("wizard-steps").innerHTML = html;
   $("wizard-steps").querySelector(".current")?.scrollIntoView({ block: "nearest" });
+  $("reel-minigame").checked = status.reel;
   $("step-title").textContent = step.title;
   $("step-text").textContent = step.text;
   $("step-next").textContent = stepDone(step) ? "Next" : "Skip";
@@ -712,6 +710,14 @@ $("check-recording").onclick = async () => {
   const rows = result.value.rows.map(r => `<div class="setting-row"><strong>${esc(r.name)}</strong><span class="${r.seen ? "good" : "bad"}">${esc(r.summary)}</span></div>`).join("");
   const warnings = result.value.warnings.map(w => `<p class="message">${esc(w)}</p>`).join("");
   dialog({ title: "Recording check", body: `${rows}${warnings}<p class="note">“Seen” means the detector found it in at least one recorded picture. Nothing was clicked. Copy report includes these results.</p>`, cancel: "" });
+};
+$("reel-minigame").onchange = async e => {
+  await api("set_reel_minigame", e.target.checked);
+  const status = await api("calibration_status");
+  if (!wizard || !status.ok) return;
+  wizard.status = status.value;
+  if (!stepShown(STEPS[wizard.index])) wizard.index = Math.max(0, STEPS.findIndex(stepNeeded));
+  renderWizard();
 };
 $("record-stop").onclick = () => api("stop_clip");
 $("freeze").onclick = async () => {

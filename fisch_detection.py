@@ -462,6 +462,7 @@ def detect_visual_template(
     minimum_confidence: float = 0.94,
     stride: int = 24,
     mask=None,
+    unique: bool = True,
 ) -> TemplateDetection:
     """Find a same-scale UI template with vectorized coarse-to-fine matching.
 
@@ -488,7 +489,8 @@ def detect_visual_template(
 
     if mask is not None and np is not None and mask.shape == (th, tw):
         best, second, best_xy = _masked_match(search, needle, mask)
-        return _template_result(frame, region, (tw, th), best, second, best_xy,
+        return _template_result(frame, region, (tw, th), best,
+                                second if unique else float("inf"), best_xy,
                                 minimum_confidence)
 
     scale = 0.25 if tw >= 16 and th >= 16 else 1.0
