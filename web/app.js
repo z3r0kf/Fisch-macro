@@ -512,7 +512,7 @@ const STEPS = [
   { group: "1. Cast meter", key: "cast", kind: "region", name: "cast", title: "Box the cast meter area", text: "Find the moment you were charging a cast. Drag a box around the whole cast meter, with a little space around it." },
   { group: "1. Cast meter", key: "cast", kind: "colour", name: "cast_target", zoom: "cast", title: "Pick the green zone colour", text: "Drag a tiny box inside the green (perfect) zone of the meter. Include only green." },
   { group: "1. Cast meter", key: "cast", kind: "colour", name: "cast_indicator", zoom: "cast", title: "Pick the colour that rises", text: "Drag a tiny box inside the fill (or marker) that moves up the meter towards the green zone." },
-  { group: "2. Shake", key: "shake", shake: true, kind: "region", name: "shake", title: "Box where shake buttons appear", text: "Find a moment with a shake button showing. Drag a large box covering every place the button can pop up." },
+  { group: "2. Shake", key: "shake", shake: true, kind: "region", name: "shake", title: "Box where shake buttons appear", text: "Find a moment with a shake button showing. Drag a large box covering every place the button can pop up. It does not always appear: if yours never did, press Skip and fishing still works, without clicking shake buttons." },
   { group: "2. Shake", key: "shake", shake: true, kind: "template", name: "shake", title: "Box one shake button", text: "Drag a tight box around the shake button itself." },
   { group: "3. Reel", key: "reel", reel: true, kind: "region", name: "reel", title: "Box the reel bar", text: "Find a moment in the reeling minigame. Drag a box around the whole horizontal bar." },
   { group: "3. Reel", key: "reel", reel: true, kind: "colour", name: "reel_rectangle", zoom: "reel", title: "Pick the white bar colour", text: "Choose a picture where the fish is inside your bar, so the bar is white, not red. Drag a small box inside it and avoid the fish icon." },
@@ -559,7 +559,7 @@ function say(text, cls = "") {
 function renderWizard() {
   const { status, index } = wizard;
   const step = STEPS[index];
-  const left = STEPS.filter(stepNeeded).length;
+  const left = STEPS.filter(s => stepNeeded(s) && !s.shake).length; // shake is optional
   const progress = left ? `${left} step${left === 1 ? "" : "s"} left` : "All required steps done";
   $("calibration-summary").textContent = status.resized
     ? `${status.rod} · ${progress}. The Roblox window changed size, so draw the boxes and button pictures again.`

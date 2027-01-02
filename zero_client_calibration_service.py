@@ -112,12 +112,12 @@ class CalibrationWorkspaceService:
 
     def snapshot(self):
         rod, frame, profile, detectors = self._context()
-        required = required_regions(profile.shake_required)
+        required = required_regions()
         missing_regions = [name for name in required if getattr(profile.regions, name) is None]
         colour_names = tuple(COLOUR_STAGES)
         missing_colours = [name for name in colour_names if getattr(detectors, name) is None]
         saved_templates = self.template_store.list_stages(rod.name)
-        missing_templates = [name for name in required_templates(profile.shake_required)
+        missing_templates = [name for name in required_templates()
                              if name not in saved_templates]
         return {
             "rod": rod.name,

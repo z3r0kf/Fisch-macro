@@ -130,6 +130,40 @@ class AutomationEngineTests(unittest.TestCase):
             perfect_cast_enabled=perfect_cast_enabled,
         )
 
+    def test_a_cast_records_the_bite_colour_and_the_catch(self):
+        from dataclasses import replace
+        calibration = replace(self.calibration, capture_size=(640, 480))
+        water = Image.new("RGB", (640, 480), (40, 90, 140))
+        bite = water.copy()
+        draw = ImageDraw.Draw(bite)
+        draw.rectangle((312, 120, 327, 179), fill=(250, 220, 20))
+        draw.rectangle((312, 188, 327, 203), fill=(250, 220, 20))
+        engine = FischAutomationEngine(
+            self.profile, calibration, self.detectors, self.store, self.inputs,
+            analyzer=FakeAnalyzer([]), clock=self.clock, reel_minigame=False)
+        engine.start()
+
+        def run(frame, seconds=0.2, **signals):
+            engine.analyzer.sequence = [with_signals(**signals)]
+            self.clock.advance(seconds)
+            engine.process_frame(frame)
+
+        for _ in range(20):
+            run(water)
+            if engine.state == FishingState.SHAKING:
+                break
+        self.assertEqual(engine.state, FishingState.SHAKING)
+        run(bite)
+        run(bite)
+        self.assertEqual(engine.state, FishingState.SHAKING)  # a "!" alone catches nothing
+        self.assertEqual(engine.metrics.catches_confirmed, 0)
+        run(water, catch=td(True, (1, 1, 9, 9)))
+        run(water, catch=td(True, (1, 1, 9, 9)))
+        self.assertEqual(engine.state, FishingState.CATCH_CONFIRMATION)
+        record = engine.casts[0]
+        self.assertEqual((record.bite.colour, record.result), ("yellow", "caught"))
+        self.assertIn("Legendary", record.describe())
+
     def test_profile_thresholds_configure_temporal_stability_gates(self):
         thresholds = DetectorThresholds(
             shake_confidence=0.91, bite_confidence=0.92,

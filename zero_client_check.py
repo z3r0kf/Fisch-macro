@@ -1,6 +1,8 @@
 """Try a calibration on a recording before letting it near the mouse."""
 from __future__ import annotations
 
+from fisch_bite_mark import BiteWatcher
+
 STAGES = {"cast", "shake", "reel", "progress", "catch", "failure"}
 
 
@@ -16,8 +18,12 @@ def check_clip(analyzer, frames, *, shake: bool, lost: bool,
     seen = {key: [] for key, _ in names}
     closest = {"shake": 0.0, "catch": 0.0, "failure": 0.0}
     total = 0
+    watcher, marks = BiteWatcher(frames_needed=1), []  # pictures are half a second apart
     for index, frame in enumerate(frames):
         total += 1
+        mark = watcher.update(frame)
+        if mark:
+            marks.append((index + 1, mark))
         signals = analyzer.detect(frame, stages=STAGES)
         found = {"cast": signals.cast.reading is not None,
                  "shake": signals.shake.detected,
@@ -38,6 +44,14 @@ def check_clip(analyzer, frames, *, shake: bool, lost: bool,
         summary = (f"Seen in {len(pictures)} of {total} pictures{match}" if pictures
                    else f"Not seen{match}")
         rows.append({"name": name, "seen": len(pictures), "summary": summary})
+
+    if marks:
+        picture, mark = marks[0]
+        summary = (f"Seen in {len(marks)} of {total} pictures; first at picture {picture}: "
+                   f"{mark.colour} ({mark.rarity}); {mark.detail}")
+    else:
+        summary = "Not seen"
+    rows.append({"name": "! over your head", "seen": len(marks), "summary": summary})
 
     warnings = []
     reel = set(seen.get("reel", []))

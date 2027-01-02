@@ -17,17 +17,10 @@ class CalibrationTests(unittest.TestCase):
         self.assertFalse(profile.is_calibrated)
         self.assertFalse(profile.can_use_standard_handler)
 
-    def test_standard_profile_requires_shake_region(self):
-        regions = RegionSet(
-            cast=NormalizedRegion(.1, .1, .2, .2),
-            bite=NormalizedRegion(.1, .1, .2, .2),
-            reel=NormalizedRegion(.1, .1, .2, .2),
-            progress=NormalizedRegion(.1, .1, .2, .2),
-            catch=NormalizedRegion(.1, .1, .2, .2),
-            failure=NormalizedRegion(.1, .1, .2, .2),
-        )
-        self.assertFalse(FischCalibration("Rod", regions=regions).is_calibrated)
-        self.assertTrue(FischCalibration("Rod", shake_required=False, regions=regions).is_calibrated)
+    def test_shake_boxes_are_optional_because_buttons_do_not_always_show(self):
+        box = NormalizedRegion(.1, .1, .2, .2)
+        regions = RegionSet(cast=box, reel=box, progress=box, catch=box)
+        self.assertTrue(FischCalibration("Rod", regions=regions).is_calibrated)
 
     def test_bite_and_failure_regions_are_optional(self):
         regions = RegionSet(

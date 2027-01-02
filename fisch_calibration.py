@@ -25,20 +25,19 @@ WHOLE_SCREEN = NormalizedRegion(0.0, 0.0, 1.0, 1.0)
 CATCH_CONFIDENCE = 0.96
 
 
-def required_regions(shake_required: bool, reel: bool = True) -> list[str]:
+def required_regions(reel: bool = True) -> list[str]:
     """Screen areas that must be marked before Auto Fishing can start.
 
-    Bite, failure and rod_identity are optional: the reel minigame appearing is
-    itself the bite, and a lost fish is inferred when the reel closes without a
-    catch message.
+    Shake buttons do not always appear, so their boxes are optional. So are bite,
+    failure and rod_identity: the reel minigame appearing is itself the bite, and
+    a lost fish is inferred when the reel closes without a catch message.
     """
-    return (["cast"] + (["reel", "progress"] if reel else []) + ["catch"]
-            + (["shake"] if shake_required else []))
+    return ["cast"] + (["reel", "progress"] if reel else []) + ["catch"]
 
 
-def required_templates(shake_required: bool) -> list[str]:
+def required_templates() -> list[str]:
     """Pictures that must be captured. Cast/reel/progress use colour instead."""
-    return ["catch"] + (["shake"] if shake_required else [])
+    return ["catch"]
 _PROFILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _'()+.-]{0,63}$")
 
 
@@ -53,9 +52,8 @@ class RegionSet:
     failure: NormalizedRegion | None = None
     rod_identity: NormalizedRegion | None = None
 
-    def ready_for_standard_fishing(self, shake_required: bool = True) -> bool:
-        return all(getattr(self, name) is not None
-                   for name in required_regions(shake_required))
+    def ready_for_standard_fishing(self) -> bool:
+        return all(getattr(self, name) is not None for name in required_regions())
 
 
 @dataclass(frozen=True)
@@ -119,7 +117,7 @@ class FischCalibration:
 
     @property
     def is_calibrated(self) -> bool:
-        return self.regions.ready_for_standard_fishing(self.shake_required)
+        return self.regions.ready_for_standard_fishing()
 
     @property
     def can_use_standard_handler(self) -> bool:

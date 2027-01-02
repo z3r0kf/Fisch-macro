@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027-01-02 — The "!" over your head
+- While waiting for a fish, Zero Client looks for a new "!" above your character and reads its colour. It is shown in Recent Activity and kept for this session in Copy report. It clicks nothing and counts no catch.
+- "Check my recording" says whether it found the "!" and what colour it read.
+- The shake steps can be skipped: the button does not always appear.
+- Tried on drawn test pictures only, not yet on the real game.
+
 ## 2027-01-02 — Updates without reinstalling
 - The Update button downloads only the app's code and page, then restarts. Installing once more is needed to get the part that does this.
 - A copy that fails to load, or never shows its window, is dropped in favour of the installed one. A newer installer always wins.

@@ -125,13 +125,17 @@ def build_report(service) -> str:
         lines.append("What happened (newest last):")
         lines.extend(f"  {entry}" for entry in list(service.history) or ["nothing yet"])
 
+    def casts():
+        lines.append("Casts this session (newest last):")
+        lines.extend(f"  {entry}" for entry in list(service.casts) or ["none yet"])
+
     def log():
         if LOG_FILE.exists():
             tail = LOG_FILE.read_text(encoding="utf-8", errors="replace").splitlines()[-LOG_LINES:]
             lines.append("Log tail:")
             lines.extend(f"  {entry}" for entry in tail)
 
-    for part in (window, rod, check, settings, detectors, history, log):
+    for part in (window, rod, check, settings, detectors, history, casts, log):
         lines.append("")
         _safe(lines, part)
     text = _private("\n".join(lines))

@@ -22,6 +22,18 @@ Click the version at the bottom left, then **Update**. Usually only the app's ow
 A full install is only needed when an update brings a new library. Settings and calibration are kept.
 Copies run from source cannot do this.
 
+## The "!" colours
+| Colour | Rarity |
+|---|---|
+| Red | Trash to Rare (Apex fish also show a neon red) |
+| Yellow | Legendary |
+| Pink | Mythical |
+| Rainbow | Exotic |
+| Black and white | Secret |
+| Blue | Limited |
+
+From the community-written [NamuWiki](https://en.namu.wiki/w/Fisch/%EC%8B%9C%EC%8A%A4%ED%85%9C/%EB%AC%BC%EA%B3%A0%EA%B8%B0) (read December 2026). The official wiki could not be opened, and some fish break the pattern.
+
 ## Before you fish
 - In Roblox settings turn off **Higher Brightness**, **Higher Saturation** and **Wind Shake**.
 - In Windows turn off HDR, Night light and colour filters.

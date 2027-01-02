@@ -128,6 +128,7 @@ class ZeroClientService:
         self._unreleased_runtime = None
         self._pending = None
         self._counted_catches = 0
+        self._counted_casts = 0
         self._counted_losses = 0
         self._last_state = None
 
@@ -136,6 +137,7 @@ class ZeroClientService:
         self._error_id = 0
         self.activity: deque = deque(maxlen=40)
         self.history: deque = deque(maxlen=60)  # for the report
+        self.casts: deque = deque(maxlen=60)  # this session only
         self.reels: deque = deque(maxlen=5)
         self._reel = None
         self.rod_notes = RodNotes(data / "rod-notes.json")
@@ -596,12 +598,22 @@ class ZeroClientService:
         self._pending = None
         self.automation_engine, self.automation_inputs = engine, inputs
         self.automation_runtime = runtime
-        self._counted_catches = self._counted_losses = 0
+        self._counted_catches = self._counted_losses = self._counted_casts = 0
         self._last_state = engine.state
         self._capture.interval = FISHING_INTERVAL
         self.stats.start_fishing()
         self.status_text = "Auto Fishing is running"
         self.add_activity(f"Auto Fishing started · {profile.name}", "good")
+
+    def _record_casts(self, engine) -> None:
+        """Keep this session's casts for the report, and show each bite."""
+        records = getattr(engine, "casts", [])
+        for record in records[self._counted_casts:]:
+            self.casts.append(record.describe()
+                              + (f" [{record.bite.detail}]" if record.bite else ""))
+            if record.bite:
+                self.add_activity(record.describe(), "info")
+        self._counted_casts = len(records)
 
     def _record_outcomes(self, metrics) -> None:
         for _ in range(int(metrics.catches_confirmed) - self._counted_catches):
@@ -627,6 +639,7 @@ class ZeroClientService:
             if snapshot is not None:
                 update = snapshot.update
                 self._record_outcomes(snapshot.metrics)
+                self._record_casts(self.automation_engine)
                 if update.signals is not None:
                     self._note_signals(update.signals)
                 if update.state != self._last_state:
@@ -670,6 +683,7 @@ class ZeroClientService:
                     warnings.append(str(exc) or type(exc).__name__)
             if engine is not None:
                 self._record_outcomes(engine.metrics)
+                self._record_casts(engine)
                 self.stats.stop_fishing()
             self._finish_reel("fishing stopped")
             held = getattr(inputs, "held_inputs", frozenset())

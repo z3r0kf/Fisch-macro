@@ -19,6 +19,7 @@ from fisch_calibration import (
     CATCH_CONFIDENCE, FischCalibration, FischCalibrationBundle, required_regions,
     required_templates)
 from fisch_control import CastChargeController, ReelController, ShakePromptController
+from fisch_bite_mark import BiteMark, BiteWatcher
 from fisch_detection import TemplateDetection, TemplateStabilityGate
 from fisch_fishing_core import FishingState, FishingStateMachine, InvalidTransition
 from fisch_frame_analyzer import (
@@ -98,6 +99,22 @@ class FishingMetrics:
         )
 
 
+@dataclass
+class CastRecord:
+    """What happened on one cast. Kept only while the app is open."""
+    number: int
+    started: float
+    bite: BiteMark | None = None
+    bite_seconds: float | None = None
+    shakes: int = 0
+    result: str = ""
+
+    def describe(self) -> str:
+        parts = [f"! {self.bite.colour} ({self.bite.rarity}) after {self.bite_seconds:.0f}s"
+                 if self.bite else "no ! seen", f"{self.shakes} shake click(s)", self.result]
+        return f"Cast {self.number}: " + ", ".join(parts)
+
+
 class FischAutomationEngine:
     """Profile-gated state engine for the standard Fisch fishing workflow."""
     def __init__(
@@ -132,7 +149,7 @@ class FischAutomationEngine:
             raise ValueError("rod profile shake setting and calibration do not match")
         if calibration.capture_size is None:
             raise ValueError("capture dimensions are not calibrated")
-        needed_regions = required_regions(profile.requires_shake, reel_minigame)
+        needed_regions = required_regions(reel_minigame)
         missing_regions = [
             name for name in needed_regions
             if getattr(calibration.regions, name) is None
@@ -142,7 +159,7 @@ class FischAutomationEngine:
         if not (detectors.configured if reel_minigame
                 else detectors.cast_target and detectors.cast_indicator):
             raise ValueError("all cast/reel/progress HSV colours must be calibrated")
-        needed_templates = required_templates(profile.requires_shake)
+        needed_templates = required_templates()
         saved_templates = set(templates.list_stages(profile.name))
         missing_templates = [
             name for name in needed_templates if name not in saved_templates
@@ -198,6 +215,9 @@ class FischAutomationEngine:
         self.max_recoveries = max_recoveries
         self.reel_minigame = bool(reel_minigame)
         self._shake_seen_at = 0.0
+        self.watcher = BiteWatcher()
+        self.cast_record: CastRecord | None = None
+        self.casts: list[CastRecord] = []
         self._catch_stale, self._stale_gone = False, 0
         self._next_cast_not_before = 0.0
         self.analyzer = analyzer or FischFrameAnalyzer(calibration, detectors, templates)
@@ -285,8 +305,14 @@ class FischAutomationEngine:
         if previous == FishingState.REELING and next_state != FishingState.REELING:
             self.rod_runtime.stop()
             self.passive_snapshot = self.rod_runtime.snapshot
+        if next_state == FishingState.CATCH_CONFIRMATION:
+            self._close_cast("caught")
+        elif next_state == FishingState.RECOVERY:
+            self._close_cast("no catch seen")
         if next_state == FishingState.CAST_CHARGE:
             self.metrics.casts_started += 1
+            self.watcher.reset()
+            self.cast_record = CastRecord(self.metrics.casts_started, self.clock())
         elif previous == FishingState.CAST_VERIFY and next_state in {
                 FishingState.SHAKING, FishingState.DETECTING_BITE}:
             self.metrics.casts_verified += 1
@@ -302,6 +328,27 @@ class FischAutomationEngine:
         self.last_reason = reason
         self.state_history.append(FishingStateEvent(
             self.state_started_at, previous, self.machine.state, reason))
+
+    def _close_cast(self, result: str) -> None:
+        record, self.cast_record = self.cast_record, None
+        if record is not None:
+            record.result = result
+            self.casts.append(record)
+
+    def _watch_for_bite(self, frame: Image.Image) -> None:
+        record = self.cast_record
+        if record is None:
+            return
+        if self.state == FishingState.CAST_CHARGE:
+            self.watcher.remember(frame)  # nothing has bitten yet
+        elif (record.bite is None
+                and self.state in {FishingState.SHAKING, FishingState.DETECTING_BITE}):
+            mark = self.watcher.update(frame)
+            if mark:
+                record.bite = mark
+                record.bite_seconds = self.clock() - record.started
+                # A fish is on: give the catch message its full wait from now.
+                self._shake_seen_at = self.clock()
 
     def _reset_gates(self) -> None:
         self.bite_gate.reset()
@@ -465,6 +512,7 @@ class FischAutomationEngine:
                 (self.state == FishingState.SHAKING and not self.auto_shake_enabled)
                 or (self.state == FishingState.REELING and not self.auto_reel_enabled))
             signals = self.analyzer.detect(frame, stages=analysis_stages)
+            self._watch_for_bite(frame)
             if self._catch_stale and "catch" in analysis_stages:
                 if signals.catch.detected:
                     self._stale_gone = 0
@@ -561,6 +609,8 @@ class FischAutomationEngine:
                         # Only a fresh click shows the game is still busy.
                         if self.shake_controller.update(signals.shake):
                             self._shake_seen_at = self.clock()
+                            if self.cast_record:
+                                self.cast_record.shakes += 1
                     if self.clock() - self._shake_seen_at > self.timeouts.catch_wait:
                         self._recover("no catch message appeared; casting again")
             elif (self.state in {FishingState.SHAKING, FishingState.DETECTING_BITE}
@@ -579,7 +629,8 @@ class FischAutomationEngine:
                     self.bite_gate.reset()
                     self._transition(FishingState.DETECTING_BITE, "bite indicator confirmed after shake stage")
                 elif self.auto_shake_enabled:
-                    self.shake_controller.update(signals.shake)
+                    if self.shake_controller.update(signals.shake) and self.cast_record:
+                        self.cast_record.shakes += 1
                 else:
                     # Keep watching for a bite, but leave shake prompts for manual input.
                     self.shake_controller.reset()

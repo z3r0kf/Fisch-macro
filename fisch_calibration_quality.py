@@ -29,8 +29,7 @@ def assess_calibration_quality(profile, detectors, templates, reel: bool = True)
     if capture_size is None:
         errors.append("Capture dimensions are not locked; save a fresh calibration frame.")
     regions = getattr(profile, "regions", None)
-    shake = getattr(profile, "shake_required", True)
-    required = required_regions(shake, reel)
+    required = required_regions(reel)
     for stage in required:
         region = getattr(regions, stage, None) if regions is not None else None
         if region is None:
@@ -47,7 +46,7 @@ def assess_calibration_quality(profile, detectors, templates, reel: bool = True)
     if templates is None:
         errors.append("Template store is unavailable.")
     else:
-        for stage in required_templates(shake):
+        for stage in required_templates():
             try:
                 template = templates.load(profile.rod_name, stage)
             except (FileNotFoundError, OSError, ValueError):
