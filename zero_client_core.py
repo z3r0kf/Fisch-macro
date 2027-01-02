@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util, json, logging, logging.handlers, threading, urllib.request
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from zero_client_build import BUILD
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,7 @@ APP_DIR = Path.home() / ".zero-client"
 PROFILE_DIR = APP_DIR / "profiles"
 EXTENSION_DIR = Path(__file__).resolve().parent / "extensions"
 CONFIG_FILE = APP_DIR / "settings.json"
-VERSION = "0.1.0"
+VERSION = f"0.1.{BUILD}"
 STATS_FILE = APP_DIR / "statistics.json"
 LOG_FILE = APP_DIR / "zero-client.log"
 
@@ -27,7 +28,7 @@ class Settings:
  game:str="Fisch"
  emergency_hotkey:str="F7"
  profile:str="Default"
- check_updates_on_start:bool=False
+ check_updates_on_start:bool=True
  username:str="Z3R0F"
  always_on_top:bool=False
  rod_hotbar_key:str="1"
@@ -208,10 +209,3 @@ class ExtensionManager:
      register(context or {}); self.loaded.append(path.stem); self.logger.info("Loaded extension: %s",path.name)
    except Exception: self.logger.exception("Extension failed to load: %s",path.name)
   return list(self.loaded)
-
-def check_latest_release(timeout=4):
- """Read latest release metadata only; never downloads or installs code."""
- url="https://api.github.com/repos/z3r0kf/Fisch-macro/releases/latest"
- request=urllib.request.Request(url,headers={"Accept":"application/vnd.github+json","User-Agent":"ZeroClient"})
- with urllib.request.urlopen(request,timeout=timeout) as response: payload=json.loads(response.read().decode("utf-8"))
- return {"tag":payload.get("tag_name","unknown"),"url":payload.get("html_url",""),"name":payload.get("name","")}

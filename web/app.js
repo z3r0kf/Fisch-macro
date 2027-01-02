@@ -248,13 +248,25 @@ document.querySelectorAll("[data-action]").forEach(b => b.addEventListener("clic
   else setPage(action);
 }));
 $("discord-button").addEventListener("click", () => act("open_discord"));
-$("updates-button").addEventListener("click", async () => {
-  $("version-status").textContent = "Checking…";
-  const result = await act("check_updates");
-  const version = state ? `v${state.version}` : "";
-  $("version-status").textContent = !result.ok ? `${version} • Check failed`
-    : result.value.latest ? `${version} • Latest Version` : `${version} • ${result.value.tag} released`;
-});
+async function checkUpdates(quiet) {
+  const version = () => state ? `v${state.version}` : "";
+  if (!quiet) $("version-status").textContent = "Checking…";
+  const result = await (quiet ? api : act)("check_updates", quiet);
+  if (!result.ok) { if (!quiet) $("version-status").textContent = `${version()} • Check failed`; return; }
+  if (!result.value) return; // checking at start is switched off
+  const { latest, tag, canInstall, url } = result.value;
+  if (!tag) { $("version-status").textContent = `${version()} • No updates published`; return; }
+  $("version-status").textContent = latest ? `${version()} • Latest Version` : `${version()} • Update to ${tag}`;
+  if (latest || quiet) return;
+  const body = canInstall
+    ? `<p class="message">Zero Client will close, install ${esc(tag)} and open again. Your settings and calibration are kept.</p>`
+    : `<p class="message">${esc(tag)} is out, but this copy cannot update itself. Download it from:\n${esc(url)}</p>`;
+  if (!await dialog({ title: `Update to ${tag}?`, body, ok: canInstall ? "Update" : "OK", cancel: canInstall ? "Not now" : "" }) || !canInstall) return;
+  $("version-status").textContent = "Downloading update…";
+  const installed = await act("install_update");
+  $("version-status").textContent = installed.ok ? `${version()} • Installing ${tag}…` : `${version()} • Update failed`;
+}
+$("updates-button").addEventListener("click", () => checkUpdates(false));
 $("minimise").addEventListener("click", () => act("minimize"));
 $("maximise").addEventListener("click", () => act("toggle_maximize"));
 $("close").addEventListener("click", () => api("close").then(refresh));
@@ -766,6 +778,7 @@ async function start() {
   await refresh();
   if (state) $("version-status").textContent = `v${state.version} • Check for updates`;
   setInterval(() => { if (!refreshing) refresh(); }, 800);
+  checkUpdates(true);
 }
 addEventListener("pywebviewready", start);
 start();

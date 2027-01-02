@@ -15,6 +15,10 @@ Windows scaling still need to be tried on a PC.
 `build_installer.bat` (needs Inno Setup 6) builds `dist\ZeroClient.exe` and
 `dist\installer\ZeroClient-Setup-0.1.0.exe`.
 
+## Updating
+Click the version at the bottom left, then **Update**. Zero Client closes, installs the newer build and
+reopens; settings and calibration are kept. Copies run from source cannot do this.
+
 ## Before you fish
 - In Roblox settings turn off **Higher Brightness**, **Higher Saturation** and **Wind Shake**.
 - In Windows turn off HDR, Night light and colour filters.

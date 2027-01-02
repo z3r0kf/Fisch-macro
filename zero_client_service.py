@@ -109,6 +109,7 @@ class ZeroClientService:
         self.lock = threading.RLock()
         self.running = False
         self.closing = False
+        self.updating = False  # a new version is being fetched
         self.last_frame = None
         self._game_frame = None  # newest picture taken with Roblox in front
         self.frozen_frame = None
@@ -480,6 +481,10 @@ class ZeroClientService:
 
     def start_fishing(self) -> None:
         """Validate everything, then wait for Roblox to have focus before any input."""
+        if self.updating:
+            self.status_text = "Zero Client is updating. Start again once it has reopened."
+            self.add_activity(self.status_text, "warn")
+            return
         try:
             with self.lock:
                 if self.fishing or self.starting:

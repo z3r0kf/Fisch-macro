@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-02 — Update button
+- The version card (bottom left) now downloads and installs a newer build, keeping settings and calibration. Installed copies ask Windows for permission; the portable exe replaces itself. Copies run from source cannot update.
+- The app looks for a newer build when it starts. Builds are numbered 0.1.N.
+- Updates come from this repository's releases, checked against GitHub's SHA-256. Publishing stays off until the repository variable `PUBLISH_UPDATES` is `yes`.
+
 ## 2027-01-02 — Games that reel by themselves, and fewer stops
 - No reel minigame by default: Zero Client clicks shake buttons, then waits for the catch message. Tick "My rod has a reel minigame" in Calibrate Screen if yours has one.
 - The catch words are searched for on the whole screen; there is no catch area box to draw.

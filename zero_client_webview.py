@@ -14,7 +14,8 @@ from pathlib import Path
 from fisch_calibration import _PROFILE_NAME
 from fisch_enchants import NAMES as ENCHANT_NAMES, describe as describe_enchants
 from zero_client_calibration_service import CalibrationWorkspaceService
-from zero_client_core import LOG_FILE, VERSION, check_latest_release
+import zero_client_update as updates
+from zero_client_core import LOG_FILE, VERSION
 from zero_client_dpi import enable_windows_dpi_awareness
 from zero_client_report import build_report
 
@@ -463,12 +464,42 @@ class ZeroClientBridge:
         return self._call(select)
 
     # ---- links and window ---------------------------------------------------
-    def check_updates(self):
+    def check_updates(self, quiet=False):
         def check():
-            release = check_latest_release(timeout=8)
-            latest = str(release["tag"]).lstrip("vV") == VERSION
-            return {"tag": release["tag"], "latest": latest, "url": release["url"]}
+            if quiet and not self._service.settings.check_updates_on_start:
+                return None
+            how = updates.kind()
+            release = updates.latest_release(VERSION, how)
+            self._release = release
+            return {"tag": release["tag"], "latest": release["latest"], "url": release["url"],
+                    "canInstall": how != "source" and release["asset"] is not None}
         return self._call(check, lock=False)  # network: keep Stop responsive
+
+    def install_update(self):
+        def install():
+            release = getattr(self, "_release", None)
+            if not release or release["latest"] or not release["asset"]:
+                raise RuntimeError("Check for updates first.")
+            if self._service.fishing or self._service.starting:
+                raise RuntimeError("Stop Auto Fishing before updating.")
+            with self._lock:
+                if self._service.updating:
+                    raise RuntimeError("The update is already downloading.")
+                self._service.updating = True
+            how, restarting = updates.kind(), False
+            try:
+                updates.install(release["asset"], how)
+                self._service.logger.info("Updating to %s", release["tag"])
+                if how == "portable":
+                    # Let this answer reach the page before the window goes.
+                    threading.Timer(0.8, self.close).start()
+                    restarting = True
+                # The installer closes us itself, and only once Windows has been
+                # given permission: saying No leaves this copy running.
+            finally:
+                self._service.updating = restarting
+            return release["tag"]
+        return self._call(install, lock=False)
 
     def open_discord(self):
         return self._call(lambda: bool(webbrowser.open(DISCORD_URL)))
@@ -513,6 +544,7 @@ def main():
     from zero_client_service import ZeroClientService
 
     enable_windows_dpi_awareness()
+    updates.remove_leftovers()
     service = ZeroClientService()
     bridge = ZeroClientBridge(service)
     try:
